@@ -1,0 +1,60 @@
+import { Link, Stack, useLocalSearchParams } from 'expo-router';
+import { TabList, Tabs, TabSlot, TabTrigger } from 'expo-router/ui';
+import { Pressable, StyleSheet, Text } from 'react-native';
+
+import { TopTabButton } from '@/components/top-tab-button';
+import { Colors, FontSize } from '@/constants/theme';
+
+const TABS = [
+  { name: 'course', label: '코스', pathname: '/trips/[tripId]/course' },
+  { name: 'expenses', label: '지출', pathname: '/trips/[tripId]/expenses' },
+  { name: 'chat', label: '채팅', pathname: '/trips/[tripId]/chat' },
+  { name: 'detail', label: '상세', pathname: '/trips/[tripId]/detail' },
+] as const;
+
+export default function TripTabsLayout() {
+  const { tripId } = useLocalSearchParams<{ tripId: string }>();
+
+  return (
+    <>
+      <Stack.Screen
+        options={{
+          title: '모임명',
+          headerRight: () => (
+            <Link
+              href={{
+                pathname: '/trips/[tripId]/chatbot',
+                params: { tripId },
+              }}
+              asChild
+            >
+              <Pressable accessibilityRole="button" hitSlop={8}>
+                <Text style={styles.chatbot}>AI 비서</Text>
+              </Pressable>
+            </Link>
+          ),
+        }}
+      />
+      <Tabs>
+        <TabList style={styles.tabList}>
+          {TABS.map(tab => (
+            <TabTrigger
+              key={tab.name}
+              name={tab.name}
+              href={{ pathname: tab.pathname, params: { tripId } }}
+              asChild
+            >
+              <TopTabButton label={tab.label} />
+            </TabTrigger>
+          ))}
+        </TabList>
+        <TabSlot />
+      </Tabs>
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  tabList: { backgroundColor: Colors.surface },
+  chatbot: { fontSize: FontSize.md, fontWeight: '600', color: Colors.blue },
+});
