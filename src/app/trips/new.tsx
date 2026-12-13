@@ -1,6 +1,8 @@
 import { router, Stack } from 'expo-router';
+import { useHeaderHeight } from 'expo-router/react-navigation';
 import { Fragment, useEffect, useRef } from 'react';
 import {
+  Keyboard,
   KeyboardAvoidingView,
   ScrollView,
   StyleSheet,
@@ -55,9 +57,18 @@ export default function NewTripScreen() {
   const setAnswer = useTripFormStore(state => state.setAnswer);
   const reset = useTripFormStore(state => state.reset);
   const scrollRef = useRef<ScrollViewInstance>(null);
+  const headerHeight = useHeaderHeight();
 
   // 화면을 나가면 입력하던 값을 버립니다.
   useEffect(() => reset, [reset]);
+
+  // 키보드가 올라오면 목록이 짧아지므로 마지막 질문이 보이게 내립니다.
+  useEffect(() => {
+    const subscription = Keyboard.addListener('keyboardDidShow', () => {
+      scrollRef.current?.scrollToEnd();
+    });
+    return () => subscription.remove();
+  }, []);
 
   const nextIndex = STEPS.findIndex(step => answers[step.key] === undefined);
   const isDone = nextIndex === -1;
@@ -75,7 +86,7 @@ export default function NewTripScreen() {
       <KeyboardAvoidingView
         style={styles.flex}
         behavior="padding"
-        keyboardVerticalOffset={100}
+        keyboardVerticalOffset={headerHeight}
       >
         <StepProgress
           current={isDone ? STEPS.length : nextIndex + 1}

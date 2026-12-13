@@ -39,7 +39,9 @@ export function ChatInput({ onSubmit, ...props }: ChatInputProps) {
         {...props}
         accessibilityLabel={props.placeholder}
         placeholderTextColor={Colors.textSecondary}
-        returnKeyType="send"
+        // iOS 숫자 키보드에 returnKeyType 을 주면 키보드 위에 Send 버튼이
+        // 따로 생깁니다. 보내기 아이콘이 있으므로 지정하지 않습니다.
+        returnKeyType={props.keyboardType === 'number-pad' ? undefined : 'send'}
         submitBehavior="submit"
         value={value}
         onChangeText={setValue}
