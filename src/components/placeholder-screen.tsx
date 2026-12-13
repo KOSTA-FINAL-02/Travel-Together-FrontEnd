@@ -1,5 +1,6 @@
 import { Link, type Href } from 'expo-router';
-import { ScrollView, StyleSheet, Text } from 'react-native';
+import { ScrollView, StyleSheet } from 'react-native';
+import { AppText } from '@/components/app-text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
@@ -23,8 +24,8 @@ export function PlaceholderScreen({
   return (
     <SafeAreaView style={styles.safeArea} edges={safeTop ? ['top'] : []}>
       <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.title}>{title}</Text>
-        <Text style={styles.description}>{description}</Text>
+        <AppText style={styles.title}>{title}</AppText>
+        <AppText style={styles.description}>{description}</AppText>
         {links.map(link => (
           <Link key={link.label} href={link.href} asChild>
             <Button title={link.label} variant="secondary" />

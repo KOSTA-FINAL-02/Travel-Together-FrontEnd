@@ -1,6 +1,6 @@
 import { NativeTabs } from 'expo-router/native-tabs';
 
-import { Colors } from '@/constants/theme';
+import { Colors, FontFamily } from '@/constants/theme';
 
 export default function TabsLayout() {
   return (
@@ -8,6 +8,7 @@ export default function TabsLayout() {
       backgroundColor={Colors.surface}
       tintColor={Colors.main}
       indicatorColor={Colors.background}
+      labelStyle={{ fontFamily: FontFamily.base }}
     >
       <NativeTabs.Trigger name="index">
         <NativeTabs.Trigger.Label>홈</NativeTabs.Trigger.Label>

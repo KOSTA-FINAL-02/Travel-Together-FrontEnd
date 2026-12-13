@@ -143,6 +143,8 @@ src/
 
 - `StyleSheet.create`를 쓰고 파일 맨 아래에 둔다. 인라인 스타일 객체는 쓰지 않는다.
 - 색상·간격·모서리·글자 크기는 `@/constants/theme` 값을 쓰고, 색상 코드나 간격 숫자를 직접 적지 않는다.
+- 글자는 `react-native`의 `Text` 대신 `components/app-text.tsx`의 `AppText`를 쓴다. 기본 글꼴은 Pretendard(가변 폰트)이고, 굵기는 `fontWeight`로 지정한다.
+- 아이콘은 `lucide-react-native`의 컴포넌트를 쓴다(이름은 [Lucide](https://lucide.dev/icons/)에서 찾는다). 색과 크기는 `color`, `size`로 지정하고, 피그마에서 아이콘을 내보내지 않는다.
 - 버튼과 입력창은 `components/button.tsx`, `components/input.tsx`를 먼저 쓴다.
 - 작은 플랫폼 차이는 `Platform.select`, 큰 차이는 `.ios.tsx` / `.android.tsx` 파일로 나눈다.
 - 안전 영역은 `react-native-safe-area-context`를 쓴다.

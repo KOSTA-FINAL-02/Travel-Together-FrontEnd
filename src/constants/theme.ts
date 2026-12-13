@@ -12,6 +12,14 @@ export const Colors = {
   border: '#BCC4C9',
   danger: '#E5484D',
   kakao: '#FEE500',
+  /** 앱 이름, 강조 링크 */
+  brand: '#1E6F8C',
+  /** 알림 카드 배경 */
+  highlight: '#E1F7FF',
+  /** 카드 외곽선 */
+  borderLight: '#DCE4E8',
+  /** 달력: 일부만 가능한 날 */
+  partial: '#CFE7EE',
 } as const;
 
 export const Spacing = {
@@ -23,14 +31,30 @@ export const Spacing = {
 } as const;
 
 export const Radius = {
+  xs: 5,
   sm: 8,
   md: 12,
+  card: 16,
   lg: 20,
+  pill: 50,
+} as const;
+
+/** src/app/_layout.tsx 에서 불러오는 가변 폰트 이름 */
+export const FontFamily = {
+  base: 'Pretendard',
 } as const;
 
 export const FontSize = {
+  xs: 12,
   sm: 13,
+  body: 14,
   md: 15,
+  title: 16,
   lg: 18,
   xl: 24,
+  display: 26,
+} as const;
+
+export const Shadow = {
+  card: '0px 2px 2px rgba(0, 0, 0, 0.1)',
 } as const;

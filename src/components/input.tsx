@@ -1,12 +1,13 @@
-import {
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-  type TextInputProps,
-} from 'react-native';
+import { StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 
-import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
+import { AppText } from '@/components/app-text';
+import {
+  Colors,
+  FontFamily,
+  FontSize,
+  Radius,
+  Spacing,
+} from '@/constants/theme';
 
 type InputProps = TextInputProps & {
   label?: string;
@@ -16,14 +17,14 @@ type InputProps = TextInputProps & {
 export function Input({ label, error, style, ...props }: InputProps) {
   return (
     <View style={styles.container}>
-      {label ? <Text style={styles.label}>{label}</Text> : null}
+      {label ? <AppText style={styles.label}>{label}</AppText> : null}
       <TextInput
         accessibilityLabel={label}
         placeholderTextColor={Colors.textSecondary}
         style={[styles.input, error ? styles.inputError : null, style]}
         {...props}
       />
-      {error ? <Text style={styles.error}>{error}</Text> : null}
+      {error ? <AppText style={styles.error}>{error}</AppText> : null}
     </View>
   );
 }
@@ -38,6 +39,7 @@ const styles = StyleSheet.create({
     borderColor: Colors.border,
     borderRadius: Radius.md,
     backgroundColor: Colors.surface,
+    fontFamily: FontFamily.base,
     fontSize: FontSize.md,
     color: Colors.text,
   },

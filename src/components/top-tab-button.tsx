@@ -1,6 +1,7 @@
 import type { TabTriggerSlotProps } from 'expo-router/ui';
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { Pressable, StyleSheet } from 'react-native';
 
+import { AppText } from '@/components/app-text';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 
 // ref 타입이 RN 0.88 의 View 타입과 맞지 않아 제외합니다(값은 ...props 로 전달됩니다).
@@ -20,9 +21,9 @@ export function TopTabButton({
       {...props}
       style={[styles.button, isFocused && styles.focused]}
     >
-      <Text style={[styles.label, isFocused && styles.focusedLabel]}>
+      <AppText style={[styles.label, isFocused && styles.focusedLabel]}>
         {label}
-      </Text>
+      </AppText>
     </Pressable>
   );
 }

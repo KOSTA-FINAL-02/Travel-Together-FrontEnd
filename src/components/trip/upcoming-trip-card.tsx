@@ -1,0 +1,73 @@
+import { Image } from 'expo-image';
+import { Link } from 'expo-router';
+import { Pressable, StyleSheet, View } from 'react-native';
+
+import { AppText } from '@/components/app-text';
+import { TripSummaryCard } from '@/components/trip/trip-summary-card';
+import { Colors, FontSize, Spacing } from '@/constants/theme';
+
+const AVATAR = require('@/assets/images/home/member-avatar.png');
+
+type TripDate = { date: string; weekday: string };
+
+type UpcomingTripCardProps = {
+  tripId: string;
+  tripName: string;
+  dDay: number;
+  start: TripDate;
+  end: TripDate;
+  memberCount: number;
+};
+
+export function UpcomingTripCard({
+  tripId,
+  memberCount,
+  ...summary
+}: UpcomingTripCardProps) {
+  // 카드 어디를 눌러도 해당 여행으로 갑니다.
+  return (
+    <Link
+      href={{ pathname: '/trips/[tripId]/course', params: { tripId } }}
+      asChild
+    >
+      <Pressable accessibilityRole="link">
+        {({ pressed }) => (
+          <View style={pressed && styles.pressed}>
+            <TripSummaryCard {...summary}>
+              <View style={styles.footer}>
+                <View
+                  style={styles.members}
+                  accessible
+                  accessibilityLabel={`참여 인원 ${memberCount}명`}
+                >
+                  {Array.from({ length: memberCount }, (_, index) => (
+                    <Image
+                      key={index}
+                      source={AVATAR}
+                      style={[styles.avatar, index > 0 && styles.overlapped]}
+                    />
+                  ))}
+                </View>
+                <AppText style={styles.link}>코스 보기</AppText>
+              </View>
+            </TripSummaryCard>
+          </View>
+        )}
+      </Pressable>
+    </Link>
+  );
+}
+
+const styles = StyleSheet.create({
+  pressed: { opacity: 0.6 },
+  footer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.md,
+  },
+  members: { flexDirection: 'row' },
+  avatar: { width: 35, height: 35 },
+  overlapped: { marginLeft: -10 },
+  link: { fontSize: FontSize.body, color: Colors.brand },
+});

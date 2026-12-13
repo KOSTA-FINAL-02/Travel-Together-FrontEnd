@@ -1,10 +1,14 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { useFonts } from 'expo-font';
+import { DefaultTheme, SplashScreen, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
 
 import { queryClient } from '@/api/query-client';
-import { Colors } from '@/constants/theme';
+import { Colors, FontFamily } from '@/constants/theme';
 import { useAppStateFocus } from '@/hooks/use-app-state-focus';
+
+SplashScreen.preventAutoHideAsync();
 
 const theme = {
   ...DefaultTheme,
@@ -19,6 +23,17 @@ const theme = {
 
 export default function RootLayout() {
   useAppStateFocus();
+  const [isFontLoaded, fontError] = useFonts({
+    [FontFamily.base]: require('@/assets/fonts/PretendardVariable.ttf'),
+  });
+  // 폰트를 못 불러와도 기본 글꼴로 앱은 열립니다.
+  const isReady = isFontLoaded || fontError !== null;
+
+  useEffect(() => {
+    if (isReady) SplashScreen.hide();
+  }, [isReady]);
+
+  if (!isReady) return null;
 
   return (
     <QueryClientProvider client={queryClient}>
@@ -26,8 +41,12 @@ export default function RootLayout() {
         <StatusBar style="dark" />
         <Stack
           screenOptions={{
+            // 배경색을 지정하지 않으면 iOS 26 에서 헤더가 투명해져,
+            // 화면 내용이 헤더와 상태 표시줄 뒤에 깔립니다.
+            headerStyle: { backgroundColor: Colors.surface },
             headerShadowVisible: false,
             headerTintColor: Colors.text,
+            headerTitleStyle: { fontFamily: FontFamily.base },
             headerBackButtonDisplayMode: 'minimal',
           }}
         >
@@ -62,6 +81,14 @@ export default function RootLayout() {
           <Stack.Screen
             name="trips/[tripId]/expenses/settle"
             options={{ title: '정산하기' }}
+          />
+          <Stack.Screen
+            name="trips/[tripId]/created"
+            options={{
+              title: '생성 완료',
+              headerBackVisible: false,
+              gestureEnabled: false,
+            }}
           />
           <Stack.Screen
             name="trips/[tripId]/dates"
