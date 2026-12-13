@@ -32,10 +32,10 @@ export default function DatesScreen() {
     );
   };
 
-  // TODO: 고른 날짜를 저장하는 API 와 생성 완료 화면이 생기면 연결합니다.
-  const goToTrip = () => {
+  // TODO: 고른 날짜를 저장하는 API 가 생기면 저장한 뒤 이동합니다.
+  const goNext = () => {
     router.replace({
-      pathname: '/trips/[tripId]/course',
+      pathname: '/trips/[tripId]/created',
       params: { tripId },
     });
   };
@@ -55,13 +55,13 @@ export default function DatesScreen() {
 
       <View style={styles.actions}>
         <View style={styles.later}>
-          <Button title="나중에" variant="secondary" onPress={goToTrip} />
+          <Button title="나중에" variant="secondary" onPress={goNext} />
         </View>
         <View style={styles.submit}>
           <Button
             title="날짜 선택"
             disabled={selectedDates.length === 0}
-            onPress={goToTrip}
+            onPress={goNext}
           />
         </View>
       </View>
