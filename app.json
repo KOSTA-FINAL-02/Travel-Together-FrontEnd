@@ -1,14 +1,15 @@
 {
   "expo": {
-    "name": "travel-together-client",
-    "slug": "travel-together-client",
+    "name": "Travel Together",
+    "slug": "travel-together",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "traveltogetherclient",
-    "userInterfaceStyle": "automatic",
+    "scheme": "traveltogether",
+    "userInterfaceStyle": "light",
     "ios": {
-      "icon": "./assets/expo.icon"
+      "icon": "./assets/expo.icon",
+      "bundleIdentifier": "com.traveltogether"
     },
     "android": {
       "adaptiveIcon": {
@@ -17,7 +18,8 @@
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "com.traveltogether"
     },
     "web": {
       "output": "server",
