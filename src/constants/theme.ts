@@ -18,6 +18,8 @@ export const Colors = {
   highlight: '#E1F7FF',
   /** 카드 외곽선 */
   borderLight: '#DCE4E8',
+  /** 달력: 일부만 가능한 날 */
+  partial: '#CFE7EE',
 } as const;
 
 export const Spacing = {
@@ -34,6 +36,7 @@ export const Radius = {
   md: 12,
   card: 16,
   lg: 20,
+  pill: 50,
 } as const;
 
 /** src/app/_layout.tsx 에서 불러오는 가변 폰트 이름 */
