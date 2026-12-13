@@ -1,7 +1,8 @@
 import { Link, Stack, useLocalSearchParams } from 'expo-router';
 import { TabList, Tabs, TabSlot, TabTrigger } from 'expo-router/ui';
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { Pressable, StyleSheet } from 'react-native';
 
+import { AppText } from '@/components/app-text';
 import { TopTabButton } from '@/components/top-tab-button';
 import { Colors, FontSize } from '@/constants/theme';
 
@@ -29,7 +30,7 @@ export default function TripTabsLayout() {
               asChild
             >
               <Pressable accessibilityRole="button" hitSlop={8}>
-                <Text style={styles.chatbot}>AI 비서</Text>
+                <AppText style={styles.chatbot}>AI 비서</AppText>
               </Pressable>
             </Link>
           ),

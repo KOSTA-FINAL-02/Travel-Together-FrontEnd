@@ -1,11 +1,6 @@
-import {
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-  type PressableProps,
-} from 'react-native';
+import { Pressable, StyleSheet, View, type PressableProps } from 'react-native';
 
+import { AppText } from '@/components/app-text';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 
 type ButtonProps = Omit<PressableProps, 'children' | 'style'> & {
@@ -30,11 +25,11 @@ export function Button({
             (pressed || disabled) && styles.dimmed,
           ]}
         >
-          <Text
+          <AppText
             style={[styles.label, variant === 'primary' && styles.onPrimary]}
           >
             {title}
-          </Text>
+          </AppText>
         </View>
       )}
     </Pressable>
