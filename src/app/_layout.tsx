@@ -41,6 +41,9 @@ export default function RootLayout() {
         <StatusBar style="dark" />
         <Stack
           screenOptions={{
+            // 배경색을 지정하지 않으면 iOS 26 에서 헤더가 투명해져,
+            // 화면 내용이 헤더와 상태 표시줄 뒤에 깔립니다.
+            headerStyle: { backgroundColor: Colors.surface },
             headerShadowVisible: false,
             headerTintColor: Colors.text,
             headerTitleStyle: { fontFamily: FontFamily.base },
@@ -78,6 +81,14 @@ export default function RootLayout() {
           <Stack.Screen
             name="trips/[tripId]/expenses/settle"
             options={{ title: '정산하기' }}
+          />
+          <Stack.Screen
+            name="trips/[tripId]/created"
+            options={{
+              title: '생성 완료',
+              headerBackVisible: false,
+              gestureEnabled: false,
+            }}
           />
           <Stack.Screen
             name="trips/[tripId]/dates"
