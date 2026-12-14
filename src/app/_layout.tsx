@@ -67,10 +67,6 @@ export default function RootLayout() {
             options={{ title: 'AI 비서' }}
           />
           <Stack.Screen
-            name="trips/[tripId]/course/edit"
-            options={{ title: '일정 수정' }}
-          />
-          <Stack.Screen
             name="trips/[tripId]/course/add"
             options={{ title: '일정 추가' }}
           />
