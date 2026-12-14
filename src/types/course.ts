@@ -1,0 +1,40 @@
+/** 하루 안의 구간. 서버 Course_Place.section 과 같은 값 */
+export type CourseSection = 'MORNING' | 'LUNCH' | 'DINNER';
+
+/** 코스에 들어간 장소 하나 (Course_Place + Place 일부) */
+export type CoursePlace = {
+  course_place_id: number;
+  section: CourseSection;
+  /** 같은 구간 안에서의 순서 (1부터). 화면의 하루 전체 번호는 따로 계산합니다. */
+  position: number;
+  description: string | null;
+  place: {
+    place_id: number;
+    place_name: string;
+    /** 대분류 (LODGING / FESTIVAL / TOUR / FOOD / LEISURE / SHOP / CAFE).
+     *  place 도메인에 카테고리 타입이 생기면 그 타입으로 바꿉니다. */
+    category_name: string;
+    /** 소분류 (Place.detail). 없는 장소도 있습니다. */
+    detail: string | null;
+    /** 경도 */
+    x: number;
+    /** 위도 */
+    y: number;
+    thumbnail_url: string | null;
+  };
+};
+
+/** 하루치 코스. 장소가 없는 일차도 places: [] 로 옵니다. */
+export type Course = {
+  course_id: number;
+  /** 1일차부터 */
+  day: number;
+  /** 'YYYY-MM-DD'. 여행 날짜가 정해지기 전에는 null */
+  date: string | null;
+  /** 일차별 버전 번호. 저장할 때마다 1씩 오르고, 수정 요청에 받은 값 그대로 보냅니다. */
+  version: number;
+  places: CoursePlace[];
+};
+
+/** GET /api/v1/trips/{tripId}/courses */
+export type GetCoursesResponse = Course[];
