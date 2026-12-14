@@ -1,9 +1,11 @@
 export type TripCompanion = '혼자' | '친구와 함께';
 
 export type Destination = {
-  sido: string;
-  /** 세종처럼 시·군·구가 없으면 null */
-  sigungu: string | null;
+  regionId: number;
+  /** 시·도 */
+  groupName: string;
+  /** 시·군·구. 세종은 시·도 이름과 같습니다. */
+  regionName: string;
 };
 
 /** 모임 생성 채팅에서 모으는 값 */

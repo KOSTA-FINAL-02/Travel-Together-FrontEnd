@@ -42,8 +42,9 @@ function formatAnswer(key: keyof TripForm, answers: Partial<TripForm>) {
     case 'duration':
       return answers.duration ? formatDuration(answers.duration) : '';
     case 'destination': {
-      const { sido, sigungu } = answers.destination ?? {};
-      return [sido, sigungu].filter(Boolean).join(' ');
+      const { groupName, regionName } = answers.destination ?? {};
+      // 세종처럼 두 이름이 같으면 한 번만 보여 줍니다.
+      return [...new Set([groupName, regionName])].filter(Boolean).join(' ');
     }
     case 'budget':
       return answers.budget ? `${answers.budget}만원` : '나중에 정할게요';
