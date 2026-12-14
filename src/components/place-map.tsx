@@ -1,0 +1,142 @@
+import { useEffect, useRef, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { WebView, type WebViewMessageEvent } from 'react-native-webview';
+
+import { AppText } from '@/components/app-text';
+import { createNaverMapHtml } from '@/components/naver-map-html';
+import { Colors, FontSize, Spacing } from '@/constants/theme';
+
+const NAVER_MAP_CLIENT_ID = process.env.EXPO_PUBLIC_NAVER_MAP_CLIENT_ID ?? '';
+const MAP_HTML = createNaverMapHtml(NAVER_MAP_CLIENT_ID);
+/** 네이버 클라우드 콘솔 Maps Application 의 [Web 서비스 URL]과 같아야 지도가 뜹니다. */
+const MAP_BASE_URL = 'http://localhost';
+
+/**
+ * react-native-webview 14 의 타입은 props 를 `WebViewProps & undefined` 로 선언해서
+ * TypeScript 6 에서는 props 가 never 가 됩니다. 제네릭을 object 로 고정해 씁니다.
+ */
+const MapWebView = WebView<object>;
+
+/** 지도에 그릴 장소 하나 */
+export type MapPlace = {
+  id: number;
+  /** 마커에 적을 순서 번호 */
+  order: number;
+  name: string;
+  latitude: number;
+  longitude: number;
+};
+
+/** 지도(WebView) → RN 으로 오는 메시지 */
+type MapMessage =
+  | { type: 'READY' }
+  | { type: 'MARKER_PRESS'; placeId: number }
+  | { type: 'ERROR'; message: string };
+
+type PlaceMapProps = {
+  places: MapPlace[];
+  onMarkerPress?: (placeId: number) => void;
+};
+
+/**
+ * 지도(지금은 네이버 지도 JS API)를 WebView에 띄우고,
+ * places를 번호 마커와 경로 선으로 그립니다.
+ * 지도 회사가 바뀌면 HTML 파일만 바꾸고 이 컴포넌트를 쓰는 화면은 그대로 둡니다.
+ */
+export function PlaceMap({ places, onMarkerPress }: PlaceMapProps) {
+  const webViewRef = useRef<WebView<object>>(null);
+  const [isReady, setIsReady] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  // 지도가 준비됐거나 places가 바뀌면 지도에 다시 그리라고 명령합니다. (RN → 지도)
+  useEffect(() => {
+    if (!isReady) return;
+    webViewRef.current?.injectJavaScript(
+      `window.drawPlaces(${JSON.stringify(places)}); true;`,
+    );
+  }, [isReady, places]);
+
+  // 지도에서 온 메시지를 받습니다. (지도 → RN)
+  function handleMessage(event: WebViewMessageEvent) {
+    const message = parseMapMessage(event.nativeEvent.data);
+    if (message === null) return;
+
+    if (message.type === 'READY') {
+      setIsReady(true);
+    } else if (message.type === 'MARKER_PRESS') {
+      onMarkerPress?.(message.placeId);
+    } else {
+      setErrorMessage(message.message);
+    }
+  }
+
+  if (NAVER_MAP_CLIENT_ID === '' || errorMessage !== null) {
+    return (
+      <View style={styles.notice}>
+        <AppText style={styles.noticeText}>
+          {NAVER_MAP_CLIENT_ID === ''
+            ? '.env.local 에 EXPO_PUBLIC_NAVER_MAP_CLIENT_ID 가 없습니다.'
+            : `지도를 불러오지 못했어요. (${errorMessage})`}
+        </AppText>
+      </View>
+    );
+  }
+
+  return (
+    <MapWebView
+      ref={webViewRef}
+      style={styles.map}
+      source={{ html: MAP_HTML, baseUrl: MAP_BASE_URL }}
+      originWhitelist={['*']}
+      onMessage={handleMessage}
+    />
+  );
+}
+
+/** 문자열 메시지를 MapMessage로 바꿉니다. 모양이 다르면 null을 돌려줍니다. */
+function parseMapMessage(data: string): MapMessage | null {
+  let value: unknown;
+  try {
+    value = JSON.parse(data);
+  } catch {
+    return null;
+  }
+
+  if (typeof value !== 'object' || value === null || !('type' in value)) {
+    return null;
+  }
+  if (value.type === 'READY') {
+    return { type: 'READY' };
+  }
+  if (
+    value.type === 'MARKER_PRESS' &&
+    'placeId' in value &&
+    typeof value.placeId === 'number'
+  ) {
+    return { type: 'MARKER_PRESS', placeId: value.placeId };
+  }
+  if (
+    value.type === 'ERROR' &&
+    'message' in value &&
+    typeof value.message === 'string'
+  ) {
+    return { type: 'ERROR', message: value.message };
+  }
+  return null;
+}
+
+const styles = StyleSheet.create({
+  map: { flex: 1 },
+  notice: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: Spacing.md,
+    backgroundColor: Colors.background,
+  },
+  noticeText: {
+    fontSize: FontSize.md,
+    color: Colors.textSecondary,
+    textAlign: 'center',
+  },
+});
