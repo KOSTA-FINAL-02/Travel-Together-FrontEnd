@@ -1,4 +1,10 @@
-import type { GetCoursesResponse } from '@/types/course';
+import { ApiError } from '@/api/client';
+import type {
+  Course,
+  GetCoursesResponse,
+  UpdateCourseRequest,
+  UpdateCourseResponse,
+} from '@/types/course';
 
 /**
  * 백엔드 코스 API가 생기기 전까지 쓰는 임시 응답입니다.
@@ -116,9 +122,100 @@ const MOCK_COURSES: GetCoursesResponse = [
   { course_id: 3, day: 3, date: '2026-12-22', version: 0, places: [] },
 ];
 
+/** 실제 서버처럼 기다리는 시간(ms). 로딩·저장 중 화면 확인용 */
+const MOCK_DELAY_MS = 500;
+
+/**
+ * 버전 충돌 시험용: 이 course_id(2일차)를 저장하면 항상
+ * "다른 멤버가 먼저 저장한" 것처럼 40900 으로 거절합니다.
+ */
+const CONFLICT_COURSE_ID = 2;
+
+/** 가짜 서버의 현재 데이터. 저장하면 새 배열로 바꿉니다(직접 고치지 않음). */
+let mockCourses: GetCoursesResponse = MOCK_COURSES;
+
+/** 새로 추가된 장소에 줄 course_place_id */
+let nextCoursePlaceId = 1000;
+
+/** 저장 요청의 place_id 로 장소 정보를 찾는 가짜 장소 테이블 */
+const MOCK_PLACE_TABLE = MOCK_COURSES.flatMap(course =>
+  course.places.map(coursePlace => coursePlace.place),
+);
+
 /** 실제 서버처럼 잠깐 기다린 뒤 응답합니다. (로딩 화면 확인용) */
 export function getMockCourses(): Promise<GetCoursesResponse> {
-  return new Promise(resolve => {
-    setTimeout(() => resolve(MOCK_COURSES), 500);
+  // 매번 복사본을 줍니다. 같은 객체를 주면 저장 뒤에도 화면이 바뀌지 않을 수 있습니다.
+  return respondLater(() => mockCourses.map(copyCourse));
+}
+
+/** 가짜 저장(PUT). 실제 서버처럼 version 을 비교하고, 통과하면 version 을 1 올립니다. */
+export function updateMockCourse(
+  courseId: number,
+  body: UpdateCourseRequest,
+): Promise<UpdateCourseResponse> {
+  return respondLater(() => {
+    const course = mockCourses.find(item => item.course_id === courseId);
+    if (course === undefined) {
+      throw new ApiError(40400, '코스를 찾을 수 없습니다.');
+    }
+
+    if (courseId === CONFLICT_COURSE_ID) {
+      // 다른 멤버가 먼저 저장한 상황을 흉내 냅니다.
+      replaceCourse({ ...course, version: course.version + 1 });
+      throw new ApiError(40900, '다른 멤버가 먼저 수정했습니다.');
+    }
+    if (body.version !== course.version) {
+      throw new ApiError(40900, '다른 멤버가 먼저 수정했습니다.');
+    }
+
+    const places = body.places.map(item => {
+      const place = MOCK_PLACE_TABLE.find(
+        candidate => candidate.place_id === item.place_id,
+      );
+      if (place === undefined) {
+        throw new ApiError(40400, '장소를 찾을 수 없습니다.');
+      }
+      const coursePlaceId = item.course_place_id ?? nextCoursePlaceId++;
+      return {
+        course_place_id: coursePlaceId,
+        section: item.section,
+        position: item.position,
+        description: item.description,
+        place,
+      };
+    });
+
+    const updated = { ...course, version: course.version + 1, places };
+    replaceCourse(updated);
+    return copyCourse(updated);
+  });
+}
+
+function replaceCourse(updated: Course) {
+  mockCourses = mockCourses.map(course =>
+    course.course_id === updated.course_id ? updated : course,
+  );
+}
+
+function copyCourse(course: Course): Course {
+  return {
+    ...course,
+    places: course.places.map(coursePlace => ({
+      ...coursePlace,
+      place: { ...coursePlace.place },
+    })),
+  };
+}
+
+/** MOCK_DELAY_MS 뒤에 getValue 의 결과로 응답합니다. 던진 에러는 실패 응답이 됩니다. */
+function respondLater<T>(getValue: () => T): Promise<T> {
+  return new Promise((resolve, reject) => {
+    setTimeout(() => {
+      try {
+        resolve(getValue());
+      } catch (error) {
+        reject(error);
+      }
+    }, MOCK_DELAY_MS);
   });
 }

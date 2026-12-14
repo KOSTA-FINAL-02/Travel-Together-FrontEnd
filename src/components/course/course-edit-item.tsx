@@ -11,6 +11,8 @@ type CourseEditItemProps = {
   /** 소분류. 없으면 표시하지 않습니다. */
   detail: string | null;
   isDeleted: boolean;
+  /** 저장 중에는 휴지통·되돌리기를 막습니다. */
+  isDisabled?: boolean;
   /** 휴지통 또는 되돌리기를 눌렀을 때 */
   onToggleDelete: () => void;
 };
@@ -20,6 +22,7 @@ export function CourseEditItem({
   name,
   detail,
   isDeleted,
+  isDisabled = false,
   onToggleDelete,
 }: CourseEditItemProps) {
   return (
@@ -49,10 +52,13 @@ export function CourseEditItem({
         accessibilityRole="button"
         accessibilityLabel={isDeleted ? '되돌리기' : '삭제'}
         hitSlop={Spacing.sm}
+        disabled={isDisabled}
         onPress={onToggleDelete}
       >
         {({ pressed }) => (
-          <View style={[styles.action, pressed && styles.pressed]}>
+          <View
+            style={[styles.action, (pressed || isDisabled) && styles.pressed]}
+          >
             {isDeleted ? (
               <>
                 <Undo2 size={ICON_SIZE} color={Colors.main} />

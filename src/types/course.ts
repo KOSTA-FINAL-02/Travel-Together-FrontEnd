@@ -38,3 +38,24 @@ export type Course = {
 
 /** GET /api/v1/trips/{tripId}/courses */
 export type GetCoursesResponse = Course[];
+
+/**
+ * PUT /api/v1/trips/{tripId}/courses/{courseId}
+ * 일차 하나의 장소 목록을 완성본 전체로 교체합니다. 목록에 없는 장소는 삭제됩니다.
+ */
+export type UpdateCourseRequest = {
+  /** 수정을 시작할 때 본 version. 서버 값과 다르면 40900 으로 거절됩니다. */
+  version: number;
+  places: {
+    /** 새로 추가한 장소는 null */
+    course_place_id: number | null;
+    place_id: number;
+    section: CourseSection;
+    /** 구간마다 1부터 빈칸 없이 */
+    position: number;
+    description: string | null;
+  }[];
+};
+
+/** 저장된 그 일차 (올라간 version 포함) */
+export type UpdateCourseResponse = Course;

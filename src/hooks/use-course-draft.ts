@@ -1,6 +1,11 @@
 import { useState } from 'react';
 
-import type { Course, CoursePlace, CourseSection } from '@/types/course';
+import type {
+  Course,
+  CoursePlace,
+  CourseSection,
+  UpdateCourseRequest,
+} from '@/types/course';
 
 /**
  * 수정 중인 장소 한 줄.
@@ -26,6 +31,8 @@ export type CourseDraft = {
   /** 수정을 시작할 때 본 version. 저장 요청에 그대로 보냅니다. */
   version: number;
   places: DraftPlace[];
+  /** 수정을 시작할 때의 목록. 바뀐 게 있는지 비교할 때만 씁니다. */
+  originalPlaces: DraftPlace[];
 };
 
 /**
@@ -38,11 +45,13 @@ export function useCourseDraft() {
 
   /** 정렬된 코스(useCourses 결과)를 복사해 수정 모드를 시작합니다. */
   function startEditing(course: Course) {
+    const places = course.places.map(toDraftPlace);
     setDraft({
       courseId: course.course_id,
       day: course.day,
       version: course.version,
-      places: course.places.map(toDraftPlace),
+      places,
+      originalPlaces: places,
     });
   }
 
@@ -68,6 +77,42 @@ export function useCourseDraft() {
   }
 
   return { draft, startEditing, toggleDeleted, stopEditing };
+}
+
+/**
+ * 초안을 저장 요청(PUT) 모양으로 바꿉니다.
+ * 삭제 표시된 장소는 빼고, 구간마다 position 을 1부터 다시 매깁니다.
+ */
+export function toUpdateCourseRequest(draft: CourseDraft): UpdateCourseRequest {
+  return { version: draft.version, places: toRequestPlaces(draft.places) };
+}
+
+/** 수정을 시작할 때와 비교해 저장할 내용이 바뀌었는지 확인합니다. */
+export function isDraftChanged(draft: CourseDraft) {
+  return (
+    JSON.stringify(toRequestPlaces(draft.places)) !==
+    JSON.stringify(toRequestPlaces(draft.originalPlaces))
+  );
+}
+
+function toRequestPlaces(places: DraftPlace[]): UpdateCourseRequest['places'] {
+  const lastPositions: Record<CourseSection, number> = {
+    MORNING: 0,
+    LUNCH: 0,
+    DINNER: 0,
+  };
+  return places
+    .filter(place => !place.isDeleted)
+    .map(place => {
+      lastPositions[place.section] += 1;
+      return {
+        course_place_id: place.coursePlaceId,
+        place_id: place.place.place_id,
+        section: place.section,
+        position: lastPositions[place.section],
+        description: place.description,
+      };
+    });
 }
 
 /** 서버의 코스 장소 하나를 초안 한 줄로 바꿉니다. 보기 모드에서도 같은 모양으로 씁니다. */

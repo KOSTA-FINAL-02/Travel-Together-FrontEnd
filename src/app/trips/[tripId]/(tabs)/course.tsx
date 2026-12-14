@@ -1,7 +1,13 @@
 import { Link, router, useLocalSearchParams } from 'expo-router';
 import { Moon, Sun, Sunrise } from 'lucide-react-native';
 import { useState } from 'react';
-import { ActivityIndicator, SectionList, StyleSheet, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Alert,
+  SectionList,
+  StyleSheet,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
@@ -11,10 +17,16 @@ import { CoursePlaceItem } from '@/components/course/course-place-item';
 import { type CourseTab, DayChipList } from '@/components/course/day-chip-list';
 import { type MapPlace, PlaceMap } from '@/components/place-map';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
-import { useCourses } from '@/hooks/use-course';
+import {
+  isCourseVersionConflict,
+  useCourses,
+  useUpdateCourse,
+} from '@/hooks/use-course';
 import {
   type DraftPlace,
+  isDraftChanged,
   toDraftPlace,
+  toUpdateCourseRequest,
   useCourseDraft,
 } from '@/hooks/use-course-draft';
 import type { CourseSection } from '@/types/course';
@@ -51,6 +63,9 @@ export default function CourseScreen() {
     refetch,
   } = useCourses(Number(tripId));
   const { draft, startEditing, toggleDeleted, stopEditing } = useCourseDraft();
+  const { mutate: saveCourse, isPending: isSaving } = useUpdateCourse(
+    Number(tripId),
+  );
   const [selectedTab, setSelectedTab] = useState<CourseTab>(1);
   const [pressedPlaceKey, setPressedPlaceKey] = useState<string | null>(null);
 
@@ -124,9 +139,35 @@ export default function CourseScreen() {
     });
   }
 
-  // 저장(PUT)은 다음 단계에서 붙입니다. 지금은 초안을 버리고 보기 모드로 돌아갑니다.
   function handleFinishEditing() {
-    stopEditing();
+    if (draft === null) return;
+
+    // 바뀐 게 없으면 저장하지 않습니다. (괜히 version 이 올라 다른 멤버가 충돌을 겪지 않게)
+    if (!isDraftChanged(draft)) {
+      stopEditing();
+      return;
+    }
+
+    saveCourse(
+      { courseId: draft.courseId, body: toUpdateCourseRequest(draft) },
+      {
+        // 훅이 코스를 다시 조회한 뒤에 불립니다.
+        onSuccess: () => stopEditing(),
+        onError: error => {
+          if (isCourseVersionConflict(error)) {
+            // 초안은 버리고 다른 멤버가 저장한 최신 일정을 보여 줍니다.
+            Alert.alert(
+              '다른 멤버가 먼저 수정했어요',
+              '최신 일정을 불러왔어요. 다시 수정해 주세요.',
+            );
+            stopEditing();
+            return;
+          }
+          // 그 밖의 실패는 초안을 남겨 두고 다시 완료를 누를 수 있게 합니다.
+          Alert.alert('저장하지 못했어요', '잠시 후 다시 시도해 주세요.');
+        },
+      },
+    );
   }
 
   return (
@@ -188,9 +229,17 @@ export default function CourseScreen() {
                       }}
                       asChild
                     >
-                      <Button title="일정 추가" variant="secondary" />
+                      <Button
+                        title="일정 추가"
+                        variant="secondary"
+                        disabled={isSaving}
+                      />
                     </Link>
-                    <Button title="완료" onPress={handleFinishEditing} />
+                    <Button
+                      title={isSaving ? '저장 중…' : '완료'}
+                      disabled={isSaving}
+                      onPress={handleFinishEditing}
+                    />
                   </View>
                 ) : (
                   <Button
@@ -221,6 +270,7 @@ export default function CourseScreen() {
                   name={item.place.place_name}
                   detail={item.place.detail}
                   isDeleted={item.isDeleted}
+                  isDisabled={isSaving}
                   onToggleDelete={() => toggleDeleted(item.key)}
                 />
               ) : item.order === null ? null : (
