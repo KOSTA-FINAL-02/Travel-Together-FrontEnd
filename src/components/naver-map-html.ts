@@ -1,0 +1,131 @@
+import { Colors, FontSize } from '@/constants/theme';
+
+/** 번호 마커 동그라미의 지름(px). 테두리 2px 포함 */
+const MARKER_SIZE = 28;
+
+/**
+ * WebView 안에서 열리는 네이버 지도 페이지(HTML 문자열)를 만듭니다.
+ * 이 문자열 안의 코드는 RN이 아니라 WebView(작은 브라우저)에서 도는 일반 웹 JS입니다.
+ *
+ * - RN → 지도: injectJavaScript 로 `window.drawPlaces(places)` 를 호출합니다.
+ * - 지도 → RN: `window.ReactNativeWebView.postMessage(JSON 문자열)` 로 알립니다.
+ *   { type: 'READY' } | { type: 'MARKER_PRESS', placeId } | { type: 'ERROR', message }
+ */
+export function createNaverMapHtml(clientId: string): string {
+  return `<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8" />
+<meta name="viewport"
+  content="width=device-width, initial-scale=1, maximum-scale=1" />
+<style>
+  html, body, #map { margin: 0; width: 100%; height: 100%; }
+  .marker {
+    box-sizing: border-box;
+    width: ${MARKER_SIZE}px;
+    height: ${MARKER_SIZE}px;
+    border-radius: ${MARKER_SIZE / 2}px;
+    border: 2px solid ${Colors.surface};
+    background: ${Colors.main};
+    color: ${Colors.surface};
+    font-family: sans-serif;
+    font-size: ${FontSize.sm}px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<script>
+  // 지도 → RN 으로 메시지를 보냅니다. 메시지는 문자열만 오갈 수 있습니다.
+  function send(message) {
+    window.ReactNativeWebView.postMessage(JSON.stringify(message));
+  }
+  window.onerror = function (message) {
+    send({ type: 'ERROR', message: String(message) });
+  };
+  // Client ID 가 틀렸거나 콘솔의 Web 서비스 URL 이 맞지 않으면 네이버가 호출합니다.
+  window.navermap_authFailure = function () {
+    send({
+      type: 'ERROR',
+      message: '네이버 지도 인증 실패 (Client ID · Web 서비스 URL 확인)',
+    });
+  };
+
+  var map = null;
+  var markers = [];
+  var line = null;
+
+  // 네이버 지도 스크립트 바로 다음 <script> 에서 부릅니다.
+  // (주소에 callback= 을 붙이면 naver.maps 가 만들어지기 전에 불려서 쓰지 않습니다)
+  function initMap() {
+    map = new naver.maps.Map('map', {
+      center: new naver.maps.LatLng(37.5665, 126.978),
+      zoom: 13,
+    });
+    send({ type: 'READY' });
+  }
+
+  // RN 이 injectJavaScript 로 호출합니다. 이전 마커와 선을 지우고 다시 그립니다.
+  window.drawPlaces = function (places) {
+    if (!map) return;
+    markers.forEach(function (marker) { marker.setMap(null); });
+    markers = [];
+    if (line) {
+      line.setMap(null);
+      line = null;
+    }
+    if (places.length === 0) return;
+
+    var path = places.map(function (place) {
+      var position = new naver.maps.LatLng(place.latitude, place.longitude);
+
+      // 번호가 적힌 동그라미 마커. anchor 를 가운데로 맞춰 좌표 위에 놓습니다.
+      var marker = new naver.maps.Marker({
+        position: position,
+        map: map,
+        icon: {
+          content: '<div class="marker">' + place.order + '</div>',
+          size: new naver.maps.Size(${MARKER_SIZE}, ${MARKER_SIZE}),
+          anchor: new naver.maps.Point(${MARKER_SIZE / 2}, ${MARKER_SIZE / 2}),
+        },
+      });
+      naver.maps.Event.addListener(marker, 'click', function () {
+        send({ type: 'MARKER_PRESS', placeId: place.id });
+      });
+      markers.push(marker);
+      return position;
+    });
+
+    // 순서대로 잇는 경로 선 (직선)
+    line = new naver.maps.Polyline({
+      map: map,
+      path: path,
+      strokeWeight: 3,
+      strokeColor: '${Colors.main}',
+      strokeOpacity: 0.9,
+    });
+
+    // 모든 장소가 보이게 맞춥니다. 장소가 하나일 때 너무 확대되지 않게 maxZoom 을 둡니다.
+    map.fitBounds(path, {
+      top: 40, right: 40, bottom: 40, left: 40, maxZoom: 16,
+    });
+  };
+</script>
+<script
+  src="https://oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId=${clientId}"
+  onerror="send({ type: 'ERROR', message: '네이버 지도 스크립트를 불러오지 못했습니다' })"
+></script>
+<script>
+  // 위 스크립트가 끝까지 실행된 뒤에 이 줄이 실행되므로 naver.maps 가 있습니다.
+  // 스크립트를 못 불러왔으면 위 onerror 가 이미 ERROR 를 보냈으므로 건너뜁니다.
+  if (window.naver && window.naver.maps) {
+    initMap();
+  }
+</script>
+</body>
+</html>`;
+}

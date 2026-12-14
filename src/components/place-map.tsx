@@ -3,12 +3,12 @@ import { StyleSheet, View } from 'react-native';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 
 import { AppText } from '@/components/app-text';
-import { createKakaoMapHtml } from '@/components/kakao-map-html';
+import { createNaverMapHtml } from '@/components/naver-map-html';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 
-const KAKAO_JS_KEY = process.env.EXPO_PUBLIC_KAKAO_JS_KEY ?? '';
-const MAP_HTML = createKakaoMapHtml(KAKAO_JS_KEY);
-/** 카카오 콘솔 [JavaScript SDK 도메인]에 등록한 주소와 같아야 지도가 뜹니다. */
+const NAVER_MAP_CLIENT_ID = process.env.EXPO_PUBLIC_NAVER_MAP_CLIENT_ID ?? '';
+const MAP_HTML = createNaverMapHtml(NAVER_MAP_CLIENT_ID);
+/** 네이버 클라우드 콘솔 Maps Application 의 [Web 서비스 URL]과 같아야 지도가 뜹니다. */
 const MAP_BASE_URL = 'http://localhost';
 
 /**
@@ -33,13 +33,17 @@ type MapMessage =
   | { type: 'MARKER_PRESS'; placeId: number }
   | { type: 'ERROR'; message: string };
 
-type KakaoMapProps = {
+type PlaceMapProps = {
   places: MapPlace[];
   onMarkerPress?: (placeId: number) => void;
 };
 
-/** 카카오맵 JS API를 WebView에 띄우고, places를 번호 마커와 경로 선으로 그립니다. */
-export function KakaoMap({ places, onMarkerPress }: KakaoMapProps) {
+/**
+ * 지도(지금은 네이버 지도 JS API)를 WebView에 띄우고,
+ * places를 번호 마커와 경로 선으로 그립니다.
+ * 지도 회사가 바뀌면 HTML 파일만 바꾸고 이 컴포넌트를 쓰는 화면은 그대로 둡니다.
+ */
+export function PlaceMap({ places, onMarkerPress }: PlaceMapProps) {
   const webViewRef = useRef<WebView<object>>(null);
   const [isReady, setIsReady] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -66,12 +70,12 @@ export function KakaoMap({ places, onMarkerPress }: KakaoMapProps) {
     }
   }
 
-  if (KAKAO_JS_KEY === '' || errorMessage !== null) {
+  if (NAVER_MAP_CLIENT_ID === '' || errorMessage !== null) {
     return (
       <View style={styles.notice}>
         <AppText style={styles.noticeText}>
-          {KAKAO_JS_KEY === ''
-            ? '.env.local 에 EXPO_PUBLIC_KAKAO_JS_KEY 가 없습니다.'
+          {NAVER_MAP_CLIENT_ID === ''
+            ? '.env.local 에 EXPO_PUBLIC_NAVER_MAP_CLIENT_ID 가 없습니다.'
             : `지도를 불러오지 못했어요. (${errorMessage})`}
         </AppText>
       </View>

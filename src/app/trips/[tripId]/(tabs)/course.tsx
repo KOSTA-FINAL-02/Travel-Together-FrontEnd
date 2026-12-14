@@ -5,10 +5,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
-import { KakaoMap, type MapPlace } from '@/components/kakao-map';
+import { type MapPlace, PlaceMap } from '@/components/place-map';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 
-// 카카오맵 시험 연결용 가짜 데이터 (정선). 서버 연결 후 TanStack Query 데이터로 바꿉니다.
+// 지도 시험 연결용 가짜 데이터 (정선). 서버 연결 후 TanStack Query 데이터로 바꿉니다.
 const MOCK_PLACES: MapPlace[] = [
   {
     id: 1,
@@ -36,7 +36,7 @@ export default function CourseScreen() {
   return (
     <View style={styles.screen}>
       <View style={styles.mapArea}>
-        <KakaoMap places={MOCK_PLACES} onMarkerPress={setPressedPlaceId} />
+        <PlaceMap places={MOCK_PLACES} onMarkerPress={setPressedPlaceId} />
       </View>
 
       {/* 아래쪽만 안전 영역을 피합니다. (안드로이드 하단 바, 아이폰 홈 인디케이터) */}
