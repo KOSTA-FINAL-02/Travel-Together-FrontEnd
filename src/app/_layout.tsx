@@ -52,7 +52,7 @@ export default function RootLayout() {
         >
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="(auth)/login" options={{ headerShown: false }} />
-          <Stack.Screen name="(auth)/signup" options={{ title: '회원가입' }} />
+          <Stack.Screen name="(auth)/signup" options={{ headerShown: false }} />
           <Stack.Screen
             name="profile/edit"
             options={{ title: '회원정보 수정' }}

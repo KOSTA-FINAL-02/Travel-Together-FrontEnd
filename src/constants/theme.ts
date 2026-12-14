@@ -20,6 +20,16 @@ export const Colors = {
   borderLight: '#DCE4E8',
   /** 달력: 일부만 가능한 날 */
   partial: '#CFE7EE',
+  /** 아래는 피그마 로그인·회원가입 프레임의 색 */
+  black: '#000000',
+  textStrong: '#1C2B33',
+  textLabel: '#3A4A54',
+  textSub: '#566670',
+  textHint: '#6B7A85',
+  stroke: '#DCE9F3',
+  errorText: '#E43F3F',
+  kakaoText: '#191600',
+  heroSubtitle: '#E1F0F4',
 } as const;
 
 export const Spacing = {

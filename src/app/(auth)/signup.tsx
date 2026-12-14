@@ -1,10 +1,193 @@
-import { PlaceholderScreen } from '@/components/placeholder-screen';
+import { router } from 'expo-router';
+import { ChevronLeft } from 'lucide-react-native';
+import { useState } from 'react';
+import {
+  KeyboardAvoidingView,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { ApiError } from '@/api/client';
+import { AppText } from '@/components/app-text';
+import { Button } from '@/components/button';
+import { Input } from '@/components/input';
+import { Colors, FontSize, Spacing } from '@/constants/theme';
+import { useCreateMember } from '@/hooks/use-member';
+
+// 백엔드 CreateMemberRequest 의 검증 규칙과 맞춥니다.
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const PASSWORD_PATTERN = /^[!-~]{8,64}$/;
+const DUPLICATE_EMAIL = 40900;
 
 export default function SignupScreen() {
+  const [nickname, setNickname] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [passwordConfirm, setPasswordConfirm] = useState('');
+  const signup = useCreateMember();
+
+  const [isSubmitted, setIsSubmitted] = useState(false);
+  const nicknameError =
+    isSubmitted && nickname.trim() === ''
+      ? '닉네임을 입력해주세요.'
+      : undefined;
+  const emailError =
+    (email || isSubmitted) && !EMAIL_PATTERN.test(email.trim())
+      ? '이메일 형식이 올바르지 않습니다.'
+      : undefined;
+  const passwordError =
+    (password || isSubmitted) && !PASSWORD_PATTERN.test(password)
+      ? '영문, 숫자, 기호로 8~64자를 입력해주세요.'
+      : undefined;
+  const confirmError =
+    (passwordConfirm || isSubmitted) && passwordConfirm !== password
+      ? '비밀번호가 일치하지 않습니다.'
+      : undefined;
+  const isDuplicate =
+    signup.error instanceof ApiError && signup.error.code === DUPLICATE_EMAIL;
+
+  function handleChangeEmail(value: string) {
+    setEmail(value);
+    signup.reset();
+  }
+
+  function handleSubmit() {
+    if (signup.isPending) return;
+    setIsSubmitted(true);
+    const isValid =
+      nickname.trim() !== '' &&
+      EMAIL_PATTERN.test(email.trim()) &&
+      PASSWORD_PATTERN.test(password) &&
+      passwordConfirm === password;
+    if (!isValid) return;
+    signup.mutate(
+      { nickname: nickname.trim(), email: email.trim(), password },
+      {
+        onSuccess: () =>
+          router.dismissTo({ pathname: '/login', params: { signedUp: '1' } }),
+      },
+    );
+  }
+
+  function handleBack() {
+    if (router.canGoBack()) router.back();
+    else router.replace('/login');
+  }
+
   return (
-    <PlaceholderScreen
-      title="회원가입"
-      description="이름, 닉네임, 이메일, 비밀번호 (담당: 인증·마이)"
-    />
+    <SafeAreaView style={styles.screen}>
+      <View style={styles.header}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="뒤로 가기"
+          hitSlop={Spacing.sm}
+          onPress={handleBack}
+        >
+          <ChevronLeft color={Colors.textStrong} size={22} />
+        </Pressable>
+        <AppText accessibilityRole="header" style={styles.headerTitle}>
+          회원가입
+        </AppText>
+      </View>
+
+      <KeyboardAvoidingView behavior="padding" style={styles.screen}>
+        <ScrollView
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+        >
+          <View>
+            <Input
+              required
+              label="닉네임"
+              placeholder="이름을 입력해주세요."
+              value={nickname}
+              onChangeText={setNickname}
+              error={nicknameError}
+              maxLength={20}
+            />
+            <View style={styles.fields}>
+              <Input
+                required
+                label="이메일"
+                placeholder="name@example.com"
+                value={email}
+                onChangeText={handleChangeEmail}
+                error={isDuplicate ? signup.error?.message : emailError}
+                autoCapitalize="none"
+                autoComplete="email"
+                keyboardType="email-address"
+                maxLength={254}
+              />
+              <Input
+                required
+                label="비밀번호"
+                placeholder="비밀번호를 입력해주세요."
+                value={password}
+                onChangeText={setPassword}
+                error={passwordError}
+                autoCapitalize="none"
+                autoComplete="new-password"
+                secureTextEntry
+              />
+              <Input
+                required
+                label="비밀번호 확인"
+                placeholder="비밀번호를 다시 입력해주세요."
+                value={passwordConfirm}
+                onChangeText={setPasswordConfirm}
+                onSubmitEditing={handleSubmit}
+                error={confirmError}
+                autoCapitalize="none"
+                autoComplete="new-password"
+                secureTextEntry
+              />
+            </View>
+          </View>
+
+          <View style={styles.actions}>
+            {signup.error && !isDuplicate ? (
+              <AppText accessibilityRole="alert" style={styles.error}>
+                {signup.error.message}
+              </AppText>
+            ) : null}
+            <Button
+              size="lg"
+              title={signup.isPending ? '가입 중…' : '다음'}
+              disabled={signup.isPending}
+              onPress={handleSubmit}
+            />
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
   );
 }
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: Colors.surface },
+  header: {
+    height: 50,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    paddingHorizontal: Spacing.md,
+  },
+  headerTitle: {
+    fontSize: FontSize.lg,
+    fontWeight: '700',
+    color: Colors.textStrong,
+  },
+  content: {
+    flexGrow: 1,
+    justifyContent: 'space-between',
+    padding: Spacing.md,
+    paddingTop: Spacing.xl,
+    gap: Spacing.md,
+  },
+  fields: { marginTop: Spacing.xs, gap: Spacing.md },
+  actions: { gap: Spacing.sm },
+  error: { fontSize: FontSize.body, color: Colors.errorText },
+});
