@@ -18,3 +18,33 @@ export type TripForm = {
   /** 1인 예산(만원). 정하지 않았으면 null */
   budget: number | null;
 };
+
+export type CreateTripRequest = {
+  trip_name: string;
+  duration: number;
+  region_id: number;
+};
+
+export type CreateTripResponse = {
+  trip_id: number;
+  trip_name: string;
+  duration: number;
+  /** 날짜를 정하기 전에는 null */
+  start_date: string | null;
+  end_date: string | null;
+  region_id: number;
+  region_name: string;
+  invitation_code: string;
+};
+
+/** 상세 조회 응답은 지금 생성 응답과 항목이 같습니다. */
+export type GetTripResponse = CreateTripResponse;
+
+export type UpdateTripRequest = {
+  trip_name: string;
+};
+
+export type UpdateTripResponse = Pick<
+  GetTripResponse,
+  'trip_id' | 'trip_name' | 'start_date' | 'end_date'
+>;

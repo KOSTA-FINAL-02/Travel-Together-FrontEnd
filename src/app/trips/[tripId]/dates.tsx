@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -21,7 +21,6 @@ const SAMPLE_AVAILABILITY: Record<string, Availability> = {
 };
 
 export default function DatesScreen() {
-  const { tripId } = useLocalSearchParams<{ tripId: string }>();
   const [selectedDates, setSelectedDates] = useState<string[]>([]);
 
   const handleToggle = (date: string) => {
@@ -32,13 +31,8 @@ export default function DatesScreen() {
     );
   };
 
-  // TODO: 고른 날짜를 저장하는 API 가 생기면 저장한 뒤 이동합니다.
-  const goNext = () => {
-    router.replace({
-      pathname: '/trips/[tripId]/created',
-      params: { tripId },
-    });
-  };
+  // TODO: 고른 날짜를 저장하는 API 가 생기면 저장한 뒤 돌아갑니다.
+  const goNext = () => router.back();
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['bottom']}>

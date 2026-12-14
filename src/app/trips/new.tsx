@@ -11,13 +11,15 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { ChatBubble } from '@/components/trip/chat-bubble';
 import { ChatInput } from '@/components/trip/chat-input';
 import { ChoiceChip } from '@/components/trip/choice-chip';
 import { RegionPicker } from '@/components/trip/region-picker';
 import { StepProgress } from '@/components/trip/step-progress';
-import { Colors, Spacing } from '@/constants/theme';
+import { Colors, FontSize, Spacing } from '@/constants/theme';
+import { useCreateTrip } from '@/hooks/use-trip';
 import { useTripFormStore } from '@/stores/trip-form-store';
 import type { TripCompanion, TripForm } from '@/types/trip';
 
@@ -59,6 +61,7 @@ export default function NewTripScreen() {
   const reset = useTripFormStore(state => state.reset);
   const scrollRef = useRef<ScrollViewInstance>(null);
   const headerHeight = useHeaderHeight();
+  const { mutate, isPending, error } = useCreateTrip();
 
   // 화면을 나가면 입력하던 값을 버립니다.
   useEffect(() => reset, [reset]);
@@ -79,6 +82,27 @@ export default function NewTripScreen() {
   const handleBudget = (value: string) => {
     const budget = Number(value.replaceAll(',', ''));
     if (Number.isInteger(budget) && budget > 0) setAnswer('budget', budget);
+  };
+
+  const handleCreate = () => {
+    const { tripName, duration, destination } = answers;
+    if (!tripName || !duration || !destination) return;
+
+    // TODO: 인원과 예산은 서버에 저장할 항목이 생기면 함께 보냅니다.
+    mutate(
+      {
+        trip_name: tripName,
+        duration,
+        region_id: destination.regionId,
+      },
+      {
+        onSuccess: trip =>
+          router.replace({
+            pathname: '/trips/[tripId]/created',
+            params: { tripId: String(trip.trip_id) },
+          }),
+      },
+    );
   };
 
   return (
@@ -110,7 +134,7 @@ export default function NewTripScreen() {
               )}
             </Fragment>
           ))}
-          {isDone && <ChatBubble text="좋아요! 이제 날짜를 골라 볼까요?" />}
+          {isDone && <ChatBubble text="좋아요! 이제 모임을 만들어 볼까요?" />}
         </ScrollView>
 
         <View style={styles.answerArea}>
@@ -172,16 +196,14 @@ export default function NewTripScreen() {
           )}
 
           {isDone && (
-            // TODO: 모임 생성 API 가 생기면 여기서 만들고, 받은 tripId 로 이동합니다.
-            <Button
-              title="날짜 고르기"
-              onPress={() =>
-                router.push({
-                  pathname: '/trips/[tripId]/dates',
-                  params: { tripId: '1' },
-                })
-              }
-            />
+            <>
+              {error && <AppText style={styles.error}>{error.message}</AppText>}
+              <Button
+                title={isPending ? '만드는 중...' : '모임 만들기'}
+                disabled={isPending}
+                onPress={handleCreate}
+              />
+            </>
           )}
         </View>
       </KeyboardAvoidingView>
@@ -195,4 +217,5 @@ const styles = StyleSheet.create({
   messages: { paddingHorizontal: Spacing.md, gap: Spacing.sm },
   answerArea: { padding: Spacing.md, gap: Spacing.sm },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
+  error: { fontSize: FontSize.sm, color: Colors.danger },
 });
