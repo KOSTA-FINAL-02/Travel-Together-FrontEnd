@@ -40,7 +40,7 @@ import {
   toUpdateCourseRequest,
   useCourseDraft,
 } from '@/hooks/use-course-draft';
-import type { CourseSection } from '@/types/course';
+import type { Course, CourseSection } from '@/types/course';
 
 /** 목록의 한 줄: 장소와 하루 전체 번호(지도 마커 번호와 같음). 삭제 표시된 장소는 번호가 없습니다. */
 type PlaceRow = DraftPlace & { order: number | null };
@@ -160,6 +160,15 @@ export default function CourseScreen() {
         ...(selectedCourse && { day: String(selectedCourse.day) }),
       },
     });
+  }
+
+  function handleStartEditing(course: Course) {
+    if (!startEditing(course)) {
+      Alert.alert(
+        '다른 화면에서 수정 중이에요',
+        '그 화면에서 저장하거나 나간 뒤 다시 시도해 주세요.',
+      );
+    }
   }
 
   function handleFinishEditing() {
@@ -342,7 +351,7 @@ export default function CourseScreen() {
                 </AppText>
                 <Button
                   title="일정 수정"
-                  onPress={() => startEditing(selectedCourse)}
+                  onPress={() => handleStartEditing(selectedCourse)}
                 />
               </View>
             }

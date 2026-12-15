@@ -97,8 +97,15 @@ export function useCourseDraft(tripId: number) {
     );
   }
 
-  /** 정렬된 코스(useCourses 결과)를 복사해 수정 모드를 시작합니다. */
+  /**
+   * 정렬된 코스(useCourses 결과)를 복사해 수정 모드를 시작합니다.
+   * 같은 여행을 다른 화면이 수정 중이면, 그 초안을 덮어쓰지 않도록 시작하지 않고 false 를 돌려줍니다.
+   * (다른 화면의 초안은 그 화면이 사라질 때 비워지므로 계속 막히지는 않습니다.)
+   */
   function startEditing(course: Course) {
+    const current = useCourseDraftStore.getState().drafts[tripId];
+    if (current !== undefined && current.ownerId !== ownerId) return false;
+
     const places = course.places.map(toDraftPlace);
     lastSessionId += 1;
     const sessionId = lastSessionId;
@@ -111,6 +118,7 @@ export function useCourseDraft(tripId: number) {
       places,
       originalPlaces: places,
     }));
+    return true;
   }
 
   /** 삭제 표시를 켜고 끕니다. (휴지통 ↔ 되돌리기) */
