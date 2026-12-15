@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { MOCK_PLACES, MOCK_TRIP_DAYS } from '@/api/place.mock';
+import { MOCK_TRIP_DAYS } from '@/api/place.mock';
 import { AppText } from '@/components/app-text';
 import { AddPlaceItem } from '@/components/course/add-place-item';
 import {
@@ -21,6 +21,7 @@ import {
   Shadow,
   Spacing,
 } from '@/constants/theme';
+import { usePlaces } from '@/hooks/use-place';
 import type { Place } from '@/types/place';
 
 export default function CourseAddScreen() {
@@ -29,7 +30,7 @@ export default function CourseAddScreen() {
     tripId: string;
     day?: string;
   }>();
-  const [places, setPlaces] = useState(MOCK_PLACES);
+  const { places, addDay, removeDay, toggleBookmark } = usePlaces();
   const [keyword, setKeyword] = useState('');
   const [searchedKeyword, setSearchedKeyword] = useState('');
   const [filter, setFilter] = useState<PlaceFilter>('ALL');
@@ -59,30 +60,16 @@ export default function CourseAddScreen() {
     });
   }
 
-  function updatePlace(placeId: number, changes: Partial<Place>) {
-    setPlaces(current =>
-      current.map(place =>
-        place.place_id === placeId ? { ...place, ...changes } : place,
-      ),
-    );
-  }
-
   function handleAdd(place: Place) {
     if (day) {
-      updatePlace(place.place_id, { days: addDay(place.days, Number(day)) });
+      addDay(place.place_id, Number(day));
     } else {
       setPickingPlace(place);
     }
   }
 
-  function handleRemove(place: Place) {
-    updatePlace(place.place_id, {
-      days: place.days.filter(item => item !== Number(day)),
-    });
-  }
-
-  function handlePickDay(place: Place, pickedDay: number) {
-    updatePlace(place.place_id, { days: addDay(place.days, pickedDay) });
+  function handlePickDay(placeId: number, pickedDay: number) {
+    addDay(placeId, pickedDay);
     setPickingPlace(null);
   }
 
@@ -147,12 +134,8 @@ export default function CourseAddScreen() {
               isBookmarked={item.is_bookmarked}
               onPress={() => handlePressPlace(String(item.place_id))}
               onAdd={() => handleAdd(item)}
-              onRemove={() => handleRemove(item)}
-              onToggleBookmark={() =>
-                updatePlace(item.place_id, {
-                  is_bookmarked: !item.is_bookmarked,
-                })
-              }
+              onRemove={() => removeDay(item.place_id, Number(day))}
+              onToggleBookmark={() => toggleBookmark(item.place_id)}
             />
           )}
         />
@@ -165,16 +148,12 @@ export default function CourseAddScreen() {
           days={MOCK_TRIP_DAYS.filter(
             item => !pickingPlace.days.includes(item),
           )}
-          onSubmit={picked => handlePickDay(pickingPlace, picked)}
+          onSubmit={picked => handlePickDay(pickingPlace.place_id, picked)}
           onClose={() => setPickingPlace(null)}
         />
       )}
     </View>
   );
-}
-
-function addDay(days: number[], day: number) {
-  return [...days, day].sort((a, b) => a - b);
 }
 
 function matchesFilter(place: Place, filter: PlaceFilter) {

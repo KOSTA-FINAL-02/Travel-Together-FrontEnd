@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { MOCK_PLACES, MOCK_TRIP_DAYS } from '@/api/place.mock';
+import { MOCK_TRIP_DAYS } from '@/api/place.mock';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { DayPickerSheet } from '@/components/day-picker-sheet';
@@ -14,6 +14,7 @@ import { ReviewItem } from '@/components/place/review-item';
 import { ReviewSheet } from '@/components/place/review-sheet';
 import { PlaceMap } from '@/components/place-map';
 import { Colors, FontSize, Radius, Shadow, Spacing } from '@/constants/theme';
+import { usePlaces } from '@/hooks/use-place';
 import type { CategoryCode, Review } from '@/types/place';
 
 const CATEGORY_LABELS: Record<CategoryCode, string> = {
@@ -34,15 +35,12 @@ export default function PlaceScreen() {
     tripId?: string;
     day?: string;
   }>();
-  const place = MOCK_PLACES.find(item => item.place_id === Number(placeId));
+  const { places, addDay, removeDay, toggleBookmark } = usePlaces();
+  const place = places.find(item => item.place_id === Number(placeId));
   const [addedReviews, setAddedReviews] = useState<Review[]>([]);
   const [openSheet, setOpenSheet] = useState<'REVIEW' | 'VOTE' | 'DAY' | null>(
     null,
   );
-  // 바꾸기 전에는 null 이고, 그동안은 장소에 담긴 일차를 보여 줍니다.
-  const [changedDays, setChangedDays] = useState<number[] | null>(null);
-  // 누르기 전에는 null 이고, 그동안은 장소의 북마크 값을 보여 줍니다.
-  const [bookmarkChoice, setBookmarkChoice] = useState<boolean | null>(null);
 
   if (place === undefined) {
     return (
@@ -54,24 +52,19 @@ export default function PlaceScreen() {
   }
 
   const reviews = [...addedReviews, ...place.reviews];
-  const isBookmarked = bookmarkChoice ?? place.is_bookmarked;
-  const days = changedDays ?? place.days;
+  const { place_id, days, is_bookmarked: isBookmarked } = place;
   const isInSelectedDay = days.includes(Number(day));
-
-  function addDay(newDay: number) {
-    setChangedDays([...days, newDay].sort((a, b) => a - b));
-  }
 
   function handleAdd() {
     if (day) {
-      addDay(Number(day));
+      addDay(place_id, Number(day));
     } else {
       setOpenSheet('DAY');
     }
   }
 
   function handleRemove() {
-    setChangedDays(days.filter(item => item !== Number(day)));
+    removeDay(place_id, Number(day));
   }
 
   function handleSubmitReview(content: string, chips: string[]) {
@@ -169,7 +162,7 @@ export default function PlaceScreen() {
               accessibilityRole="button"
               accessibilityLabel={isBookmarked ? '북마크 해제' : '북마크'}
               accessibilityState={{ selected: isBookmarked }}
-              onPress={() => setBookmarkChoice(!isBookmarked)}
+              onPress={() => toggleBookmark(place_id)}
             >
               <View style={styles.bookmarkButton}>
                 <Pin
@@ -237,7 +230,7 @@ export default function PlaceScreen() {
           placeName={place.place_name}
           days={MOCK_TRIP_DAYS.filter(item => !days.includes(item))}
           onSubmit={picked => {
-            addDay(picked);
+            addDay(place_id, picked);
             setOpenSheet(null);
           }}
           onClose={() => setOpenSheet(null)}
