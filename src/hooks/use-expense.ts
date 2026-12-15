@@ -51,7 +51,11 @@ export function useCreateExpense(tripId: number) {
   return useMutation({
     mutationFn: (body: CreateExpenseRequest) => createExpense(tripId, body),
     // 지출이 늘면 목록과 정산이 모두 달라집니다. 응답이 유실된 경우를 위해 실패해도 다시 불러옵니다.
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ['expense'] }),
+    onSettled: (_data, error) => {
+      const refetch = queryClient.invalidateQueries({ queryKey: ['expense'] });
+      // 실패 안내가 재조회 응답을 기다리지 않도록 성공일 때만 기다립니다.
+      return error ? undefined : refetch;
+    },
   });
 }
 
@@ -66,9 +70,12 @@ export function useUpdateSettlement(tripId: number) {
       settlementId: number;
       isDone: boolean;
     }) => updateSettlement(tripId, settlementId, { is_done: isDone }),
-    onSuccess: () =>
-      queryClient.invalidateQueries({
+    // 응답이 유실돼도 서버 상태를 다시 불러옵니다. 실패 안내는 기다리지 않습니다.
+    onSettled: (_data, error) => {
+      const refetch = queryClient.invalidateQueries({
         queryKey: ['expense', 'settlements', tripId],
-      }),
+      });
+      return error ? undefined : refetch;
+    },
   });
 }
