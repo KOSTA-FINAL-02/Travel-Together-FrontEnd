@@ -6,7 +6,7 @@ import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 
 type ButtonProps = Omit<PressableProps, 'children' | 'style'> & {
   title: string;
-  variant?: 'primary' | 'secondary' | 'kakao';
+  variant?: 'primary' | 'secondary' | 'outline' | 'muted' | 'kakao';
   /** 글자 앞에 붙는 아이콘 */
   icon?: ReactNode;
   /** 높이 50, 굵은 16 글자 (로그인·회원가입 프레임) */
@@ -66,6 +66,14 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.border,
   },
+  /** secondary 보다 연한 외곽선 */
+  outline: {
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.stroke,
+  },
+  /** 되돌리거나 빼는 동작 */
+  muted: { backgroundColor: Colors.borderLight },
   kakao: { backgroundColor: Colors.kakao },
   dimmed: { opacity: 0.6 },
   large: { minHeight: 50 },
