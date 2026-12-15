@@ -1,4 +1,9 @@
-import { Link, router, useLocalSearchParams } from 'expo-router';
+import {
+  Link,
+  router,
+  useLocalSearchParams,
+  usePreventRemove,
+} from 'expo-router';
 import { Moon, Sun, Sunrise } from 'lucide-react-native';
 import { useState } from 'react';
 import {
@@ -64,6 +69,28 @@ export default function CourseScreen() {
   );
   const [selectedTab, setSelectedTab] = useState<CourseTab>(1);
   const [pressedPlaceKey, setPressedPlaceKey] = useState<string | null>(null);
+
+  // 저장하지 않은 변경이 있으면 뒤로 가기(헤더 버튼, 안드로이드 뒤로, iOS 밀기)를 막고 묻습니다.
+  // 탭 이동은 초안이 남으므로 막지 않습니다. 훅이라 아래의 조기 return 보다 위에 둡니다.
+  const hasUnsavedChanges = draft !== null && isDraftChanged(draft);
+  usePreventRemove(hasUnsavedChanges, ({ repeat }) => {
+    Alert.alert(
+      '저장하지 않은 변경이 있어요',
+      '나가면 변경한 내용이 사라져요.',
+      [
+        { text: '계속 수정', style: 'cancel' },
+        {
+          text: '나가기',
+          style: 'destructive',
+          onPress: () => {
+            // 막을지 값(초안)을 먼저 지운 뒤, 멈춰 두었던 뒤로 가기를 이어서 실행합니다.
+            stopEditing();
+            repeat();
+          },
+        },
+      ],
+    );
+  });
 
   if (isPending) {
     return (
