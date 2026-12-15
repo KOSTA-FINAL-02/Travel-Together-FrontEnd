@@ -1,12 +1,12 @@
 import {
   ActivityIndicator,
-  Alert,
   Linking,
   ScrollView,
   StyleSheet,
   View,
 } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
@@ -22,6 +22,8 @@ export default function SettleScreen() {
   const id = Number(tripId);
   const { data, isPending, isError, refetch } = useSettlements(id);
   const updateSettlement = useUpdateSettlement(id);
+  // 웹에서는 Alert 가 보이지 않아 화면에 표시합니다.
+  const [actionError, setActionError] = useState<string | null>(null);
 
   if (isPending) {
     return (
@@ -49,12 +51,23 @@ export default function SettleScreen() {
 
   const handleSend = (settlement: Settlement) => {
     if (settlement.kakao_pay_url === null) {
-      Alert.alert('송금 링크가 아직 없어요.');
+      setActionError('송금 링크가 아직 없어요.');
       return;
     }
+    setActionError(null);
     Linking.openURL(settlement.kakao_pay_url).catch(() =>
-      Alert.alert('카카오페이를 열지 못했어요.'),
+      setActionError('카카오페이를 열지 못했어요.'),
     );
+  };
+
+  // mutate 의 콜백은 마지막 호출에만 불리므로, 연속 요청마다 실패를 받도록 mutateAsync 를 씁니다.
+  const handleToggleDone = (settlementId: number, isDone: boolean) => {
+    setActionError(null);
+    updateSettlement
+      .mutateAsync({ settlementId, isDone })
+      .catch((error: Error) =>
+        setActionError(`정산 상태를 바꾸지 못했어요. ${error.message}`),
+      );
   };
 
   return (
@@ -69,6 +82,11 @@ export default function SettleScreen() {
             {data.length}건 중 {doneCount}건 완료
           </AppText>
         </SpentSummaryCard>
+        {actionError !== null && (
+          <AppText accessibilityRole="alert" style={styles.error}>
+            {actionError}
+          </AppText>
+        )}
         <AppText style={styles.hint}>계좌번호를 등록해주세요</AppText>
         <View style={styles.card}>
           <AppText style={styles.cardTitle}>정산</AppText>
@@ -81,16 +99,7 @@ export default function SettleScreen() {
                 settlement={settlement}
                 onSend={() => handleSend(settlement)}
                 onToggleDone={isDone =>
-                  updateSettlement.mutate(
-                    { settlementId: settlement.settlement_id, isDone },
-                    {
-                      onError: error =>
-                        Alert.alert(
-                          '정산 상태를 바꾸지 못했어요',
-                          error.message,
-                        ),
-                    },
-                  )
+                  handleToggleDone(settlement.settlement_id, isDone)
                 }
               />
             ))
@@ -117,6 +126,7 @@ const styles = StyleSheet.create({
     color: Colors.surface,
     textAlign: 'right',
   },
+  error: { fontSize: FontSize.body, color: Colors.errorText },
   hint: { fontSize: FontSize.body, fontWeight: '600', color: Colors.black },
   card: {
     gap: Spacing.md,

@@ -17,6 +17,8 @@ type BudgetSheetProps = {
   perPersonBudget: number;
   memberCount: number;
   spent: number;
+  /** 저장에 실패했을 때 시트 안에 보여 줄 안내 */
+  errorMessage?: string | null;
   onSubmit: (perPersonBudget: number) => void;
   onClose: () => void;
 };
@@ -26,6 +28,7 @@ export function BudgetSheet({
   perPersonBudget,
   memberCount,
   spent,
+  errorMessage = null,
   onSubmit,
   onClose,
 }: BudgetSheetProps) {
@@ -84,6 +87,11 @@ export function BudgetSheet({
         </View>
         <AppText style={styles.percent}>예산의 {percent}% 사용</AppText>
       </View>
+      {errorMessage !== null && (
+        <AppText accessibilityRole="alert" style={styles.error}>
+          {errorMessage}
+        </AppText>
+      )}
     </FormSheet>
   );
 }
@@ -147,6 +155,7 @@ const styles = StyleSheet.create({
     borderRadius: Radius.lg,
     backgroundColor: Colors.progress,
   },
+  error: { fontSize: FontSize.body, color: Colors.errorText },
   percent: {
     fontSize: FontSize.xs,
     color: Colors.textSecondary,

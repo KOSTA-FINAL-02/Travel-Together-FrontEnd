@@ -2,7 +2,6 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   KeyboardAvoidingView,
   Pressable,
   ScrollView,
@@ -26,6 +25,7 @@ import {
 } from '@/constants/theme';
 import { useCourses } from '@/hooks/use-course';
 import { useCreateExpense, useExpenseMembers } from '@/hooks/use-expense';
+import type { CreateExpenseRequest } from '@/types/expense';
 
 const ETC_KEY = 'ETC';
 
@@ -48,6 +48,11 @@ export default function NewExpenseScreen() {
   const [excludedIds, setExcludedIds] = useState<number[]>([]);
   // 직접 고친 사람별 금액. 비어 있으면 똑같이 나눈 값입니다.
   const [customShares, setCustomShares] = useState<Record<number, number>>({});
+  // 마지막 등록 실패. 어떤 입력을 고치면 requestKey 가 달라져 저절로 사라집니다.
+  const [failure, setFailure] = useState<{
+    requestKey: string;
+    message: string;
+  } | null>(null);
 
   // 일정·멤버를 받기 전에는 폼을 열지 않습니다. (기본 일차가 중간에 바뀌는 것을 막습니다.)
   // 이미 받은 뒤의 재조회 실패는 data 가 남아 있어 폼과 입력값이 그대로 유지됩니다.
@@ -141,6 +146,22 @@ export default function NewExpenseScreen() {
     isSharesMatched &&
     !createExpense.isPending;
 
+  const request: CreateExpenseRequest = {
+    day,
+    place_id: mode === 'PLACE' ? placeId : null,
+    place_name: placeName,
+    amount: total,
+    // 체크를 해제한 사람은 청구 대상이 아니므로 보내지 않습니다.
+    shares: shares
+      .filter(share => !excludedIds.includes(share.member_id))
+      .map(({ member_id, amount }) => ({ member_id, amount })),
+  };
+  const requestKey = JSON.stringify(request);
+  const errorMessage =
+    failure !== null && failure.requestKey === requestKey
+      ? failure.message
+      : null;
+
   const handleSelectDay = (key: string) => {
     setChosenKey(key);
     setPlaceId(null);
@@ -161,24 +182,16 @@ export default function NewExpenseScreen() {
   };
 
   const handleSubmit = () => {
-    createExpense.mutate(
-      {
-        day,
-        place_id: mode === 'PLACE' ? placeId : null,
-        place_name: placeName,
-        amount: total,
-        // 체크를 해제한 사람은 청구 대상이 아니므로 보내지 않습니다.
-        shares: shares
-          .filter(share => !excludedIds.includes(share.member_id))
-          .map(({ member_id, amount }) => ({ member_id, amount })),
-      },
-      {
-        onSuccess: () => router.back(),
-        // 화면에 남아 있는 입력값은 그대로 두어 다시 시도할 수 있습니다.
-        onError: error =>
-          Alert.alert('지출을 등록하지 못했어요', error.message),
-      },
-    );
+    setFailure(null);
+    createExpense.mutate(request, {
+      onSuccess: () => router.back(),
+      // 입력값은 그대로 두어 다시 시도할 수 있습니다. 웹에서도 보이도록 화면에 표시합니다.
+      onError: error =>
+        setFailure({
+          requestKey,
+          message: `지출을 등록하지 못했어요. ${error.message}`,
+        }),
+    });
   };
 
   return (
@@ -299,6 +312,11 @@ export default function NewExpenseScreen() {
           </View>
         </ScrollView>
         <View style={styles.footer}>
+          {errorMessage !== null && (
+            <AppText accessibilityRole="alert" style={styles.warning}>
+              {errorMessage}
+            </AppText>
+          )}
           <Button
             title="일차에 넣기"
             size="lg"
@@ -384,5 +402,5 @@ const styles = StyleSheet.create({
     color: Colors.blue,
   },
   warning: { fontSize: FontSize.xs, color: Colors.errorText },
-  footer: { padding: Spacing.md },
+  footer: { gap: Spacing.sm, padding: Spacing.md },
 });

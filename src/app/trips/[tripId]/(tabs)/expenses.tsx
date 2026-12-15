@@ -1,12 +1,6 @@
 import { Link, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  FlatList,
-  StyleSheet,
-  View,
-} from 'react-native';
+import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
@@ -32,6 +26,7 @@ export default function ExpensesScreen() {
   const updateBudget = useUpdateBudget(id);
   const [selectedKey, setSelectedKey] = useState(ALL_KEY);
   const [isBudgetOpen, setIsBudgetOpen] = useState(false);
+  const [budgetError, setBudgetError] = useState<string | null>(null);
 
   const options: DayChipOption[] = [
     { key: ALL_KEY, label: '전체' },
@@ -80,10 +75,12 @@ export default function ExpensesScreen() {
     }));
 
   const handleSubmitBudget = (value: number) => {
+    setBudgetError(null);
     updateBudget.mutate(value, {
       onSuccess: () => setIsBudgetOpen(false),
-      // 시트를 열어 둔 채로 안내해, 입력한 값으로 다시 시도할 수 있습니다.
-      onError: error => Alert.alert('예산을 수정하지 못했어요', error.message),
+      // 시트를 열어 둔 채로 시트 안에 안내해(웹에서도 보입니다), 입력한 값으로 다시 시도할 수 있습니다.
+      onError: error =>
+        setBudgetError(`예산을 수정하지 못했어요. ${error.message}`),
     });
   };
 
@@ -178,8 +175,12 @@ export default function ExpensesScreen() {
           perPersonBudget={perPersonBudget}
           memberCount={member_count}
           spent={spent}
+          errorMessage={budgetError}
           onSubmit={handleSubmitBudget}
-          onClose={() => setIsBudgetOpen(false)}
+          onClose={() => {
+            setIsBudgetOpen(false);
+            setBudgetError(null);
+          }}
         />
       )}
     </View>
