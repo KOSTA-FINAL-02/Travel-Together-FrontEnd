@@ -61,7 +61,7 @@ export default function RootLayout() {
             />
             <Stack.Screen
               name="(auth)/signup"
-              options={{ title: '회원가입' }}
+              options={{ headerShown: false }}
             />
             <Stack.Screen
               name="profile/edit"
