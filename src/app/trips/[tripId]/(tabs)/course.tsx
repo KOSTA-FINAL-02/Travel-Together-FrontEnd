@@ -82,7 +82,7 @@ export default function CourseScreen() {
   // 훅이라 아래의 조기 return 보다 위에 둡니다.
   const hasUnsavedChanges = draft !== null && isDraftChanged(draft);
   usePreventRemove(hasUnsavedChanges, ({ repeat }) => {
-    confirmLeaveCourseDraft(repeat);
+    confirmLeaveCourseDraft(Number(tripId), repeat);
   });
 
   if (isPending) {

@@ -37,10 +37,12 @@ export function useCourses(tripId: number) {
 }
 
 /**
- * 코스 저장 요청의 이름표.
- * 화면 밖(여행 탭 바)에서도 저장 중인지 queryClient.isMutating 으로 확인할 수 있게 합니다.
+ * 코스 저장 요청의 이름표. 여행별로 나눕니다.
+ * 화면 밖(여행 탭 바)에서도 그 여행이 저장 중인지 queryClient.isMutating 으로 확인할 수 있게 합니다.
  */
-export const UPDATE_COURSE_MUTATION_KEY = ['course', 'update'];
+export function getUpdateCourseMutationKey(tripId: number) {
+  return ['course', 'update', tripId];
+}
 
 /**
  * 코스를 다시 조회하는 함수를 돌려줍니다. 최신 목록을 받았으면 true, 못 받았으면 false 입니다.
@@ -111,7 +113,7 @@ export function useUpdateCourse(tripId: number) {
   }
 
   return useMutation({
-    mutationKey: UPDATE_COURSE_MUTATION_KEY,
+    mutationKey: getUpdateCourseMutationKey(tripId),
     mutationFn: saveCourse,
   });
 }

@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useId } from 'react';
 import { Alert } from 'react-native';
 import { reorderItems } from 'react-native-reorderable-list';
 
@@ -9,7 +9,7 @@ import type {
   UpdateCourseRequest,
 } from '@/types/course';
 import { queryClient } from '@/api/query-client';
-import { UPDATE_COURSE_MUTATION_KEY } from '@/hooks/use-course';
+import { getUpdateCourseMutationKey } from '@/hooks/use-course';
 import { useCourseDraftStore } from '@/stores/course-draft-store';
 
 /**
@@ -31,8 +31,11 @@ export type DraftPlace = {
 
 /** 수정 모드의 초안. 일차 하나를 고칩니다. */
 export type CourseDraft = {
-  /** 어느 여행의 초안인지. 다른 여행 화면에서 옛 초안이 보이지 않게 합니다. */
-  tripId: number;
+  /**
+   * 수정을 시작한 코스 화면의 고유 번호.
+   * 같은 여행 화면이 두 개 겹쳐 열려도, 화면은 자기가 시작한 초안만 보여 주고 고치고 비웁니다.
+   */
+  ownerId: string;
   courseId: number;
   day: number;
   /** 수정을 시작할 때 본 version. 저장 요청에 그대로 보냅니다. */
@@ -62,21 +65,35 @@ export type EditRow =
  * draft 가 null 이면 보기 모드입니다. 코스 화면에서만 부릅니다.
  */
 export function useCourseDraft(tripId: number) {
-  const storedDraft = useCourseDraftStore(state => state.draft);
-  const setDraft = useCourseDraftStore(state => state.updateDraft);
-  const clearDraft = useCourseDraftStore(state => state.clearDraft);
-  // 다른 여행에서 남은 초안이면 없는 것으로 봅니다.
-  const draft = storedDraft?.tripId === tripId ? storedDraft : null;
+  const ownerId = useId();
+  const storedDraft = useCourseDraftStore(state => state.drafts[tripId]);
+  const updateDraft = useCourseDraftStore(state => state.updateDraft);
+  // 이 여행의 초안이라도 다른 화면이 시작한 것이면 없는 것으로 봅니다.
+  const draft = storedDraft?.ownerId === ownerId ? storedDraft : null;
 
   // store 는 화면이 사라져도 남으므로, 코스 화면을 벗어날 때(여행 화면을 나갈 때) 비웁니다.
   // 탭을 오가거나 위에 화면이 쌓일 때는 코스 화면이 살아 있어 비우지 않습니다.
-  useEffect(() => clearDraft, [clearDraft]);
+  // 다른 화면이 시작한 초안은 건드리지 않습니다.
+  useEffect(
+    () => () =>
+      updateDraft(tripId, current =>
+        current?.ownerId === ownerId ? null : current,
+      ),
+    [tripId, ownerId, updateDraft],
+  );
+
+  /** 이 화면이 시작한 초안만 바꿉니다. */
+  function updateOwnDraft(update: (current: CourseDraft) => CourseDraft) {
+    updateDraft(tripId, current =>
+      current?.ownerId === ownerId ? update(current) : current,
+    );
+  }
 
   /** 정렬된 코스(useCourses 결과)를 복사해 수정 모드를 시작합니다. */
   function startEditing(course: Course) {
     const places = course.places.map(toDraftPlace);
-    setDraft(() => ({
-      tripId,
+    updateDraft(tripId, () => ({
+      ownerId,
       courseId: course.course_id,
       day: course.day,
       version: course.version,
@@ -87,18 +104,12 @@ export function useCourseDraft(tripId: number) {
 
   /** 삭제 표시를 켜고 끕니다. (휴지통 ↔ 되돌리기) */
   function toggleDeleted(key: string) {
-    setDraft(current =>
-      current === null
-        ? null
-        : {
-            ...current,
-            places: current.places.map(place =>
-              place.key === key
-                ? { ...place, isDeleted: !place.isDeleted }
-                : place,
-            ),
-          },
-    );
+    updateOwnDraft(current => ({
+      ...current,
+      places: current.places.map(place =>
+        place.key === key ? { ...place, isDeleted: !place.isDeleted } : place,
+      ),
+    }));
   }
 
   /**
@@ -106,21 +117,17 @@ export function useCourseDraft(tripId: number) {
    * from, to 는 toEditRows(draft.places) 목록의 위치입니다. (드래그 목록이 알려 주는 값)
    */
   function movePlace(from: number, to: number) {
-    setDraft(current =>
-      current === null
-        ? null
-        : {
-            ...current,
-            places: fromEditRows(
-              reorderItems(toEditRows(current.places), from, to),
-            ),
-          },
-    );
+    updateOwnDraft(current => ({
+      ...current,
+      places: fromEditRows(reorderItems(toEditRows(current.places), from, to)),
+    }));
   }
 
   /** 초안을 버리고 보기 모드로 돌아갑니다. */
   function stopEditing() {
-    clearDraft();
+    updateDraft(tripId, current =>
+      current?.ownerId === ownerId ? null : current,
+    );
   }
 
   return { draft, startEditing, toggleDeleted, movePlace, stopEditing };
@@ -134,17 +141,21 @@ export function useCourseDraft(tripId: number) {
  * 수정 모드라도 바뀐 게 없으면 묻지 않고 초안을 버린 뒤 false 를 돌려줍니다.
  * (다른 탭에 다녀오면 보기 모드로 돌아오게)
  * 코스 화면의 뒤로 가기 경고와 여행 탭 바의 탭 이동 경고가 함께 씁니다.
- * 훅이 아니라서 누르는 순간에만 store 값을 꺼내 봅니다.
+ * 훅이 아니라서 누르는 순간에만 store 값을 꺼내 봅니다. 그 여행의 초안과 저장만 봅니다.
  */
-export function confirmLeaveCourseDraft(onLeave: () => void) {
-  const { draft, clearDraft } = useCourseDraftStore.getState();
-  if (draft === null) return false;
-  if (queryClient.isMutating({ mutationKey: UPDATE_COURSE_MUTATION_KEY }) > 0) {
+export function confirmLeaveCourseDraft(tripId: number, onLeave: () => void) {
+  const { drafts, clearDraft } = useCourseDraftStore.getState();
+  const draft = drafts[tripId];
+  if (draft === undefined) return false;
+  const savingCount = queryClient.isMutating({
+    mutationKey: getUpdateCourseMutationKey(tripId),
+  });
+  if (savingCount > 0) {
     Alert.alert('저장 중이에요', '잠시 후 다시 시도해 주세요.');
     return true;
   }
   if (!isDraftChanged(draft)) {
-    clearDraft();
+    clearDraft(tripId);
     return false;
   }
 
@@ -155,7 +166,7 @@ export function confirmLeaveCourseDraft(onLeave: () => void) {
       style: 'destructive',
       onPress: () => {
         // 막을지 판단하는 값(초안)을 먼저 지운 뒤 이동합니다.
-        clearDraft();
+        clearDraft(tripId);
         onLeave();
       },
     },

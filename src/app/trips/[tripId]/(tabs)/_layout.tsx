@@ -29,7 +29,7 @@ export default function TripTabsLayout() {
   // [나가기]를 누르면 초안을 버리고 그 탭으로 이동합니다. (누르기·꾹 누르기 모두)
   function handlePressTab(event: GestureResponderEvent, tab: Tab) {
     if (tab.name === 'course') return;
-    const isBlocked = confirmLeaveCourseDraft(() =>
+    const isBlocked = confirmLeaveCourseDraft(Number(tripId), () =>
       router.navigate({ pathname: tab.pathname, params: { tripId } }),
     );
     if (isBlocked) event.preventDefault();
