@@ -23,7 +23,11 @@ import { CoursePlaceItem } from '@/components/course/course-place-item';
 import { type CourseTab, DayChipList } from '@/components/course/day-chip-list';
 import { type MapPlace, PlaceMap } from '@/components/place-map';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
-import { useCourses, useUpdateCourse } from '@/hooks/use-course';
+import {
+  useCourses,
+  useRefetchCourses,
+  useUpdateCourse,
+} from '@/hooks/use-course';
 import {
   confirmLeaveCourseDraft,
   COURSE_SECTIONS,
@@ -68,11 +72,12 @@ export default function CourseScreen() {
   const { mutate: saveCourse, isPending: isSaving } = useUpdateCourse(
     Number(tripId),
   );
+  const refetchCourses = useRefetchCourses(Number(tripId));
   const [selectedTab, setSelectedTab] = useState<CourseTab>(1);
   const [pressedPlaceKey, setPressedPlaceKey] = useState<string | null>(null);
 
   // 저장하지 않은 변경이 있으면 뒤로 가기(헤더 버튼, 안드로이드 뒤로, iOS 밀기)를 막고 묻습니다.
-  // [나가기]를 누르면 초안을 버리고 멈춰 두었던 뒤로 가기를 이어서 실행합니다.
+  // 저장 중이면 기다려 달라고만 안내합니다. [나가기]를 누르면 초안을 버리고 멈춰 두었던 뒤로 가기를 이어서 실행합니다.
   // 탭 이동은 여행 탭 바((tabs)/_layout.tsx)가 같은 경고로 막습니다.
   // 훅이라 아래의 조기 return 보다 위에 둡니다.
   const hasUnsavedChanges = draft !== null && isDraftChanged(draft);
@@ -175,25 +180,49 @@ export default function CourseScreen() {
             return;
           }
           if (result.hasLatestCourses) {
-            // 초안은 버리고 다른 멤버가 저장한 최신 일정을 보여 줍니다.
-            Alert.alert(
-              '다른 멤버가 먼저 수정했어요',
-              '최신 일정을 불러왔어요. 다시 수정해 주세요.',
-            );
-            stopEditing();
+            showLatestLoaded();
             return;
           }
-          // 최신 일정을 못 받았으면 초안을 남깁니다. 완료를 다시 누르면 다시 시도합니다.
-          Alert.alert(
-            '다른 멤버가 먼저 수정했어요',
-            '최신 일정을 불러오지 못했어요. 잠시 후 완료를 다시 눌러 주세요.',
-          );
+          showReloadFailed();
         },
         // 그 밖의 실패는 초안을 남겨 두고 다시 완료를 누를 수 있게 합니다.
         onError: () =>
           Alert.alert('저장하지 못했어요', '잠시 후 다시 시도해 주세요.'),
       },
     );
+  }
+
+  /** 충돌 뒤 최신 일정을 받았을 때: 초안은 버리고 다른 멤버가 저장한 최신 일정을 보여 줍니다. */
+  function showLatestLoaded() {
+    Alert.alert(
+      '다른 멤버가 먼저 수정했어요',
+      '최신 일정을 불러왔어요. 다시 수정해 주세요.',
+    );
+    stopEditing();
+  }
+
+  /**
+   * 충돌 뒤 최신 일정을 못 받았을 때.
+   * 고친 내용은 옛 version 이라 저장할 수 없으므로 그렇게 안내하고, 다시 불러오기만 제안합니다.
+   * [닫기]를 누르면 고친 내용을 볼 수 있게 초안을 남깁니다.
+   */
+  function showReloadFailed() {
+    Alert.alert(
+      '다른 멤버가 먼저 수정했어요',
+      '최신 일정을 불러오지 못했어요. 지금 고친 내용은 저장할 수 없어요.',
+      [
+        { text: '닫기', style: 'cancel' },
+        { text: '다시 불러오기', onPress: () => void handleReload() },
+      ],
+    );
+  }
+
+  async function handleReload() {
+    if (await refetchCourses()) {
+      showLatestLoaded();
+    } else {
+      showReloadFailed();
+    }
   }
 
   /** 수정 목록의 한 줄: 구간 제목, 빈 구간 안내, 장소 카드 */

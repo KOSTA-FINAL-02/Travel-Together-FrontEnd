@@ -8,6 +8,8 @@ import type {
   CourseSection,
   UpdateCourseRequest,
 } from '@/types/course';
+import { queryClient } from '@/api/query-client';
+import { UPDATE_COURSE_MUTATION_KEY } from '@/hooks/use-course';
 import { useCourseDraftStore } from '@/stores/course-draft-store';
 
 /**
@@ -126,6 +128,8 @@ export function useCourseDraft(tripId: number) {
 
 /**
  * 저장하지 않은 변경이 있으면 경고 창을 띄우고 true 를 돌려줍니다.
+ * 저장 중이면 나가지 못하게 막고(true) 기다려 달라고 안내합니다.
+ * (나가면 저장 결과 안내를 볼 수 없어 충돌·실패를 모른 채 고친 내용이 사라질 수 있습니다.)
  * [나가기]를 누르면 초안을 버린 뒤 onLeave 를 실행합니다.
  * 수정 모드라도 바뀐 게 없으면 묻지 않고 초안을 버린 뒤 false 를 돌려줍니다.
  * (다른 탭에 다녀오면 보기 모드로 돌아오게)
@@ -135,6 +139,10 @@ export function useCourseDraft(tripId: number) {
 export function confirmLeaveCourseDraft(onLeave: () => void) {
   const { draft, clearDraft } = useCourseDraftStore.getState();
   if (draft === null) return false;
+  if (queryClient.isMutating({ mutationKey: UPDATE_COURSE_MUTATION_KEY }) > 0) {
+    Alert.alert('저장 중이에요', '잠시 후 다시 시도해 주세요.');
+    return true;
+  }
   if (!isDraftChanged(draft)) {
     clearDraft();
     return false;

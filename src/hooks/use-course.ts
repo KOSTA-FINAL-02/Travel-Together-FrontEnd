@@ -36,6 +36,37 @@ export function useCourses(tripId: number) {
   });
 }
 
+/**
+ * 코스 저장 요청의 이름표.
+ * 화면 밖(여행 탭 바)에서도 저장 중인지 queryClient.isMutating 으로 확인할 수 있게 합니다.
+ */
+export const UPDATE_COURSE_MUTATION_KEY = ['course', 'update'];
+
+/**
+ * 코스를 다시 조회하는 함수를 돌려줍니다. 최신 목록을 받았으면 true, 못 받았으면 false 입니다.
+ * 저장 뒤 다시 조회와 충돌 안내의 [다시 불러오기]가 함께 씁니다.
+ */
+export function useRefetchCourses(tripId: number) {
+  const queryClient = useQueryClient();
+
+  return async function refetchCourses() {
+    const queryKey = ['course', tripId];
+    const updatedAtBefore =
+      queryClient.getQueryState(queryKey)?.dataUpdatedAt ?? 0;
+    try {
+      // throwOnError 가 없으면 다시 조회에 실패해도 조용히 끝나 성공과 구분할 수 없습니다.
+      await queryClient.invalidateQueries({ queryKey }, { throwOnError: true });
+    } catch {
+      return false;
+    }
+    // 오프라인으로 조회가 일시 중지되면 에러 없이 끝납니다.
+    // 그래서 데이터를 받은 시각이 바뀌었을 때만 받은 것으로 봅니다.
+    const updatedAtAfter =
+      queryClient.getQueryState(queryKey)?.dataUpdatedAt ?? 0;
+    return updatedAtAfter > updatedAtBefore;
+  };
+}
+
 type UpdateCourseVariables = { courseId: number; body: UpdateCourseRequest };
 
 /**
@@ -54,17 +85,7 @@ export type UpdateCourseResult =
 export function useUpdateCourse(tripId: number) {
   const queryClient = useQueryClient();
   const queryKey = ['course', tripId];
-
-  /** 코스를 다시 조회합니다. 최신 목록을 받았으면 true, 실패하면 false */
-  async function refetchCourses() {
-    try {
-      // throwOnError 가 없으면 다시 조회에 실패해도 조용히 끝나 성공과 구분할 수 없습니다.
-      await queryClient.invalidateQueries({ queryKey }, { throwOnError: true });
-      return true;
-    } catch {
-      return false;
-    }
-  }
+  const refetchCourses = useRefetchCourses(tripId);
 
   async function saveCourse({
     courseId,
@@ -89,7 +110,10 @@ export function useUpdateCourse(tripId: number) {
     return { type: 'SAVED' };
   }
 
-  return useMutation({ mutationFn: saveCourse });
+  return useMutation({
+    mutationKey: UPDATE_COURSE_MUTATION_KEY,
+    mutationFn: saveCourse,
+  });
 }
 
 /** 다른 멤버가 먼저 저장해서 거절된 에러인지 확인합니다. */
