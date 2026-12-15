@@ -19,7 +19,8 @@ const MapWebView = WebView<object>;
 
 /** 지도에 그릴 장소 하나 */
 export type MapPlace = {
-  id: number;
+  /** 마커를 눌렀을 때 돌려받는 값. 새로 추가한 장소도 겹치지 않게 문자열입니다. */
+  id: string;
   /** 마커에 적을 순서 번호 */
   order: number;
   name: string;
@@ -30,12 +31,12 @@ export type MapPlace = {
 /** 지도(WebView) → RN 으로 오는 메시지 */
 type MapMessage =
   | { type: 'READY' }
-  | { type: 'MARKER_PRESS'; placeId: number }
+  | { type: 'MARKER_PRESS'; placeId: string }
   | { type: 'ERROR'; message: string };
 
 type PlaceMapProps = {
   places: MapPlace[];
-  onMarkerPress?: (placeId: number) => void;
+  onMarkerPress?: (placeId: string) => void;
 };
 
 /**
@@ -111,7 +112,7 @@ function parseMapMessage(data: string): MapMessage | null {
   if (
     value.type === 'MARKER_PRESS' &&
     'placeId' in value &&
-    typeof value.placeId === 'number'
+    typeof value.placeId === 'string'
   ) {
     return { type: 'MARKER_PRESS', placeId: value.placeId };
   }
