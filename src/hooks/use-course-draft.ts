@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { Alert } from 'react-native';
 import { reorderItems } from 'react-native-reorderable-list';
 
 import type {
@@ -121,6 +122,37 @@ export function useCourseDraft(tripId: number) {
   }
 
   return { draft, startEditing, toggleDeleted, movePlace, stopEditing };
+}
+
+/**
+ * 저장하지 않은 변경이 있으면 경고 창을 띄우고 true 를 돌려줍니다.
+ * [나가기]를 누르면 초안을 버린 뒤 onLeave 를 실행합니다.
+ * 수정 모드라도 바뀐 게 없으면 묻지 않고 초안을 버린 뒤 false 를 돌려줍니다.
+ * (다른 탭에 다녀오면 보기 모드로 돌아오게)
+ * 코스 화면의 뒤로 가기 경고와 여행 탭 바의 탭 이동 경고가 함께 씁니다.
+ * 훅이 아니라서 누르는 순간에만 store 값을 꺼내 봅니다.
+ */
+export function confirmLeaveCourseDraft(onLeave: () => void) {
+  const { draft, clearDraft } = useCourseDraftStore.getState();
+  if (draft === null) return false;
+  if (!isDraftChanged(draft)) {
+    clearDraft();
+    return false;
+  }
+
+  Alert.alert('저장하지 않은 변경이 있어요', '나가면 변경한 내용이 사라져요.', [
+    { text: '계속 수정', style: 'cancel' },
+    {
+      text: '나가기',
+      style: 'destructive',
+      onPress: () => {
+        // 막을지 판단하는 값(초안)을 먼저 지운 뒤 이동합니다.
+        clearDraft();
+        onLeave();
+      },
+    },
+  ]);
+  return true;
 }
 
 /**

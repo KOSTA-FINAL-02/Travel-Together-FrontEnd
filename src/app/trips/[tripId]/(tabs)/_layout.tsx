@@ -1,10 +1,15 @@
-import { Link, Stack, useLocalSearchParams } from 'expo-router';
+import { Link, router, Stack, useLocalSearchParams } from 'expo-router';
 import { TabList, Tabs, TabSlot, TabTrigger } from 'expo-router/ui';
-import { Pressable, StyleSheet } from 'react-native';
+import {
+  type GestureResponderEvent,
+  Pressable,
+  StyleSheet,
+} from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { TopTabButton } from '@/components/top-tab-button';
 import { Colors, FontSize } from '@/constants/theme';
+import { confirmLeaveCourseDraft } from '@/hooks/use-course-draft';
 import { useTrip } from '@/hooks/use-trip';
 
 const TABS = [
@@ -14,9 +19,21 @@ const TABS = [
   { name: 'detail', label: '상세', pathname: '/trips/[tripId]/detail' },
 ] as const;
 
+type Tab = (typeof TABS)[number];
+
 export default function TripTabsLayout() {
   const { tripId } = useLocalSearchParams<{ tripId: string }>();
   const { data: trip } = useTrip(tripId);
+
+  // 코스에 저장하지 않은 변경이 있으면 다른 탭으로 가기 전에 묻습니다.
+  // [나가기]를 누르면 초안을 버리고 그 탭으로 이동합니다. (누르기·꾹 누르기 모두)
+  function handlePressTab(event: GestureResponderEvent, tab: Tab) {
+    if (tab.name === 'course') return;
+    const isBlocked = confirmLeaveCourseDraft(() =>
+      router.navigate({ pathname: tab.pathname, params: { tripId } }),
+    );
+    if (isBlocked) event.preventDefault();
+  }
 
   return (
     <>
@@ -46,6 +63,8 @@ export default function TripTabsLayout() {
               name={tab.name}
               href={{ pathname: tab.pathname, params: { tripId } }}
               asChild
+              onPress={event => handlePressTab(event, tab)}
+              onLongPress={event => handlePressTab(event, tab)}
             >
               <TopTabButton label={tab.label} />
             </TabTrigger>
