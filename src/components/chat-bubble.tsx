@@ -1,4 +1,4 @@
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
@@ -7,11 +7,26 @@ type ChatBubbleProps = {
   text: string;
   /** 내가 한 답이면 오른쪽에 파란 말풍선으로 보입니다. */
   isMine?: boolean;
+  /** 같은 사람이 이어 보낸 말풍선은 뾰족한 모서리 없이 둥글게 보입니다. */
+  isFollowUp?: boolean;
+  style?: StyleProp<ViewStyle>;
 };
 
-export function ChatBubble({ text, isMine = false }: ChatBubbleProps) {
+export function ChatBubble({
+  text,
+  isMine = false,
+  isFollowUp = false,
+  style,
+}: ChatBubbleProps) {
   return (
-    <View style={[styles.bubble, isMine ? styles.mine : styles.bot]}>
+    <View
+      style={[
+        styles.bubble,
+        isMine ? styles.mine : styles.bot,
+        isFollowUp && styles.followUp,
+        style,
+      ]}
+    >
       <AppText style={[styles.text, isMine && styles.mineText]}>{text}</AppText>
     </View>
   );
@@ -35,6 +50,10 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-end',
     borderTopRightRadius: Radius.xs,
     backgroundColor: Colors.main,
+  },
+  followUp: {
+    borderTopLeftRadius: Radius.card,
+    borderTopRightRadius: Radius.card,
   },
   text: { fontSize: FontSize.title, lineHeight: 22, color: Colors.text },
   mineText: { color: Colors.surface },
