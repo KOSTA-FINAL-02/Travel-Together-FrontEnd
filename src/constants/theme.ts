@@ -29,6 +29,16 @@ export const Colors = {
   stroke: '#DCE9F3',
   errorText: '#E43F3F',
   kakaoText: '#191600',
+  /** 채팅 투표 카드 안쪽, 진행 중 투표에서 고른 항목 */
+  lightBlue: '#EAF3FF',
+  /** 연한 배경 위 짙은 글자 */
+  navy: '#1F3A56',
+  /** 투표 마감 시간 배지 */
+  deadline: '#FFF7B2',
+  /** AI 비서의 제안 카드 */
+  suggestion: '#FFF6D6',
+  /** 사진이 없을 때의 자리 */
+  imagePlaceholder: '#D9D9D9',
   heroSubtitle: '#E1F0F4',
 } as const;
 
