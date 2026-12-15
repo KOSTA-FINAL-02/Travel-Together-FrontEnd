@@ -189,7 +189,7 @@ export default function NewExpenseScreen() {
       onError: error =>
         setFailure({
           requestKey,
-          message: `지출을 등록하지 못했어요. ${error.message}`,
+          message: `지출을 등록하지 못했어요. ${error.message} 지출 목록에서 등록 여부를 확인해 주세요.`,
         }),
     });
   };

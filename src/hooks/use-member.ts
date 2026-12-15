@@ -1,4 +1,4 @@
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { createLogin, createMember } from '@/api/member';
 
@@ -7,5 +7,14 @@ export function useCreateMember() {
 }
 
 export function useLogin() {
-  return useMutation({ mutationFn: createLogin });
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: createLogin,
+    // 이전 계정의 캐시와 진행 중인 조회를 버립니다.
+    onSuccess: async () => {
+      await queryClient.cancelQueries();
+      queryClient.removeQueries();
+    },
+  });
 }

@@ -50,8 +50,8 @@ export function useCreateExpense(tripId: number) {
 
   return useMutation({
     mutationFn: (body: CreateExpenseRequest) => createExpense(tripId, body),
-    // 지출이 늘면 목록과 정산이 모두 달라집니다.
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['expense'] }),
+    // 지출이 늘면 목록과 정산이 모두 달라집니다. 응답이 유실된 경우를 위해 실패해도 다시 불러옵니다.
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['expense'] }),
   });
 }
 
