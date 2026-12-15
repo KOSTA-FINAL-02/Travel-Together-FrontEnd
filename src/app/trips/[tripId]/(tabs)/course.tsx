@@ -160,7 +160,11 @@ export default function CourseScreen() {
   function handlePressPlace(placeId: number) {
     router.push({
       pathname: '/places/[placeId]',
-      params: { placeId: String(placeId) },
+      params: {
+        placeId: String(placeId),
+        tripId,
+        ...(selectedCourse && { day: String(selectedCourse.day) }),
+      },
     });
   }
 
@@ -253,7 +257,7 @@ export default function CourseScreen() {
             <Link
               href={{
                 pathname: '/trips/[tripId]/course/add',
-                params: { tripId },
+                params: { tripId, day: String(selectedCourse.day) },
               }}
               asChild
             >
@@ -277,7 +281,7 @@ export default function CourseScreen() {
                   <Link
                     href={{
                       pathname: '/trips/[tripId]/course/add',
-                      params: { tripId },
+                      params: { tripId, day: String(selectedCourse.day) },
                     }}
                     asChild
                   >
