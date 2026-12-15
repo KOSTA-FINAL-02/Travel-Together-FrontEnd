@@ -4,11 +4,10 @@ import { useAuthStore } from '@/stores/auth-store';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL;
 
-/** 백엔드 BaseResponseDto */
-type BaseResponse<T> = {
-  code: number;
-  message: string;
-  data: T;
+/** 실패 응답 본문. 서버 설정에 따라 값이 없을 수 있습니다. */
+type ErrorResponse = {
+  code?: number;
+  message?: string;
 };
 
 export class ApiError extends Error {
@@ -28,7 +27,7 @@ type RequestOptions = {
   signal?: AbortSignal;
 };
 
-/** 모든 API 요청은 이 함수를 거칩니다. 성공하면 응답의 data 만 돌려줍니다. */
+/** 모든 API 요청은 이 함수를 거칩니다. 성공하면 응답 본문을 돌려줍니다. */
 export async function request<T>(
   path: string,
   { method = 'GET', body, signal }: RequestOptions = {},
@@ -45,6 +44,8 @@ export async function request<T>(
   const response = await fetch(`${API_URL}/api/v1${path}`, {
     method,
     headers,
+    // 백엔드 로그인은 세션 쿠키 방식이라 웹에서도 쿠키를 주고받아야 합니다.
+    credentials: 'include',
     body: body === undefined ? undefined : JSON.stringify(body),
     signal,
   }).catch((error: unknown) => {
@@ -53,16 +54,15 @@ export async function request<T>(
     throw new ApiError(0, '서버에 연결할 수 없습니다.');
   });
 
-  const json = (await response
-    .json()
-    .catch(() => null)) as BaseResponse<T> | null;
+  const json: unknown = await response.json().catch(() => null);
 
-  if (!response.ok || !json) {
+  if (!response.ok || json === null) {
+    const error = json as ErrorResponse | null;
     throw new ApiError(
-      json?.code ?? response.status * 100,
-      json?.message ?? '요청을 처리하지 못했습니다.',
+      error?.code ?? response.status * 100,
+      error?.message ?? '요청을 처리하지 못했습니다.',
     );
   }
 
-  return json.data;
+  return json as T;
 }

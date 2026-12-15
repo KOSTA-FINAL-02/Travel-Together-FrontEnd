@@ -1,20 +1,177 @@
-import { PlaceholderScreen } from '@/components/placeholder-screen';
+import { Link, useLocalSearchParams } from 'expo-router';
+import { CalendarDays, Pencil, Plus, Vote } from 'lucide-react-native';
+import { useState } from 'react';
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  Share,
+  StyleSheet,
+  View,
+} from 'react-native';
+
+import { AppText } from '@/components/app-text';
+import { Button } from '@/components/button';
+import { RenameTripSheet } from '@/components/trip/rename-trip-sheet';
+import { getTripSchedule } from '@/components/trip/trip-schedule';
+import { TripSummaryCard } from '@/components/trip/trip-summary-card';
+import { Colors, FontSize, Radius, Shadow, Spacing } from '@/constants/theme';
+import { useTrip } from '@/hooks/use-trip';
+
+const MENUS = [
+  { label: '날짜', Icon: CalendarDays, pathname: '/trips/[tripId]/dates' },
+  { label: '투표', Icon: Vote, pathname: '/trips/[tripId]/votes' },
+] as const;
 
 export default function TripDetailScreen() {
+  const { tripId } = useLocalSearchParams<{ tripId: string }>();
+  const { data: trip, isPending, isError, error, refetch } = useTrip(tripId);
+  const [errorMessage, setErrorMessage] = useState('');
+  const [isRenaming, setIsRenaming] = useState(false);
+
+  if (isPending) {
+    return (
+      <View style={styles.center}>
+        <ActivityIndicator color={Colors.textSecondary} />
+      </View>
+    );
+  }
+
+  if (isError) {
+    return (
+      <View style={styles.center}>
+        <AppText style={styles.guide}>{error.message}</AppText>
+        <Button
+          title="다시 시도"
+          variant="secondary"
+          onPress={() => refetch()}
+        />
+      </View>
+    );
+  }
+
+  // TODO: 카카오 연동 방식이 정해지면 카카오톡 공유로 바꿉니다.
+  const handleInvite = async () => {
+    try {
+      await Share.share({
+        message: `'${trip.trip_name}'에 초대해요. 초대 코드: ${trip.invitation_code}`,
+      });
+      setErrorMessage('');
+    } catch {
+      setErrorMessage(`공유하지 못했어요. 초대 코드: ${trip.invitation_code}`);
+    }
+  };
+
+  // TODO: 구성원·알림·모임 나가기는 관련 API 가 생기면 추가합니다.
   return (
-    <PlaceholderScreen
-      title="상세"
-      description="멤버, 초대, 예산, 알림 (담당: 소통)"
-      links={[
-        {
-          label: '날짜 선택',
-          href: { pathname: '/trips/[tripId]/dates', params: { tripId: '1' } },
-        },
-        {
-          label: '투표',
-          href: { pathname: '/trips/[tripId]/votes', params: { tripId: '1' } },
-        },
-      ]}
-    />
+    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+      <TripSummaryCard
+        tripName={trip.trip_name}
+        {...getTripSchedule(trip.start_date, trip.end_date)}
+      >
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => setIsRenaming(true)}
+        >
+          {({ pressed }) => (
+            <View style={[styles.edit, pressed && styles.pressed]}>
+              <View style={styles.inviteIcon}>
+                <Pencil size={16} color={Colors.main} />
+              </View>
+              <AppText style={styles.label}>여행 이름 수정</AppText>
+            </View>
+          )}
+        </Pressable>
+        <Pressable accessibilityRole="button" onPress={handleInvite}>
+          {({ pressed }) => (
+            <View style={[styles.invite, pressed && styles.pressed]}>
+              <View style={styles.inviteIcon}>
+                <Plus size={16} color={Colors.main} />
+              </View>
+              <AppText style={styles.label}>초대하기</AppText>
+            </View>
+          )}
+        </Pressable>
+        {errorMessage ? (
+          <AppText style={styles.error}>{errorMessage}</AppText>
+        ) : null}
+      </TripSummaryCard>
+
+      <View style={styles.menus}>
+        {MENUS.map(({ label, Icon, pathname }) => (
+          <View key={label} style={styles.menu}>
+            <Link href={{ pathname, params: { tripId } }} asChild>
+              <Pressable accessibilityRole="link">
+                {({ pressed }) => (
+                  <View style={[styles.tile, pressed && styles.pressed]}>
+                    <Icon size={20} color={Colors.text} />
+                    <AppText style={styles.label}>{label}</AppText>
+                  </View>
+                )}
+              </Pressable>
+            </Link>
+          </View>
+        ))}
+      </View>
+
+      {isRenaming && (
+        <RenameTripSheet
+          tripId={tripId}
+          initialName={trip.trip_name}
+          onClose={() => setIsRenaming(false)}
+        />
+      )}
+    </ScrollView>
   );
 }
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: Colors.background },
+  content: { padding: Spacing.md, gap: Spacing.lg },
+  center: {
+    flex: 1,
+    justifyContent: 'center',
+    padding: Spacing.md,
+    gap: Spacing.sm,
+    backgroundColor: Colors.background,
+  },
+  guide: {
+    textAlign: 'center',
+    fontSize: FontSize.body,
+    color: Colors.textSecondary,
+  },
+  edit: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    marginBottom: Spacing.md,
+  },
+  invite: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
+  inviteIcon: {
+    width: 34,
+    height: 34,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: Radius.pill,
+    borderWidth: 2,
+    borderColor: Colors.borderLight,
+  },
+  label: { fontSize: FontSize.body, fontWeight: '600', color: Colors.text },
+  error: {
+    marginTop: Spacing.sm,
+    fontSize: FontSize.sm,
+    color: Colors.danger,
+  },
+  menus: { flexDirection: 'row', gap: Spacing.md },
+  menu: { flex: 1 },
+  tile: {
+    minHeight: 60,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.sm,
+    borderRadius: Radius.sm,
+    backgroundColor: Colors.surface,
+    boxShadow: Shadow.card,
+  },
+  pressed: { opacity: 0.6 },
+});

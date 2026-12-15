@@ -9,6 +9,8 @@ type ButtonProps = Omit<PressableProps, 'children' | 'style'> & {
   variant?: 'primary' | 'secondary' | 'kakao';
   /** 글자 앞에 붙는 아이콘 */
   icon?: ReactNode;
+  /** 높이 50, 굵은 16 글자 (로그인·회원가입 프레임) */
+  size?: 'md' | 'lg';
 };
 
 export function Button({
@@ -16,6 +18,7 @@ export function Button({
   variant = 'primary',
   disabled,
   icon,
+  size = 'md',
   ...props
 }: ButtonProps) {
   // Link asChild 는 함수형 style 을 전달하지 못하므로, 스타일은 안쪽 View 에 적용합니다.
@@ -26,12 +29,18 @@ export function Button({
           style={[
             styles.base,
             styles[variant],
+            size === 'lg' && styles.large,
             (pressed || disabled) && styles.dimmed,
           ]}
         >
           {icon}
           <AppText
-            style={[styles.label, variant === 'primary' && styles.onPrimary]}
+            style={[
+              styles.label,
+              size === 'lg' && styles.largeLabel,
+              variant === 'primary' && styles.onPrimary,
+              variant === 'kakao' && size === 'lg' && styles.onKakao,
+            ]}
           >
             {title}
           </AppText>
@@ -59,6 +68,9 @@ const styles = StyleSheet.create({
   },
   kakao: { backgroundColor: Colors.kakao },
   dimmed: { opacity: 0.6 },
+  large: { minHeight: 50 },
+  largeLabel: { fontSize: FontSize.title, fontWeight: '700' },
+  onKakao: { color: Colors.kakaoText },
   label: { fontSize: FontSize.md, fontWeight: '600', color: Colors.text },
   onPrimary: { color: Colors.surface },
 });

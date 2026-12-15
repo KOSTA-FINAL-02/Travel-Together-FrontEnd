@@ -11,9 +11,10 @@ type TripDate = { date: string; weekday: string };
 
 type TripSummaryCardProps = {
   tripName: string;
-  dDay: number;
-  start: TripDate;
-  end: TripDate;
+  /** 날짜를 정하기 전에는 비워 둡니다. */
+  dDay?: number;
+  start?: TripDate;
+  end?: TripDate;
   /** 카드 아래 흰 영역 */
   children: ReactNode;
 };
@@ -30,19 +31,21 @@ export function TripSummaryCard({
       <View style={styles.summary}>
         <View style={styles.row}>
           <AppText style={styles.name}>{tripName}</AppText>
-          <AppText style={styles.name}>D-{dDay}</AppText>
+          {dDay !== undefined && (
+            <AppText style={styles.name}>D-{dDay}</AppText>
+          )}
         </View>
         <View style={styles.row}>
           <View style={styles.startColumn}>
             <AppText style={styles.dateLabel}>출발</AppText>
-            <AppText style={styles.date}>{start.date}</AppText>
-            <AppText style={styles.weekday}>{start.weekday}</AppText>
+            <AppText style={styles.date}>{start?.date ?? '미정'}</AppText>
+            <AppText style={styles.weekday}>{start?.weekday}</AppText>
           </View>
           <Image source={ROUTE_ARROW} style={styles.arrow} />
           <View style={styles.endColumn}>
             <AppText style={styles.dateLabel}>도착</AppText>
-            <AppText style={styles.date}>{end.date}</AppText>
-            <AppText style={styles.weekday}>{end.weekday}</AppText>
+            <AppText style={styles.date}>{end?.date ?? '미정'}</AppText>
+            <AppText style={styles.weekday}>{end?.weekday}</AppText>
           </View>
         </View>
       </View>

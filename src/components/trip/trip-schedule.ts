@@ -1,0 +1,34 @@
+const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
+const DAY_IN_MS = 1000 * 60 * 60 * 24;
+
+/** 'YYYY-MM-DD' 를 기기 시간대의 날짜로 바꿉니다. */
+function parseDate(value: string) {
+  const [year, month, day] = value.split('-').map(Number);
+  return new Date(year, month - 1, day);
+}
+
+function formatDate(value: string) {
+  const date = parseDate(value);
+  return {
+    date: `${date.getMonth() + 1}.${date.getDate()}`,
+    weekday: `${WEEKDAYS[date.getDay()]}요일`,
+  };
+}
+
+/** 여행 요약 카드에 넘길 값. 정하지 않은 날짜와 지난 D-day 는 비웁니다. */
+export function getTripSchedule(
+  startDate: string | null,
+  endDate: string | null,
+) {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const daysLeft = startDate
+    ? Math.round((parseDate(startDate).getTime() - today.getTime()) / DAY_IN_MS)
+    : -1;
+
+  return {
+    dDay: daysLeft >= 0 ? daysLeft : undefined,
+    start: startDate ? formatDate(startDate) : undefined,
+    end: endDate ? formatDate(endDate) : undefined,
+  };
+}
