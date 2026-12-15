@@ -199,17 +199,15 @@ export default function CourseScreen() {
     saveCourse(
       { courseId: draft.courseId, body: toUpdateCourseRequest(draft) },
       {
-        // 훅이 코스를 다시 조회한 뒤에 불립니다.
+        // 서버 쓰기(PUT)가 끝나면 불립니다. 다시 조회는 기다리지 않습니다.
         onSuccess: result => {
           if (result.type === 'SAVED') {
             stopEditing();
             return;
           }
-          if (result.hasLatestCourses) {
-            showLatestLoaded();
-            return;
-          }
-          showReloadFailed(draft.sessionId);
+          // 충돌: 고친 내용은 저장할 수 없으니 최신 목록을 받아 옵니다.
+          // 받는 동안 편집은 잠기지만, 나가기·탭 이동은 막지 않습니다.
+          void handleReload(draft.sessionId);
         },
         // 그 밖의 실패는 초안을 남겨 두고 다시 완료를 누를 수 있게 합니다.
         onError: () =>
