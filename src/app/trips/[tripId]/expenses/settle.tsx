@@ -81,10 +81,16 @@ export default function SettleScreen() {
                 settlement={settlement}
                 onSend={() => handleSend(settlement)}
                 onToggleDone={isDone =>
-                  updateSettlement.mutate({
-                    settlementId: settlement.settlement_id,
-                    isDone,
-                  })
+                  updateSettlement.mutate(
+                    { settlementId: settlement.settlement_id, isDone },
+                    {
+                      onError: error =>
+                        Alert.alert(
+                          '정산 상태를 바꾸지 못했어요',
+                          error.message,
+                        ),
+                    },
+                  )
                 }
               />
             ))

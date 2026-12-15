@@ -41,13 +41,13 @@ export type CreateExpenseRequest = {
 /** GET /api/v1/trips/{tripId}/expenses/members */
 export type GetExpenseMembersResponse = ExpenseMember[];
 
-/** 내가 받을 돈을 멤버 한 명이 보내는 정산 한 건 */
+/** 내가 멤버 한 명(nickname)에게 보낼 정산 한 건. 피그마 "이름에게 보내기" 기준 */
 export type Settlement = {
   settlement_id: number;
   nickname: string;
   amount: number;
   is_done: boolean;
-  /** 카카오페이 송금 링크. 아직 없으면 null */
+  /** 받는 사람(nickname)에게 보내는 카카오페이 송금 링크. 아직 없으면 null */
   kakao_pay_url: string | null;
 };
 

@@ -1,6 +1,8 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import {
+  ActivityIndicator,
+  Alert,
   KeyboardAvoidingView,
   Pressable,
   ScrollView,
@@ -32,8 +34,10 @@ type PlaceMode = 'PLACE' | 'FREE';
 export default function NewExpenseScreen() {
   const { tripId } = useLocalSearchParams<{ tripId: string }>();
   const id = Number(tripId);
-  const { data: courses = [] } = useCourses(id);
-  const { data: members = [] } = useExpenseMembers(id);
+  const coursesQuery = useCourses(id);
+  const membersQuery = useExpenseMembers(id);
+  const courses = coursesQuery.data;
+  const members = membersQuery.data;
   const createExpense = useCreateExpense(id);
 
   const [chosenKey, setChosenKey] = useState<string | null>(null);
@@ -44,6 +48,37 @@ export default function NewExpenseScreen() {
   const [excludedIds, setExcludedIds] = useState<number[]>([]);
   // 직접 고친 사람별 금액. 비어 있으면 똑같이 나눈 값입니다.
   const [customShares, setCustomShares] = useState<Record<number, number>>({});
+
+  // 일정·멤버를 받기 전에는 폼을 열지 않습니다. (기본 일차가 중간에 바뀌는 것을 막습니다.)
+  // 이미 받은 뒤의 재조회 실패는 data 가 남아 있어 폼과 입력값이 그대로 유지됩니다.
+  if (courses === undefined || members === undefined) {
+    const failedQuery = coursesQuery.isError
+      ? coursesQuery
+      : membersQuery.isError
+        ? membersQuery
+        : null;
+
+    return (
+      <View style={styles.center}>
+        {failedQuery === null ? (
+          <ActivityIndicator color={Colors.main} />
+        ) : (
+          <>
+            <AppText style={styles.empty}>
+              {failedQuery === coursesQuery
+                ? '일정을 불러오지 못했어요.'
+                : '정산할 멤버를 불러오지 못했어요.'}
+            </AppText>
+            <Button
+              title="다시 시도"
+              variant="secondary"
+              onPress={() => failedQuery.refetch()}
+            />
+          </>
+        )}
+      </View>
+    );
+  }
 
   const options: DayChipOption[] = [
     ...courses.map(course => ({
@@ -81,10 +116,14 @@ export default function NewExpenseScreen() {
   const remainder = restTotal - equalShare * freeMembers.length;
   const shares = members.map(member => {
     const freeIndex = freeMembers.indexOf(member);
+    // 체크를 해제한 사람은 0원입니다. 고친 금액은 customShares 에 남겨 두었다가
+    // 다시 체크하면 되살립니다.
     const amount =
-      freeIndex >= 0
-        ? equalShare + (freeIndex === 0 ? remainder : 0)
-        : (customShares[member.member_id] ?? 0);
+      checkedMembers.indexOf(member) < 0
+        ? 0
+        : freeIndex >= 0
+          ? equalShare + (freeIndex === 0 ? remainder : 0)
+          : customShares[member.member_id];
     return { member_id: member.member_id, nickname: member.nickname, amount };
   });
   const sharesTotal = shares.reduce((sum, share) => sum + share.amount, 0);
@@ -128,9 +167,17 @@ export default function NewExpenseScreen() {
         place_id: mode === 'PLACE' ? placeId : null,
         place_name: placeName,
         amount: total,
-        shares: shares.map(({ member_id, amount }) => ({ member_id, amount })),
+        // 체크를 해제한 사람은 청구 대상이 아니므로 보내지 않습니다.
+        shares: shares
+          .filter(share => !excludedIds.includes(share.member_id))
+          .map(({ member_id, amount }) => ({ member_id, amount })),
       },
-      { onSuccess: () => router.back() },
+      {
+        onSuccess: () => router.back(),
+        // 화면에 남아 있는 입력값은 그대로 두어 다시 시도할 수 있습니다.
+        onError: error =>
+          Alert.alert('지출을 등록하지 못했어요', error.message),
+      },
     );
   };
 
@@ -267,6 +314,13 @@ export default function NewExpenseScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Colors.background },
   flex: { flex: 1 },
+  center: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.md,
+    backgroundColor: Colors.background,
+  },
   chips: { backgroundColor: Colors.surface },
   content: { gap: Spacing.md, padding: Spacing.md },
   card: {

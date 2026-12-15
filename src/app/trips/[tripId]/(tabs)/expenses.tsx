@@ -1,6 +1,12 @@
 import { Link, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Alert,
+  FlatList,
+  StyleSheet,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
@@ -21,7 +27,8 @@ export default function ExpensesScreen() {
   const id = Number(tripId);
   const insets = useSafeAreaInsets();
   const { data, isPending, isError, refetch } = useExpenses(id);
-  const { data: courses = [] } = useCourses(id);
+  const coursesQuery = useCourses(id);
+  const courses = coursesQuery.data ?? [];
   const updateBudget = useUpdateBudget(id);
   const [selectedKey, setSelectedKey] = useState(ALL_KEY);
   const [isBudgetOpen, setIsBudgetOpen] = useState(false);
@@ -73,7 +80,11 @@ export default function ExpensesScreen() {
     }));
 
   const handleSubmitBudget = (value: number) => {
-    updateBudget.mutate(value, { onSuccess: () => setIsBudgetOpen(false) });
+    updateBudget.mutate(value, {
+      onSuccess: () => setIsBudgetOpen(false),
+      // 시트를 열어 둔 채로 안내해, 입력한 값으로 다시 시도할 수 있습니다.
+      onError: error => Alert.alert('예산을 수정하지 못했어요', error.message),
+    });
   };
 
   return (
@@ -92,6 +103,18 @@ export default function ExpensesScreen() {
               selectedKey={selectedKey}
               onSelect={setSelectedKey}
             />
+            {coursesQuery.isError && coursesQuery.data === undefined && (
+              <View style={styles.notice}>
+                <AppText style={styles.noticeText}>
+                  일정을 불러오지 못해 일차별로 볼 수 없어요.
+                </AppText>
+                <Button
+                  title="일정 다시 시도"
+                  variant="secondary"
+                  onPress={() => coursesQuery.refetch()}
+                />
+              </View>
+            )}
             <View style={styles.headerCard}>
               <SpentSummaryCard
                 title="지금까지 쓴 돈"
@@ -175,6 +198,8 @@ const styles = StyleSheet.create({
   // 칩은 목록과 함께 스크롤되도록 머리말 안에 둡니다. 칩의 좌우 여백이 따로 있어 상쇄합니다.
   header: { gap: Spacing.sm, marginHorizontal: -Spacing.md },
   headerCard: { paddingHorizontal: Spacing.md },
+  notice: { gap: Spacing.sm, paddingHorizontal: Spacing.md },
+  noticeText: { fontSize: FontSize.body, color: Colors.errorText },
   content: {
     gap: Spacing.lg,
     paddingVertical: Spacing.md,
