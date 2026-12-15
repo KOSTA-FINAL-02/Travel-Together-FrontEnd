@@ -31,6 +31,7 @@ import {
 import {
   confirmLeaveCourseDraft,
   COURSE_SECTIONS,
+  isCurrentEditSession,
   type DraftPlace,
   type EditRow,
   isDraftChanged,
@@ -183,7 +184,7 @@ export default function CourseScreen() {
             showLatestLoaded();
             return;
           }
-          showReloadFailed();
+          showReloadFailed(draft.sessionId);
         },
         // 그 밖의 실패는 초안을 남겨 두고 다시 완료를 누를 수 있게 합니다.
         onError: () =>
@@ -206,22 +207,32 @@ export default function CourseScreen() {
    * 고친 내용은 옛 version 이라 저장할 수 없으므로 그렇게 안내하고, 다시 불러오기만 제안합니다.
    * [닫기]를 누르면 고친 내용을 볼 수 있게 초안을 남깁니다.
    */
-  function showReloadFailed() {
+  function showReloadFailed(sessionId: number) {
     Alert.alert(
       '다른 멤버가 먼저 수정했어요',
       '최신 일정을 불러오지 못했어요. 지금 고친 내용은 저장할 수 없어요.',
       [
         { text: '닫기', style: 'cancel' },
-        { text: '다시 불러오기', onPress: () => void handleReload() },
+        {
+          text: '다시 불러오기',
+          onPress: () => void handleReload(sessionId),
+        },
       ],
     );
   }
 
-  async function handleReload() {
-    if (await refetchCourses()) {
+  /**
+   * 조회만 다시 합니다. sessionId 는 안내 창을 띄웠을 때의 수정 회차입니다.
+   * 기다리는 사이 초안을 버렸거나 새로 수정을 시작했으면, 옛 조회 결과로는 아무것도 하지 않습니다.
+   * (최신 목록을 받은 것이 지금 수정 중인 초안을 지울 이유는 아니므로)
+   */
+  async function handleReload(sessionId: number) {
+    const isLoaded = await refetchCourses();
+    if (!isCurrentEditSession(Number(tripId), sessionId)) return;
+    if (isLoaded) {
       showLatestLoaded();
     } else {
-      showReloadFailed();
+      showReloadFailed(sessionId);
     }
   }
 

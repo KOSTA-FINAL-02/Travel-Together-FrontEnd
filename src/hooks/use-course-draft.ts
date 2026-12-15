@@ -36,6 +36,11 @@ export type CourseDraft = {
    * 같은 여행 화면이 두 개 겹쳐 열려도, 화면은 자기가 시작한 초안만 보여 주고 고치고 비웁니다.
    */
   ownerId: string;
+  /**
+   * 수정 회차 번호. 수정을 시작할 때마다 새 번호가 붙고, 삭제·드래그로 초안이 바뀌어도 그대로입니다.
+   * 오래 걸리는 작업(다시 불러오기)이 끝났을 때, 시작한 회차가 아직 진행 중인지 확인하는 데 씁니다.
+   */
+  sessionId: number;
   courseId: number;
   day: number;
   /** 수정을 시작할 때 본 version. 저장 요청에 그대로 보냅니다. */
@@ -44,6 +49,9 @@ export type CourseDraft = {
   /** 수정을 시작할 때의 목록. 바뀐 게 있는지 비교할 때만 씁니다. */
   originalPlaces: DraftPlace[];
 };
+
+/** 마지막으로 붙인 수정 회차 번호. 시계가 아니라 숫자를 늘려 만듭니다. */
+let lastSessionId = 0;
 
 /** 화면에 보여 줄 구간 순서 */
 export const COURSE_SECTIONS: CourseSection[] = ['MORNING', 'LUNCH', 'DINNER'];
@@ -92,8 +100,11 @@ export function useCourseDraft(tripId: number) {
   /** 정렬된 코스(useCourses 결과)를 복사해 수정 모드를 시작합니다. */
   function startEditing(course: Course) {
     const places = course.places.map(toDraftPlace);
+    lastSessionId += 1;
+    const sessionId = lastSessionId;
     updateDraft(tripId, () => ({
       ownerId,
+      sessionId,
       courseId: course.course_id,
       day: course.day,
       version: course.version,
@@ -172,6 +183,15 @@ export function confirmLeaveCourseDraft(tripId: number, onLeave: () => void) {
     },
   ]);
   return true;
+}
+
+/**
+ * 그 여행에서 sessionId 회차의 수정이 아직 진행 중인지 확인합니다.
+ * 기다리는 사이 초안을 버렸거나 새로 수정을 시작했으면 false 입니다.
+ * 훅이 아니라서 부르는 순간의 store 값을 봅니다.
+ */
+export function isCurrentEditSession(tripId: number, sessionId: number) {
+  return useCourseDraftStore.getState().drafts[tripId]?.sessionId === sessionId;
 }
 
 /**
