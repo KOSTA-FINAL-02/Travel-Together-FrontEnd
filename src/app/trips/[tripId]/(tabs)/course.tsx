@@ -76,6 +76,15 @@ export default function CourseScreen() {
   const refetchCourses = useRefetchCourses(Number(tripId));
   const [selectedTab, setSelectedTab] = useState<CourseTab>(1);
   const [pressedPlaceKey, setPressedPlaceKey] = useState<string | null>(null);
+  // [다시 불러오기]를 기다리는 수정 회차. 회차로 기억해야, 기다리는 사이
+  // 나갔다 와서 새로 시작한 초안은 잠기지 않습니다.
+  const [reloadingSessionId, setReloadingSessionId] = useState<number | null>(
+    null,
+  );
+  const isReloading = draft !== null && draft.sessionId === reloadingSessionId;
+  // 저장 중이거나 다시 불러오는 중에는 초안을 고치지 못하게 잠급니다.
+  // (다시 불러오기가 성공하면 초안을 버리므로, 그 사이 고친 내용까지 사라지지 않게)
+  const isBusy = isSaving || isReloading;
 
   // 저장하지 않은 변경이 있으면 뒤로 가기(헤더 버튼, 안드로이드 뒤로, iOS 밀기)를 막고 묻습니다.
   // 저장 중이면 기다려 달라고만 안내합니다. [나가기]를 누르면 초안을 버리고 멈춰 두었던 뒤로 가기를 이어서 실행합니다.
@@ -162,6 +171,13 @@ export default function CourseScreen() {
     });
   }
 
+  /** 수정 모드 완료 버튼의 글자 */
+  function getFinishTitle() {
+    if (isSaving) return '저장 중…';
+    if (isReloading) return '불러오는 중…';
+    return '완료';
+  }
+
   function handleStartEditing(course: Course) {
     if (!startEditing(course)) {
       Alert.alert(
@@ -236,7 +252,14 @@ export default function CourseScreen() {
    * (최신 목록을 받은 것이 지금 수정 중인 초안을 지울 이유는 아니므로)
    */
   async function handleReload(sessionId: number) {
-    const isLoaded = await refetchCourses();
+    setReloadingSessionId(sessionId);
+    let isLoaded: boolean;
+    try {
+      isLoaded = await refetchCourses();
+    } finally {
+      // 성공·실패와 관계없이 잠금을 풉니다.
+      setReloadingSessionId(null);
+    }
     if (!isCurrentEditSession(Number(tripId), sessionId)) return;
     if (isLoaded) {
       showLatestLoaded();
@@ -256,7 +279,7 @@ export default function CourseScreen() {
         name={row.place.place.place_name}
         detail={row.place.place.detail}
         isDeleted={row.place.isDeleted}
-        isDisabled={isSaving}
+        isDisabled={isBusy}
         onToggleDelete={() => toggleDeleted(row.key)}
       />
     );
@@ -307,7 +330,7 @@ export default function CourseScreen() {
             data={toEditRows(draft.places)}
             keyExtractor={row => row.key}
             onReorder={({ from, to }) => movePlace(from, to)}
-            dragEnabled={!isSaving}
+            dragEnabled={!isBusy}
             contentContainerStyle={styles.listContent}
             ListHeaderComponent={
               <View style={styles.listHeader}>
@@ -325,12 +348,12 @@ export default function CourseScreen() {
                     <Button
                       title="일정 추가"
                       variant="secondary"
-                      disabled={isSaving}
+                      disabled={isBusy}
                     />
                   </Link>
                   <Button
-                    title={isSaving ? '저장 중…' : '완료'}
-                    disabled={isSaving}
+                    title={getFinishTitle()}
+                    disabled={isBusy}
                     onPress={handleFinishEditing}
                   />
                 </View>
