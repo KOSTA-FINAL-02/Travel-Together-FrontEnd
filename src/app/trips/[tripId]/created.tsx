@@ -1,31 +1,53 @@
 import * as Clipboard from 'expo-clipboard';
-import { router, Stack } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { MessageCircle, X } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  Share,
+  StyleSheet,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { TripSummaryCard } from '@/components/trip/trip-summary-card';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
-import { useTripFormStore } from '@/stores/trip-form-store';
-
-// TODO: 모임 생성 API 가 생기면 서버가 준 여행 정보와 초대 코드를 씁니다.
-const SAMPLE_TRIP = {
-  tripName: '제주 3박 4일 우정여행',
-  inviteCode: 'TRIP1234',
-  dDay: 7,
-  start: { date: '12.18', weekday: '목요일' },
-  end: { date: '12.21', weekday: '일요일' },
-};
+import { useTrip } from '@/hooks/use-trip';
 
 export default function TripCreatedScreen() {
-  const enteredName = useTripFormStore(state => state.answers.tripName);
+  const { tripId } = useLocalSearchParams<{ tripId: string }>();
+  const { data: trip, isPending } = useTrip(tripId);
   const [isCopied, setIsCopied] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
-  const { inviteCode, dDay, start, end } = SAMPLE_TRIP;
-  const tripName = enteredName ?? SAMPLE_TRIP.tripName;
+
+  const goHome = () => router.dismissTo('/');
+
+  if (isPending) {
+    return (
+      <SafeAreaView style={styles.safeArea} edges={['bottom']}>
+        <ActivityIndicator color={Colors.textSecondary} />
+      </SafeAreaView>
+    );
+  }
+
+  if (!trip) {
+    return (
+      <SafeAreaView style={styles.safeArea} edges={['bottom']}>
+        <View style={styles.content}>
+          <AppText style={styles.heading}>
+            여행 정보를 불러올 수 없어요.
+          </AppText>
+          <Button title="홈으로 돌아가기" onPress={goHome} />
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  const { trip_name: tripName, invitation_code: inviteCode } = trip;
 
   const handleCopy = async () => {
     try {
@@ -49,8 +71,6 @@ export default function TripCreatedScreen() {
     }
   };
 
-  const goHome = () => router.dismissTo('/');
-
   return (
     <SafeAreaView style={styles.safeArea} edges={['bottom']}>
       <Stack.Screen
@@ -72,12 +92,7 @@ export default function TripCreatedScreen() {
         <AppText accessibilityRole="header" style={styles.heading}>
           새로운 여행이 시작되었습니다.
         </AppText>
-        <TripSummaryCard
-          tripName={tripName}
-          dDay={dDay}
-          start={start}
-          end={end}
-        >
+        <TripSummaryCard tripName={tripName}>
           <View style={styles.actions}>
             <Button
               title="카카오톡으로 친구 초대하기"

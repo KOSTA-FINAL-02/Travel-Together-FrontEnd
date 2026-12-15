@@ -5,6 +5,7 @@ import { Pressable, StyleSheet } from 'react-native';
 import { AppText } from '@/components/app-text';
 import { TopTabButton } from '@/components/top-tab-button';
 import { Colors, FontSize } from '@/constants/theme';
+import { useTrip } from '@/hooks/use-trip';
 
 const TABS = [
   { name: 'course', label: '코스', pathname: '/trips/[tripId]/course' },
@@ -15,12 +16,13 @@ const TABS = [
 
 export default function TripTabsLayout() {
   const { tripId } = useLocalSearchParams<{ tripId: string }>();
+  const { data: trip } = useTrip(tripId);
 
   return (
     <>
       <Stack.Screen
         options={{
-          title: '모임명',
+          title: trip?.trip_name ?? '모임명',
           headerRight: () => (
             <Link
               href={{
