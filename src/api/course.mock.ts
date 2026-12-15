@@ -131,6 +131,15 @@ const MOCK_DELAY_MS = 500;
  */
 const CONFLICT_COURSE_ID = 2;
 
+/**
+ * 다시 조회 실패 시험용: 처음 저장에 성공한 직후, 처음 버전 충돌이 난 직후의 조회를 한 번씩 실패시킵니다.
+ * 앱의 자동 재시도(2번)까지 모두 실패하도록 연속 3번 실패합니다. 앱을 Reload 하면 처음부터 다시입니다.
+ */
+const FAILED_GET_COUNT = 3;
+let remainingGetFailures = 0;
+let hasFailedAfterSave = false;
+let hasFailedAfterConflict = false;
+
 /** 가짜 서버의 현재 데이터. 저장하면 새 배열로 바꿉니다(직접 고치지 않음). */
 let mockCourses: GetCoursesResponse = MOCK_COURSES;
 
@@ -145,7 +154,13 @@ const MOCK_PLACE_TABLE = MOCK_COURSES.flatMap(course =>
 /** 실제 서버처럼 잠깐 기다린 뒤 응답합니다. (로딩 화면 확인용) */
 export function getMockCourses(): Promise<GetCoursesResponse> {
   // 매번 복사본을 줍니다. 같은 객체를 주면 저장 뒤에도 화면이 바뀌지 않을 수 있습니다.
-  return respondLater(() => mockCourses.map(copyCourse));
+  return respondLater(() => {
+    if (remainingGetFailures > 0) {
+      remainingGetFailures -= 1;
+      throw new ApiError(0, '서버에 연결할 수 없습니다.');
+    }
+    return mockCourses.map(copyCourse);
+  });
 }
 
 /** 가짜 저장(PUT). 실제 서버처럼 version 을 비교하고, 통과하면 version 을 1 올립니다. */
@@ -162,6 +177,10 @@ export function updateMockCourse(
     if (courseId === CONFLICT_COURSE_ID) {
       // 다른 멤버가 먼저 저장한 상황을 흉내 냅니다.
       replaceCourse({ ...course, version: course.version + 1 });
+      if (!hasFailedAfterConflict) {
+        hasFailedAfterConflict = true;
+        remainingGetFailures = FAILED_GET_COUNT;
+      }
       throw new ApiError(40900, '다른 멤버가 먼저 수정했습니다.');
     }
     if (body.version !== course.version) {
@@ -187,6 +206,10 @@ export function updateMockCourse(
 
     const updated = { ...course, version: course.version + 1, places };
     replaceCourse(updated);
+    if (!hasFailedAfterSave) {
+      hasFailedAfterSave = true;
+      remainingGetFailures = FAILED_GET_COUNT;
+    }
     return copyCourse(updated);
   });
 }
