@@ -53,8 +53,8 @@ export function useRefetchCourses(tripId: number) {
 
   return async function refetchCourses() {
     const queryKey = ['course', tripId];
-    const updatedAtBefore =
-      queryClient.getQueryState(queryKey)?.dataUpdatedAt ?? 0;
+    const countBefore =
+      queryClient.getQueryState(queryKey)?.dataUpdateCount ?? 0;
     try {
       // throwOnError 가 없으면 다시 조회에 실패해도 조용히 끝나 성공과 구분할 수 없습니다.
       await queryClient.invalidateQueries({ queryKey }, { throwOnError: true });
@@ -62,10 +62,11 @@ export function useRefetchCourses(tripId: number) {
       return false;
     }
     // 오프라인으로 조회가 일시 중지되면 에러 없이 끝납니다.
-    // 그래서 데이터를 받은 시각이 바뀌었을 때만 받은 것으로 봅니다.
-    const updatedAtAfter =
-      queryClient.getQueryState(queryKey)?.dataUpdatedAt ?? 0;
-    return updatedAtAfter > updatedAtBefore;
+    // 그래서 데이터를 받은 횟수가 늘었을 때만 받은 것으로 봅니다.
+    // 받은 시각(dataUpdatedAt)은 기기 시계 값이라, 시계가 뒤로 조정되면 받았어도 줄어들 수 있어 쓰지 않습니다.
+    const countAfter =
+      queryClient.getQueryState(queryKey)?.dataUpdateCount ?? 0;
+    return countAfter > countBefore;
   };
 }
 
