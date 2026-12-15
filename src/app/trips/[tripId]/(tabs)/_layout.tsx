@@ -51,7 +51,7 @@ export default function TripTabsLayout() {
             </TabTrigger>
           ))}
         </TabList>
-        <TabSlot />
+        <TabSlot style={styles.tabSlot} />
       </Tabs>
     </>
   );
@@ -59,5 +59,8 @@ export default function TripTabsLayout() {
 
 const styles = StyleSheet.create({
   tabList: { backgroundColor: Colors.surface },
+  // TabSlot 은 기본으로 내용만큼 늘어납니다. 남은 높이 안에 가둬야
+  // 탭 화면의 목록이 스크롤됩니다.
+  tabSlot: { flexShrink: 1, flexBasis: 0 },
   chatbot: { fontSize: FontSize.md, fontWeight: '600', color: Colors.blue },
 });
