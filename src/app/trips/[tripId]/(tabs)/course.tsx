@@ -8,6 +8,7 @@ import {
   StyleSheet,
   View,
 } from 'react-native';
+import ReorderableList from 'react-native-reorderable-list';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
@@ -23,9 +24,12 @@ import {
   useUpdateCourse,
 } from '@/hooks/use-course';
 import {
+  COURSE_SECTIONS,
   type DraftPlace,
+  type EditRow,
   isDraftChanged,
   toDraftPlace,
+  toEditRows,
   toUpdateCourseRequest,
   useCourseDraft,
 } from '@/hooks/use-course-draft';
@@ -41,12 +45,12 @@ type PlaceSection = {
   data: PlaceRow[];
 };
 
-/** 화면에 보여 줄 구간 순서와 이름. 장소가 없어도 세 구간을 모두 보여 줍니다. */
-const SECTION_TITLES: { section: CourseSection; title: string }[] = [
-  { section: 'MORNING', title: '아침' },
-  { section: 'LUNCH', title: '점심' },
-  { section: 'DINNER', title: '저녁' },
-];
+/** 구간 이름. 장소가 없어도 세 구간을 모두 보여 줍니다. */
+const SECTION_TITLES: Record<CourseSection, string> = {
+  MORNING: '아침',
+  LUNCH: '점심',
+  DINNER: '저녁',
+};
 
 const SECTION_ICONS: Record<CourseSection, typeof Sun> = {
   MORNING: Sunrise,
@@ -62,7 +66,8 @@ export default function CourseScreen() {
     isError,
     refetch,
   } = useCourses(Number(tripId));
-  const { draft, startEditing, toggleDeleted, stopEditing } = useCourseDraft();
+  const { draft, startEditing, toggleDeleted, movePlace, stopEditing } =
+    useCourseDraft();
   const { mutate: saveCourse, isPending: isSaving } = useUpdateCourse(
     Number(tripId),
   );
@@ -106,9 +111,9 @@ export default function CourseScreen() {
   const places =
     draft?.places ?? selectedCourse?.places.map(toDraftPlace) ?? [];
   const rows = numberPlaces(places);
-  const sections: PlaceSection[] = SECTION_TITLES.map(({ section, title }) => ({
+  const sections: PlaceSection[] = COURSE_SECTIONS.map(section => ({
     section,
-    title,
+    title: SECTION_TITLES[section],
     data: rows.filter(row => row.section === section),
   }));
   // 지도는 삭제 표시되지 않은 장소만 번호 순으로 그립니다. 수정 중에는 초안을 바로 따라갑니다.
@@ -170,6 +175,23 @@ export default function CourseScreen() {
     );
   }
 
+  /** 수정 목록의 한 줄: 구간 제목, 빈 구간 안내, 장소 카드 */
+  function renderEditRow(row: EditRow) {
+    if (row.type === 'HEADER') return <SectionHeader section={row.section} />;
+    if (row.type === 'EMPTY') {
+      return <AppText style={styles.emptySection}>장소가 없어요.</AppText>;
+    }
+    return (
+      <CourseEditItem
+        name={row.place.place.place_name}
+        detail={row.place.place.detail}
+        isDeleted={row.place.isDeleted}
+        isDisabled={isSaving}
+        onToggleDelete={() => toggleDeleted(row.key)}
+      />
+    );
+  }
+
   return (
     <View style={styles.screen}>
       <View style={styles.mapArea}>
@@ -209,6 +231,43 @@ export default function CourseScreen() {
               <Button title="일정 추가" />
             </Link>
           </View>
+        ) : draft !== null ? (
+          // 수정 모드: 구간 제목까지 한 줄로 펼친 드래그 목록
+          <ReorderableList
+            data={toEditRows(draft.places)}
+            keyExtractor={row => row.key}
+            onReorder={({ from, to }) => movePlace(from, to)}
+            dragEnabled={!isSaving}
+            contentContainerStyle={styles.listContent}
+            ListHeaderComponent={
+              <View style={styles.listHeader}>
+                <AppText style={styles.panelTitle}>
+                  {selectedCourse.day}일차
+                </AppText>
+                <View style={styles.headerButtons}>
+                  <Link
+                    href={{
+                      pathname: '/trips/[tripId]/course/add',
+                      params: { tripId },
+                    }}
+                    asChild
+                  >
+                    <Button
+                      title="일정 추가"
+                      variant="secondary"
+                      disabled={isSaving}
+                    />
+                  </Link>
+                  <Button
+                    title={isSaving ? '저장 중…' : '완료'}
+                    disabled={isSaving}
+                    onPress={handleFinishEditing}
+                  />
+                </View>
+              </View>
+            }
+            renderItem={({ item }) => renderEditRow(item)}
+          />
         ) : (
           <SectionList
             sections={sections}
@@ -220,60 +279,22 @@ export default function CourseScreen() {
                 <AppText style={styles.panelTitle}>
                   {selectedCourse.day}일차
                 </AppText>
-                {isEditing ? (
-                  <View style={styles.headerButtons}>
-                    <Link
-                      href={{
-                        pathname: '/trips/[tripId]/course/add',
-                        params: { tripId },
-                      }}
-                      asChild
-                    >
-                      <Button
-                        title="일정 추가"
-                        variant="secondary"
-                        disabled={isSaving}
-                      />
-                    </Link>
-                    <Button
-                      title={isSaving ? '저장 중…' : '완료'}
-                      disabled={isSaving}
-                      onPress={handleFinishEditing}
-                    />
-                  </View>
-                ) : (
-                  <Button
-                    title="일정 수정"
-                    onPress={() => startEditing(selectedCourse)}
-                  />
-                )}
+                <Button
+                  title="일정 수정"
+                  onPress={() => startEditing(selectedCourse)}
+                />
               </View>
             }
-            renderSectionHeader={({ section }) => {
-              const SectionIcon = SECTION_ICONS[section.section];
-              return (
-                <View style={styles.sectionHeader}>
-                  <SectionIcon size={FontSize.title} color={Colors.text} />
-                  <AppText style={styles.sectionTitle}>{section.title}</AppText>
-                  <View style={styles.sectionLine} />
-                </View>
-              );
-            }}
+            renderSectionHeader={({ section }) => (
+              <SectionHeader section={section.section} />
+            )}
             renderSectionFooter={({ section }) =>
               section.data.length === 0 ? (
                 <AppText style={styles.emptySection}>장소가 없어요.</AppText>
               ) : null
             }
             renderItem={({ item }) =>
-              isEditing ? (
-                <CourseEditItem
-                  name={item.place.place_name}
-                  detail={item.place.detail}
-                  isDeleted={item.isDeleted}
-                  isDisabled={isSaving}
-                  onToggleDelete={() => toggleDeleted(item.key)}
-                />
-              ) : item.order === null ? null : (
+              item.order === null ? null : (
                 <CoursePlaceItem
                   order={item.order}
                   name={item.place.place_name}
@@ -300,6 +321,20 @@ function numberPlaces(places: DraftPlace[]): PlaceRow[] {
     order += 1;
     return { ...place, order };
   });
+}
+
+type SectionHeaderProps = { section: CourseSection };
+
+/** 구간 제목 한 줄: 아이콘, 이름, 가로선. 보기·수정 목록이 같이 씁니다. */
+function SectionHeader({ section }: SectionHeaderProps) {
+  const SectionIcon = SECTION_ICONS[section];
+  return (
+    <View style={styles.sectionHeader}>
+      <SectionIcon size={FontSize.title} color={Colors.text} />
+      <AppText style={styles.sectionTitle}>{SECTION_TITLES[section]}</AppText>
+      <View style={styles.sectionLine} />
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({

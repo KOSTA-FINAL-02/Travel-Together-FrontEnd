@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { reorderItems } from 'react-native-reorderable-list';
 
 import type {
   Course,
@@ -34,6 +35,19 @@ export type CourseDraft = {
   /** 수정을 시작할 때의 목록. 바뀐 게 있는지 비교할 때만 씁니다. */
   originalPlaces: DraftPlace[];
 };
+
+/** 화면에 보여 줄 구간 순서 */
+export const COURSE_SECTIONS: CourseSection[] = ['MORNING', 'LUNCH', 'DINNER'];
+
+/**
+ * 수정 목록(드래그 목록)의 한 줄.
+ * 드래그 목록은 구간을 나누지 못하므로 구간 제목도 한 줄로 넣어 펼칩니다.
+ * 장소 줄만 끌 수 있습니다.
+ */
+export type EditRow =
+  | { type: 'HEADER'; key: string; section: CourseSection }
+  | { type: 'EMPTY'; key: string; section: CourseSection }
+  | { type: 'PLACE'; key: string; place: DraftPlace };
 
 /**
  * 일정 수정 모드의 초안을 관리합니다.
@@ -71,12 +85,72 @@ export function useCourseDraft() {
     );
   }
 
+  /**
+   * 드래그로 옮긴 결과를 반영합니다.
+   * from, to 는 toEditRows(draft.places) 목록의 위치입니다. (드래그 목록이 알려 주는 값)
+   */
+  function movePlace(from: number, to: number) {
+    setDraft(current =>
+      current === null
+        ? null
+        : {
+            ...current,
+            places: fromEditRows(
+              reorderItems(toEditRows(current.places), from, to),
+            ),
+          },
+    );
+  }
+
   /** 초안을 버리고 보기 모드로 돌아갑니다. */
   function stopEditing() {
     setDraft(null);
   }
 
-  return { draft, startEditing, toggleDeleted, stopEditing };
+  return { draft, startEditing, toggleDeleted, movePlace, stopEditing };
+}
+
+/**
+ * 초안 장소들을 구간 제목과 섞어 한 줄 목록으로 펼칩니다.
+ * 장소가 없는 구간에는 제목 아래에 빈 줄을 넣습니다.
+ */
+export function toEditRows(places: DraftPlace[]): EditRow[] {
+  return COURSE_SECTIONS.flatMap((section): EditRow[] => {
+    const sectionPlaces = places.filter(place => place.section === section);
+    const header: EditRow = {
+      type: 'HEADER',
+      key: `header-${section}`,
+      section,
+    };
+    if (sectionPlaces.length === 0) {
+      return [header, { type: 'EMPTY', key: `empty-${section}`, section }];
+    }
+    return [
+      header,
+      ...sectionPlaces.map((place): EditRow => ({
+        type: 'PLACE',
+        key: place.key,
+        place,
+      })),
+    ];
+  });
+}
+
+/**
+ * 펼친 목록을 다시 초안 장소들로 묶습니다.
+ * 위에서부터 읽으며, 장소는 바로 위에 있는 제목의 구간이 됩니다.
+ * 첫 제목보다 위에 놓인 장소는 아침이 됩니다.
+ */
+function fromEditRows(rows: EditRow[]): DraftPlace[] {
+  let currentSection: CourseSection = COURSE_SECTIONS[0];
+  return rows.flatMap(row => {
+    if (row.type === 'HEADER') {
+      currentSection = row.section;
+      return [];
+    }
+    if (row.type === 'EMPTY') return [];
+    return [{ ...row.place, section: currentSection }];
+  });
 }
 
 /**
