@@ -39,28 +39,61 @@ export function useCourses(tripId: number) {
 type UpdateCourseVariables = { courseId: number; body: UpdateCourseRequest };
 
 /**
+ * 저장 결과. 버전 충돌(40900)은 에러가 아니라 결과로 돌려줍니다.
+ * hasLatestCourses: 충돌 뒤 다시 조회해서 최신 목록을 받았는지
+ */
+export type UpdateCourseResult =
+  { type: 'SAVED' } | { type: 'CONFLICT'; hasLatestCourses: boolean };
+
+/**
  * 일차 하나를 저장합니다.
- * 성공하거나 버전 충돌(40900)이면 코스를 다시 조회하고, 그 조회가 끝난 뒤에 화면 쪽 콜백이 불립니다.
+ * 성공하거나 버전 충돌이면 코스를 다시 조회하고, 그 조회가 끝난 뒤에 화면 쪽 콜백이 불립니다.
  * (기다리지 않으면 보기 모드로 돌아갔을 때 옛 목록이 잠깐 보였다가 바뀝니다.)
+ * 충돌이 아닌 실패(네트워크 등)는 에러로 던집니다.
  */
 export function useUpdateCourse(tripId: number) {
   const queryClient = useQueryClient();
+  const queryKey = ['course', tripId];
 
-  function refetchCourses() {
-    return queryClient.invalidateQueries({ queryKey: ['course', tripId] });
+  /** 코스를 다시 조회합니다. 최신 목록을 받았으면 true, 실패하면 false */
+  async function refetchCourses() {
+    try {
+      // throwOnError 가 없으면 다시 조회에 실패해도 조용히 끝나 성공과 구분할 수 없습니다.
+      await queryClient.invalidateQueries({ queryKey }, { throwOnError: true });
+      return true;
+    } catch {
+      return false;
+    }
   }
 
-  return useMutation({
-    mutationFn: ({ courseId, body }: UpdateCourseVariables) =>
-      updateCourse(tripId, courseId, body),
-    onSuccess: refetchCourses,
-    onError: error =>
-      isCourseVersionConflict(error) ? refetchCourses() : undefined,
-  });
+  async function saveCourse({
+    courseId,
+    body,
+  }: UpdateCourseVariables): Promise<UpdateCourseResult> {
+    let saved: Course;
+    try {
+      saved = await updateCourse(tripId, courseId, body);
+    } catch (error) {
+      if (!isCourseVersionConflict(error)) throw error;
+      return { type: 'CONFLICT', hasLatestCourses: await refetchCourses() };
+    }
+
+    // 다시 조회에 실패해도 저장한 일차(새 version 포함)는 맞게 보이도록 응답을 캐시에 먼저 넣습니다.
+    queryClient.setQueryData<GetCoursesResponse>(queryKey, courses =>
+      courses?.map(course =>
+        course.course_id === saved.course_id ? saved : course,
+      ),
+    );
+    // 다른 일차의 변경까지 받아 옵니다. 실패해도 저장은 끝났으므로 결과는 SAVED 입니다.
+    await refetchCourses();
+    return { type: 'SAVED' };
+  }
+
+  return useMutation({ mutationFn: saveCourse });
 }
 
 /** 다른 멤버가 먼저 저장해서 거절된 에러인지 확인합니다. */
-export function isCourseVersionConflict(error: unknown) {
+function isCourseVersionConflict(error: unknown) {
   return (
     error instanceof ApiError && error.code === COURSE_VERSION_CONFLICT_CODE
   );

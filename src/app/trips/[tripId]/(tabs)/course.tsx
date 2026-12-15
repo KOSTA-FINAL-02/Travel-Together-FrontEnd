@@ -1,4 +1,9 @@
-import { Link, router, useLocalSearchParams } from 'expo-router';
+import {
+  Link,
+  router,
+  useLocalSearchParams,
+  usePreventRemove,
+} from 'expo-router';
 import { Moon, Sun, Sunrise } from 'lucide-react-native';
 import { useState } from 'react';
 import {
@@ -18,11 +23,7 @@ import { CoursePlaceItem } from '@/components/course/course-place-item';
 import { type CourseTab, DayChipList } from '@/components/course/day-chip-list';
 import { type MapPlace, PlaceMap } from '@/components/place-map';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
-import {
-  isCourseVersionConflict,
-  useCourses,
-  useUpdateCourse,
-} from '@/hooks/use-course';
+import { useCourses, useUpdateCourse } from '@/hooks/use-course';
 import {
   COURSE_SECTIONS,
   type DraftPlace,
@@ -60,12 +61,7 @@ const SECTION_ICONS: Record<CourseSection, typeof Sun> = {
 
 export default function CourseScreen() {
   const { tripId } = useLocalSearchParams<{ tripId: string }>();
-  const {
-    data: courses,
-    isPending,
-    isError,
-    refetch,
-  } = useCourses(Number(tripId));
+  const { data: courses, isPending, refetch } = useCourses(Number(tripId));
   const { draft, startEditing, toggleDeleted, movePlace, stopEditing } =
     useCourseDraft();
   const { mutate: saveCourse, isPending: isSaving } = useUpdateCourse(
@@ -73,6 +69,28 @@ export default function CourseScreen() {
   );
   const [selectedTab, setSelectedTab] = useState<CourseTab>(1);
   const [pressedPlaceKey, setPressedPlaceKey] = useState<string | null>(null);
+
+  // 저장하지 않은 변경이 있으면 뒤로 가기(헤더 버튼, 안드로이드 뒤로, iOS 밀기)를 막고 묻습니다.
+  // 탭 이동은 초안이 남으므로 막지 않습니다. 훅이라 아래의 조기 return 보다 위에 둡니다.
+  const hasUnsavedChanges = draft !== null && isDraftChanged(draft);
+  usePreventRemove(hasUnsavedChanges, ({ repeat }) => {
+    Alert.alert(
+      '저장하지 않은 변경이 있어요',
+      '나가면 변경한 내용이 사라져요.',
+      [
+        { text: '계속 수정', style: 'cancel' },
+        {
+          text: '나가기',
+          style: 'destructive',
+          onPress: () => {
+            // 막을지 값(초안)을 먼저 지운 뒤, 멈춰 두었던 뒤로 가기를 이어서 실행합니다.
+            stopEditing();
+            repeat();
+          },
+        },
+      ],
+    );
+  });
 
   if (isPending) {
     return (
@@ -82,7 +100,9 @@ export default function CourseScreen() {
     );
   }
 
-  if (isError) {
+  // 처음 불러오기에 실패해 보여 줄 데이터가 없을 때만 에러 화면을 띄웁니다.
+  // 이미 받은 목록이 있으면 다시 조회에 실패해도 그 목록(과 수정 중인 초안)을 계속 보여 줍니다.
+  if (courses === undefined) {
     return (
       <View style={styles.center}>
         <AppText style={styles.message}>코스를 불러오지 못했어요.</AppText>
@@ -157,9 +177,12 @@ export default function CourseScreen() {
       { courseId: draft.courseId, body: toUpdateCourseRequest(draft) },
       {
         // 훅이 코스를 다시 조회한 뒤에 불립니다.
-        onSuccess: () => stopEditing(),
-        onError: error => {
-          if (isCourseVersionConflict(error)) {
+        onSuccess: result => {
+          if (result.type === 'SAVED') {
+            stopEditing();
+            return;
+          }
+          if (result.hasLatestCourses) {
             // 초안은 버리고 다른 멤버가 저장한 최신 일정을 보여 줍니다.
             Alert.alert(
               '다른 멤버가 먼저 수정했어요',
@@ -168,9 +191,15 @@ export default function CourseScreen() {
             stopEditing();
             return;
           }
-          // 그 밖의 실패는 초안을 남겨 두고 다시 완료를 누를 수 있게 합니다.
-          Alert.alert('저장하지 못했어요', '잠시 후 다시 시도해 주세요.');
+          // 최신 일정을 못 받았으면 초안을 남깁니다. 완료를 다시 누르면 다시 시도합니다.
+          Alert.alert(
+            '다른 멤버가 먼저 수정했어요',
+            '최신 일정을 불러오지 못했어요. 잠시 후 완료를 다시 눌러 주세요.',
+          );
         },
+        // 그 밖의 실패는 초안을 남겨 두고 다시 완료를 누를 수 있게 합니다.
+        onError: () =>
+          Alert.alert('저장하지 못했어요', '잠시 후 다시 시도해 주세요.'),
       },
     );
   }
