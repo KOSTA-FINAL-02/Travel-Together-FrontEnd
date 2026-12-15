@@ -142,6 +142,7 @@ export default function CourseAddScreen() {
               detail={item.detail}
               address={item.address}
               days={item.days}
+              selectedDay={day ? Number(day) : null}
               isInSelectedDay={item.days.includes(Number(day))}
               isBookmarked={item.is_bookmarked}
               onPress={() => handlePressPlace(String(item.place_id))}

@@ -10,7 +10,9 @@ type AddPlaceItemProps = {
   address: string;
   /** 이미 담긴 일차들 */
   days: number[];
-  /** 지금 고른 일차에 담겨 있으면 true. '일정 제거'가 뜹니다. */
+  /** 일차를 고르고 들어온 경우의 일차. 버튼 글자에 씁니다. */
+  selectedDay: number | null;
+  /** 지금 고른 일차에 담겨 있으면 true. 제거 버튼이 뜹니다. */
   isInSelectedDay: boolean;
   isBookmarked: boolean;
   onPress: () => void;
@@ -25,6 +27,7 @@ export function AddPlaceItem({
   detail,
   address,
   days,
+  selectedDay,
   isInSelectedDay,
   isBookmarked,
   onPress,
@@ -78,7 +81,11 @@ export function AddPlaceItem({
                 isInSelectedDay && styles.removeLabel,
               ]}
             >
-              {isInSelectedDay ? '일정 제거' : '일정 추가'}
+              {selectedDay === null
+                ? '일정 추가'
+                : isInSelectedDay
+                  ? `${selectedDay}일차에서 제거`
+                  : `${selectedDay}일차에 추가`}
             </AppText>
           </View>
         )}

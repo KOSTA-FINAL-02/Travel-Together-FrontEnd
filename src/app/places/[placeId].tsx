@@ -190,7 +190,13 @@ export default function PlaceScreen() {
               </View>
               <View style={styles.footerButton}>
                 <Button
-                  title={isInSelectedDay ? '일정 제거' : '일정 추가'}
+                  title={
+                    !day
+                      ? '일정 추가'
+                      : isInSelectedDay
+                        ? `${day}일차에서 제거`
+                        : `${day}일차에 추가`
+                  }
                   variant={isInSelectedDay ? 'muted' : 'primary'}
                   size="lg"
                   onPress={isInSelectedDay ? handleRemove : handleAdd}
