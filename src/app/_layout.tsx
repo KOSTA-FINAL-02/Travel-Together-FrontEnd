@@ -106,7 +106,7 @@ export default function RootLayout() {
             />
             <Stack.Screen
               name="places/[placeId]"
-              options={{ title: '장소 상세' }}
+              options={{ title: '장소 상세', headerShown: false }}
             />
           </Stack>
         </ThemeProvider>
