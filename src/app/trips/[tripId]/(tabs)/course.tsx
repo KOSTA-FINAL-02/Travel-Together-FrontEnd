@@ -23,9 +23,15 @@ import { CoursePlaceItem } from '@/components/course/course-place-item';
 import { type CourseTab, DayChipList } from '@/components/course/day-chip-list';
 import { type MapPlace, PlaceMap } from '@/components/place-map';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
-import { useCourses, useUpdateCourse } from '@/hooks/use-course';
 import {
+  useCourses,
+  useRefetchCourses,
+  useUpdateCourse,
+} from '@/hooks/use-course';
+import {
+  confirmLeaveCourseDraft,
   COURSE_SECTIONS,
+  isCurrentEditSession,
   type DraftPlace,
   type EditRow,
   isDraftChanged,
@@ -34,7 +40,7 @@ import {
   toUpdateCourseRequest,
   useCourseDraft,
 } from '@/hooks/use-course-draft';
-import type { CourseSection } from '@/types/course';
+import type { Course, CourseSection } from '@/types/course';
 
 /** 목록의 한 줄: 장소와 하루 전체 번호(지도 마커 번호와 같음). 삭제 표시된 장소는 번호가 없습니다. */
 type PlaceRow = DraftPlace & { order: number | null };
@@ -63,33 +69,30 @@ export default function CourseScreen() {
   const { tripId } = useLocalSearchParams<{ tripId: string }>();
   const { data: courses, isPending, refetch } = useCourses(Number(tripId));
   const { draft, startEditing, toggleDeleted, movePlace, stopEditing } =
-    useCourseDraft();
+    useCourseDraft(Number(tripId));
   const { mutate: saveCourse, isPending: isSaving } = useUpdateCourse(
     Number(tripId),
   );
+  const refetchCourses = useRefetchCourses(Number(tripId));
   const [selectedTab, setSelectedTab] = useState<CourseTab>(1);
   const [pressedPlaceKey, setPressedPlaceKey] = useState<string | null>(null);
+  // [다시 불러오기]를 기다리는 수정 회차. 회차로 기억해야, 기다리는 사이
+  // 나갔다 와서 새로 시작한 초안은 잠기지 않습니다.
+  const [reloadingSessionId, setReloadingSessionId] = useState<number | null>(
+    null,
+  );
+  const isReloading = draft !== null && draft.sessionId === reloadingSessionId;
+  // 저장 중이거나 다시 불러오는 중에는 초안을 고치지 못하게 잠급니다.
+  // (다시 불러오기가 성공하면 초안을 버리므로, 그 사이 고친 내용까지 사라지지 않게)
+  const isBusy = isSaving || isReloading;
 
   // 저장하지 않은 변경이 있으면 뒤로 가기(헤더 버튼, 안드로이드 뒤로, iOS 밀기)를 막고 묻습니다.
-  // 탭 이동은 초안이 남으므로 막지 않습니다. 훅이라 아래의 조기 return 보다 위에 둡니다.
+  // 저장 중이면 기다려 달라고만 안내합니다. [나가기]를 누르면 초안을 버리고 멈춰 두었던 뒤로 가기를 이어서 실행합니다.
+  // 탭 이동은 여행 탭 바((tabs)/_layout.tsx)가 같은 경고로 막습니다.
+  // 훅이라 아래의 조기 return 보다 위에 둡니다.
   const hasUnsavedChanges = draft !== null && isDraftChanged(draft);
   usePreventRemove(hasUnsavedChanges, ({ repeat }) => {
-    Alert.alert(
-      '저장하지 않은 변경이 있어요',
-      '나가면 변경한 내용이 사라져요.',
-      [
-        { text: '계속 수정', style: 'cancel' },
-        {
-          text: '나가기',
-          style: 'destructive',
-          onPress: () => {
-            // 막을지 값(초안)을 먼저 지운 뒤, 멈춰 두었던 뒤로 가기를 이어서 실행합니다.
-            stopEditing();
-            repeat();
-          },
-        },
-      ],
-    );
+    confirmLeaveCourseDraft(Number(tripId), repeat);
   });
 
   if (isPending) {
@@ -168,6 +171,22 @@ export default function CourseScreen() {
     });
   }
 
+  /** 수정 모드 완료 버튼의 글자 */
+  function getFinishTitle() {
+    if (isSaving) return '저장 중…';
+    if (isReloading) return '불러오는 중…';
+    return '완료';
+  }
+
+  function handleStartEditing(course: Course) {
+    if (!startEditing(course)) {
+      Alert.alert(
+        '다른 화면에서 수정 중이에요',
+        '그 화면에서 저장하거나 나간 뒤 다시 시도해 주세요.',
+      );
+    }
+  }
+
   function handleFinishEditing() {
     if (draft === null) return;
 
@@ -180,32 +199,71 @@ export default function CourseScreen() {
     saveCourse(
       { courseId: draft.courseId, body: toUpdateCourseRequest(draft) },
       {
-        // 훅이 코스를 다시 조회한 뒤에 불립니다.
+        // 서버 쓰기(PUT)가 끝나면 불립니다. 다시 조회는 기다리지 않습니다.
         onSuccess: result => {
           if (result.type === 'SAVED') {
             stopEditing();
             return;
           }
-          if (result.hasLatestCourses) {
-            // 초안은 버리고 다른 멤버가 저장한 최신 일정을 보여 줍니다.
-            Alert.alert(
-              '다른 멤버가 먼저 수정했어요',
-              '최신 일정을 불러왔어요. 다시 수정해 주세요.',
-            );
-            stopEditing();
-            return;
-          }
-          // 최신 일정을 못 받았으면 초안을 남깁니다. 완료를 다시 누르면 다시 시도합니다.
-          Alert.alert(
-            '다른 멤버가 먼저 수정했어요',
-            '최신 일정을 불러오지 못했어요. 잠시 후 완료를 다시 눌러 주세요.',
-          );
+          // 충돌: 고친 내용은 저장할 수 없으니 최신 목록을 받아 옵니다.
+          // 받는 동안 편집은 잠기지만, 나가기·탭 이동은 막지 않습니다.
+          void handleReload(draft.sessionId);
         },
         // 그 밖의 실패는 초안을 남겨 두고 다시 완료를 누를 수 있게 합니다.
         onError: () =>
           Alert.alert('저장하지 못했어요', '잠시 후 다시 시도해 주세요.'),
       },
     );
+  }
+
+  /** 충돌 뒤 최신 일정을 받았을 때: 초안은 버리고 다른 멤버가 저장한 최신 일정을 보여 줍니다. */
+  function showLatestLoaded() {
+    Alert.alert(
+      '다른 멤버가 먼저 수정했어요',
+      '최신 일정을 불러왔어요. 다시 수정해 주세요.',
+    );
+    stopEditing();
+  }
+
+  /**
+   * 충돌 뒤 최신 일정을 못 받았을 때.
+   * 고친 내용은 옛 version 이라 저장할 수 없으므로 그렇게 안내하고, 다시 불러오기만 제안합니다.
+   * [닫기]를 누르면 고친 내용을 볼 수 있게 초안을 남깁니다.
+   */
+  function showReloadFailed(sessionId: number) {
+    Alert.alert(
+      '다른 멤버가 먼저 수정했어요',
+      '최신 일정을 불러오지 못했어요. 지금 고친 내용은 저장할 수 없어요.',
+      [
+        { text: '닫기', style: 'cancel' },
+        {
+          text: '다시 불러오기',
+          onPress: () => void handleReload(sessionId),
+        },
+      ],
+    );
+  }
+
+  /**
+   * 조회만 다시 합니다. sessionId 는 안내 창을 띄웠을 때의 수정 회차입니다.
+   * 기다리는 사이 초안을 버렸거나 새로 수정을 시작했으면, 옛 조회 결과로는 아무것도 하지 않습니다.
+   * (최신 목록을 받은 것이 지금 수정 중인 초안을 지울 이유는 아니므로)
+   */
+  async function handleReload(sessionId: number) {
+    setReloadingSessionId(sessionId);
+    let isLoaded: boolean;
+    try {
+      isLoaded = await refetchCourses();
+    } finally {
+      // 성공·실패와 관계없이 잠금을 풉니다.
+      setReloadingSessionId(null);
+    }
+    if (!isCurrentEditSession(Number(tripId), sessionId)) return;
+    if (isLoaded) {
+      showLatestLoaded();
+    } else {
+      showReloadFailed(sessionId);
+    }
   }
 
   /** 수정 목록의 한 줄: 구간 제목, 빈 구간 안내, 장소 카드 */
@@ -219,7 +277,7 @@ export default function CourseScreen() {
         name={row.place.place.place_name}
         detail={row.place.place.detail}
         isDeleted={row.place.isDeleted}
-        isDisabled={isSaving}
+        isDisabled={isBusy}
         onToggleDelete={() => toggleDeleted(row.key)}
       />
     );
@@ -270,7 +328,7 @@ export default function CourseScreen() {
             data={toEditRows(draft.places)}
             keyExtractor={row => row.key}
             onReorder={({ from, to }) => movePlace(from, to)}
-            dragEnabled={!isSaving}
+            dragEnabled={!isBusy}
             contentContainerStyle={styles.listContent}
             ListHeaderComponent={
               <View style={styles.listHeader}>
@@ -288,12 +346,12 @@ export default function CourseScreen() {
                     <Button
                       title="일정 추가"
                       variant="secondary"
-                      disabled={isSaving}
+                      disabled={isBusy}
                     />
                   </Link>
                   <Button
-                    title={isSaving ? '저장 중…' : '완료'}
-                    disabled={isSaving}
+                    title={getFinishTitle()}
+                    disabled={isBusy}
                     onPress={handleFinishEditing}
                   />
                 </View>
@@ -314,7 +372,7 @@ export default function CourseScreen() {
                 </AppText>
                 <Button
                   title="일정 수정"
-                  onPress={() => startEditing(selectedCourse)}
+                  onPress={() => handleStartEditing(selectedCourse)}
                 />
               </View>
             }
