@@ -12,15 +12,24 @@ import {
 type InputProps = TextInputProps & {
   label?: string;
   error?: string;
+  /** 큰 라벨 뒤에 * 를 붙입니다 (회원가입 프레임) */
+  required?: boolean;
 };
 
-export function Input({ label, error, style, ...props }: InputProps) {
+export function Input({ label, error, required, style, ...props }: InputProps) {
   return (
     <View style={styles.container}>
-      {label ? <AppText style={styles.label}>{label}</AppText> : null}
+      {label ? (
+        <View style={styles.labelRow}>
+          <AppText style={[styles.label, required && styles.requiredLabel]}>
+            {label}
+          </AppText>
+          {required ? <AppText style={styles.asterisk}>*</AppText> : null}
+        </View>
+      ) : null}
       <TextInput
         accessibilityLabel={label}
-        placeholderTextColor={Colors.textSecondary}
+        placeholderTextColor={Colors.textHint}
         style={[styles.input, error ? styles.inputError : null, style]}
         {...props}
       />
@@ -30,19 +39,22 @@ export function Input({ label, error, style, ...props }: InputProps) {
 }
 
 const styles = StyleSheet.create({
-  container: { gap: Spacing.xs },
-  label: { fontSize: FontSize.sm, color: Colors.textSecondary },
+  container: { gap: Spacing.sm },
+  labelRow: { flexDirection: 'row', gap: Spacing.xs },
+  label: { fontSize: FontSize.sm, color: Colors.textLabel },
+  requiredLabel: { fontSize: FontSize.title, color: Colors.black },
+  asterisk: { fontSize: FontSize.sm, color: Colors.black },
   input: {
     minHeight: 48,
-    paddingHorizontal: Spacing.md,
+    paddingHorizontal: Spacing.sm + Spacing.xs,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: Colors.stroke,
     borderRadius: Radius.md,
     backgroundColor: Colors.surface,
     fontFamily: FontFamily.base,
-    fontSize: FontSize.md,
+    fontSize: FontSize.title,
     color: Colors.text,
   },
-  inputError: { borderColor: Colors.danger },
-  error: { fontSize: FontSize.sm, color: Colors.danger },
+  inputError: { borderColor: Colors.errorText },
+  error: { fontSize: FontSize.body, color: Colors.errorText },
 });

@@ -45,6 +45,8 @@ export async function request<T>(
   const response = await fetch(`${API_URL}/api/v1${path}`, {
     method,
     headers,
+    // 백엔드 로그인은 세션 쿠키 방식이라 웹에서도 쿠키를 주고받아야 합니다.
+    credentials: 'include',
     body: body === undefined ? undefined : JSON.stringify(body),
     signal,
   }).catch((error: unknown) => {
