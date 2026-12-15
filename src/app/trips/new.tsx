@@ -13,7 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
-import { ChatBubble } from '@/components/trip/chat-bubble';
+import { ChatBubble } from '@/components/chat-bubble';
 import { ChatInput } from '@/components/trip/chat-input';
 import { ChoiceChip } from '@/components/trip/choice-chip';
 import { RegionPicker } from '@/components/trip/region-picker';
