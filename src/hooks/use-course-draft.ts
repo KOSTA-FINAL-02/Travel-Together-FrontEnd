@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect } from 'react';
 import { reorderItems } from 'react-native-reorderable-list';
 
 import type {
@@ -7,6 +7,7 @@ import type {
   CourseSection,
   UpdateCourseRequest,
 } from '@/types/course';
+import { useCourseDraftStore } from '@/stores/course-draft-store';
 
 /**
  * 수정 중인 장소 한 줄.
@@ -27,6 +28,8 @@ export type DraftPlace = {
 
 /** 수정 모드의 초안. 일차 하나를 고칩니다. */
 export type CourseDraft = {
+  /** 어느 여행의 초안인지. 다른 여행 화면에서 옛 초안이 보이지 않게 합니다. */
+  tripId: number;
   courseId: number;
   day: number;
   /** 수정을 시작할 때 본 version. 저장 요청에 그대로 보냅니다. */
@@ -51,22 +54,32 @@ export type EditRow =
 
 /**
  * 일정 수정 모드의 초안을 관리합니다.
- * 서버 데이터(TanStack Query 캐시)는 그대로 두고, 복사본을 이 화면의 useState 에서 고칩니다.
- * draft 가 null 이면 보기 모드입니다.
+ * 서버 데이터(TanStack Query 캐시)는 그대로 두고, 작업본을 course-draft-store 에서 고칩니다.
+ * 여행 탭 바도 이 store 를 보고 저장하지 않은 변경이 있는지 알 수 있습니다.
+ * draft 가 null 이면 보기 모드입니다. 코스 화면에서만 부릅니다.
  */
-export function useCourseDraft() {
-  const [draft, setDraft] = useState<CourseDraft | null>(null);
+export function useCourseDraft(tripId: number) {
+  const storedDraft = useCourseDraftStore(state => state.draft);
+  const setDraft = useCourseDraftStore(state => state.updateDraft);
+  const clearDraft = useCourseDraftStore(state => state.clearDraft);
+  // 다른 여행에서 남은 초안이면 없는 것으로 봅니다.
+  const draft = storedDraft?.tripId === tripId ? storedDraft : null;
+
+  // store 는 화면이 사라져도 남으므로, 코스 화면을 벗어날 때(여행 화면을 나갈 때) 비웁니다.
+  // 탭을 오가거나 위에 화면이 쌓일 때는 코스 화면이 살아 있어 비우지 않습니다.
+  useEffect(() => clearDraft, [clearDraft]);
 
   /** 정렬된 코스(useCourses 결과)를 복사해 수정 모드를 시작합니다. */
   function startEditing(course: Course) {
     const places = course.places.map(toDraftPlace);
-    setDraft({
+    setDraft(() => ({
+      tripId,
       courseId: course.course_id,
       day: course.day,
       version: course.version,
       places,
       originalPlaces: places,
-    });
+    }));
   }
 
   /** 삭제 표시를 켜고 끕니다. (휴지통 ↔ 되돌리기) */
@@ -104,7 +117,7 @@ export function useCourseDraft() {
 
   /** 초안을 버리고 보기 모드로 돌아갑니다. */
   function stopEditing() {
-    setDraft(null);
+    clearDraft();
   }
 
   return { draft, startEditing, toggleDeleted, movePlace, stopEditing };

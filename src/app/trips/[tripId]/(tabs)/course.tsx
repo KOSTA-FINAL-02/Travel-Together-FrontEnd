@@ -63,7 +63,7 @@ export default function CourseScreen() {
   const { tripId } = useLocalSearchParams<{ tripId: string }>();
   const { data: courses, isPending, refetch } = useCourses(Number(tripId));
   const { draft, startEditing, toggleDeleted, movePlace, stopEditing } =
-    useCourseDraft();
+    useCourseDraft(Number(tripId));
   const { mutate: saveCourse, isPending: isSaving } = useUpdateCourse(
     Number(tripId),
   );
