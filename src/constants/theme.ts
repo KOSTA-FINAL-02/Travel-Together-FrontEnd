@@ -40,6 +40,12 @@ export const Colors = {
   /** 사진이 없을 때의 자리 */
   imagePlaceholder: '#D9D9D9',
   heroSubtitle: '#E1F0F4',
+  /** 지출 진행 막대의 채워진 부분 */
+  progress: '#F4C542',
+  /** 파란 카드 위 진행 막대의 빈 부분 */
+  progressTrack: '#FFFFFF33',
+  /** 목록 안 구분선 */
+  divider: '#F0F0F0',
 } as const;
 
 export const Spacing = {

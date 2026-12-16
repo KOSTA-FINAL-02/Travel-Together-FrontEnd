@@ -1,0 +1,94 @@
+import { StyleSheet, View } from 'react-native';
+
+import { AppText } from '@/components/app-text';
+import { formatWon } from '@/components/expense/format-won';
+import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
+import type { Expense } from '@/types/expense';
+
+type ExpenseGroupProps = {
+  /** null 이면 기타 */
+  day: number | null;
+  expenses: Expense[];
+};
+
+/** 일차 하나의 지출 묶음: 일차 배지, 합계, 지출 카드 */
+export function ExpenseGroup({ day, expenses }: ExpenseGroupProps) {
+  const total = expenses.reduce((sum, expense) => sum + expense.amount, 0);
+
+  return (
+    <View style={styles.group}>
+      <View style={styles.header}>
+        <View style={styles.badge}>
+          <AppText style={styles.badgeText}>
+            {day === null ? '기타' : `${day}일차`}
+          </AppText>
+        </View>
+        <AppText style={styles.total}>총 {formatWon(total)}</AppText>
+      </View>
+      <View style={styles.card}>
+        {expenses.map((expense, index) => (
+          <View
+            key={expense.expense_id}
+            style={[styles.item, index > 0 && styles.divider]}
+          >
+            <View style={styles.itemRow}>
+              <AppText style={styles.place}>{expense.place_name}</AppText>
+              <AppText style={styles.amount}>
+                {formatWon(expense.amount)}
+              </AppText>
+            </View>
+            <AppText style={styles.meta}>
+              {expense.payer_name} 결제 · {expense.participant_count}명 정산
+            </AppText>
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  group: { gap: Spacing.sm },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  badge: {
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.xs,
+    borderRadius: Radius.pill,
+    backgroundColor: Colors.main,
+  },
+  badgeText: {
+    fontSize: FontSize.md,
+    fontWeight: '700',
+    color: Colors.surface,
+  },
+  total: { fontSize: FontSize.md, fontWeight: '700', color: Colors.black },
+  card: {
+    paddingHorizontal: Spacing.md,
+    borderRadius: Radius.md,
+    backgroundColor: Colors.surface,
+  },
+  item: { gap: Spacing.sm, paddingVertical: Spacing.md },
+  divider: { borderTopWidth: 1, borderTopColor: Colors.divider },
+  itemRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.sm,
+  },
+  place: {
+    flexShrink: 1,
+    fontSize: FontSize.title,
+    fontWeight: '700',
+    color: Colors.black,
+  },
+  amount: { fontSize: FontSize.title, fontWeight: '700', color: Colors.black },
+  meta: {
+    fontSize: FontSize.xs,
+    fontWeight: '600',
+    color: Colors.textSecondary,
+  },
+});
