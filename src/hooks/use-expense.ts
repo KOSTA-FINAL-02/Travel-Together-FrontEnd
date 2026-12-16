@@ -40,8 +40,13 @@ export function useUpdateBudget(tripId: number) {
   return useMutation({
     mutationFn: (perPersonBudget: number) =>
       updateBudget(tripId, { per_person_budget: perPersonBudget }),
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: ['expense', 'list', tripId] }),
+    // 응답이 유실돼도 서버 예산을 다시 불러옵니다. 실패 안내는 기다리지 않습니다.
+    onSettled: (_data, error) => {
+      const refetch = queryClient.invalidateQueries({
+        queryKey: ['expense', 'list', tripId],
+      });
+      return error ? undefined : refetch;
+    },
   });
 }
 
