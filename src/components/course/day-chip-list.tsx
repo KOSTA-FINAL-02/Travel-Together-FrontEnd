@@ -7,6 +7,15 @@ import type { Course } from '@/types/course';
 /** 코스 화면에서 고른 칩. 일차 번호 또는 북마크 */
 export type CourseTab = number | 'BOOKMARK';
 
+/**
+ * 칩 크기. 피그마(68×45)보다 조금 크게, 크기를 고정하기 전 일차 칩
+ * (여백 16·8 + 두 줄 글자)과 비슷하게 맞췄습니다. 북마크 칩도 같은 크기입니다.
+ */
+const CHIP_WIDTH = 72;
+export const CHIP_HEIGHT = 48;
+/** 칩 줄이 지도 위에서 차지하는 높이: 위 여백 + 그림자 여유(위아래) + 칩 */
+export const CHIP_ROW_HEIGHT = Spacing.md + Spacing.xs * 2 + CHIP_HEIGHT;
+
 type DayChipListProps = {
   courses: Pick<Course, 'day' | 'date'>[];
   selectedTab: CourseTab;
@@ -108,10 +117,10 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.xs,
   },
   chip: {
+    width: CHIP_WIDTH,
+    height: CHIP_HEIGHT,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
     borderRadius: Radius.md,
     backgroundColor: Colors.surface,
     boxShadow: Shadow.card,

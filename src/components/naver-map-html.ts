@@ -7,7 +7,9 @@ const MARKER_SIZE = 28;
  * WebView 안에서 열리는 네이버 지도 페이지(HTML 문자열)를 만듭니다.
  * 이 문자열 안의 코드는 RN이 아니라 WebView(작은 브라우저)에서 도는 일반 웹 JS입니다.
  *
- * - RN → 지도: injectJavaScript 로 `window.drawPlaces(places)` 를 호출합니다.
+ * - RN → 지도: injectJavaScript 로 `window.drawPlaces(places, options)` 를 호출합니다.
+ *   options.showRoute 가 false 면 번호와 경로 선 없이 마커만 그립니다.
+ *   options.padding 은 장소를 모두 보이게 맞출 때 가장자리에서 띄우는 거리입니다.
  * - 지도 → RN: `window.ReactNativeWebView.postMessage(JSON 문자열)` 로 알립니다.
  *   { type: 'READY' } | { type: 'MARKER_PRESS', placeId } | { type: 'ERROR', message }
  */
@@ -35,6 +37,7 @@ export function createNaverMapHtml(clientId: string): string {
     align-items: center;
     justify-content: center;
   }
+  .marker.muted { background: ${Colors.border}; }
 </style>
 </head>
 <body>
@@ -70,7 +73,8 @@ export function createNaverMapHtml(clientId: string): string {
   }
 
   // RN 이 injectJavaScript 로 호출합니다. 이전 마커와 선을 지우고 다시 그립니다.
-  window.drawPlaces = function (places) {
+  window.drawPlaces = function (places, options) {
+    var showRoute = options.showRoute;
     if (!map) return;
     markers.forEach(function (marker) { marker.setMap(null); });
     markers = [];
@@ -83,12 +87,15 @@ export function createNaverMapHtml(clientId: string): string {
     var path = places.map(function (place) {
       var position = new naver.maps.LatLng(place.latitude, place.longitude);
 
-      // 번호가 적힌 동그라미 마커. anchor 를 가운데로 맞춰 좌표 위에 놓습니다.
+      // 번호가 적힌 동그라미 마커(경로가 없으면 빈 동그라미). anchor 를 가운데로 맞춰 좌표 위에 놓습니다.
       var marker = new naver.maps.Marker({
         position: position,
         map: map,
         icon: {
-          content: '<div class="marker">' + place.order + '</div>',
+          content:
+            '<div class="marker' + (place.isMuted ? ' muted' : '') + '">' +
+            (showRoute ? place.order : '') +
+            '</div>',
           size: new naver.maps.Size(${MARKER_SIZE}, ${MARKER_SIZE}),
           anchor: new naver.maps.Point(${MARKER_SIZE / 2}, ${MARKER_SIZE / 2}),
         },
@@ -101,17 +108,23 @@ export function createNaverMapHtml(clientId: string): string {
     });
 
     // 순서대로 잇는 경로 선 (직선)
-    line = new naver.maps.Polyline({
-      map: map,
-      path: path,
-      strokeWeight: 3,
-      strokeColor: '${Colors.main}',
-      strokeOpacity: 0.9,
-    });
+    if (showRoute) {
+      line = new naver.maps.Polyline({
+        map: map,
+        path: path,
+        strokeWeight: 3,
+        strokeColor: '${Colors.main}',
+        strokeOpacity: 0.9,
+      });
+    }
 
     // 모든 장소가 보이게 맞춥니다. 장소가 하나일 때 너무 확대되지 않게 maxZoom 을 둡니다.
     map.fitBounds(path, {
-      top: 40, right: 40, bottom: 40, left: 40, maxZoom: 16,
+      top: options.padding.top,
+      right: options.padding.right,
+      bottom: options.padding.bottom,
+      left: options.padding.left,
+      maxZoom: 16,
     });
   };
 </script>

@@ -18,9 +18,18 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
+import {
+  BookmarkPanel,
+  type BookmarkRow,
+} from '@/components/course/bookmark-panel';
 import { CourseEditItem } from '@/components/course/course-edit-item';
 import { CoursePlaceItem } from '@/components/course/course-place-item';
-import { type CourseTab, DayChipList } from '@/components/course/day-chip-list';
+import { PanelHeader } from '@/components/course/panel-header';
+import {
+  CHIP_ROW_HEIGHT,
+  type CourseTab,
+  DayChipList,
+} from '@/components/course/day-chip-list';
 import { type MapPlace, PlaceMap } from '@/components/place-map';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 import {
@@ -40,6 +49,7 @@ import {
   toUpdateCourseRequest,
   useCourseDraft,
 } from '@/hooks/use-course-draft';
+import { usePlaces } from '@/hooks/use-place';
 import type { Course, CourseSection } from '@/types/course';
 
 /** 목록의 한 줄: 장소와 하루 전체 번호(지도 마커 번호와 같음). 삭제 표시된 장소는 번호가 없습니다. */
@@ -76,6 +86,11 @@ export default function CourseScreen() {
   const refetchCourses = useRefetchCourses(Number(tripId));
   const [selectedTab, setSelectedTab] = useState<CourseTab>(1);
   const [pressedPlaceKey, setPressedPlaceKey] = useState<string | null>(null);
+  // 북마크는 장소 도메인 값입니다. (API 가 생기기 전까지 usePlaces 는 목 데이터)
+  const { places: allPlaces, toggleBookmark } = usePlaces();
+  // 북마크 칩을 보는 동안 핀을 눌러 북마크를 푼 장소. 실수로 눌러도 다시 누를 수 있게
+  // 줄을 남겨 두고, 다른 칩으로 옮겨 가면 비웁니다.
+  const [unpinnedPlaceIds, setUnpinnedPlaceIds] = useState<number[]>([]);
   // [다시 불러오기]를 기다리는 수정 회차. 회차로 기억해야, 기다리는 사이
   // 나갔다 와서 새로 시작한 초안은 잠기지 않습니다.
   const [reloadingSessionId, setReloadingSessionId] = useState<number | null>(
@@ -139,25 +154,57 @@ export default function CourseScreen() {
     title: SECTION_TITLES[section],
     data: rows.filter(row => row.section === section),
   }));
+  const bookmarkRows: BookmarkRow[] = allPlaces
+    .filter(
+      place => place.is_bookmarked || unpinnedPlaceIds.includes(place.place_id),
+    )
+    .map(place => ({ place, days: getCourseDays(courses, place.place_id) }));
   // 지도는 삭제 표시되지 않은 장소만 번호 순으로 그립니다. 수정 중에는 초안을 바로 따라갑니다.
-  const mapPlaces: MapPlace[] = rows.flatMap(row =>
-    row.order === null
-      ? []
-      : [
-          {
-            id: row.key,
-            order: row.order,
-            name: row.place.place_name,
-            latitude: row.place.y,
-            longitude: row.place.x,
-          },
-        ],
-  );
+  // 북마크 칩이면 북마크 장소를 번호·경로 없이 그립니다.
+  const mapPlaces: MapPlace[] =
+    selectedTab === 'BOOKMARK'
+      ? bookmarkRows.map(({ place }, index) => ({
+          id: String(place.place_id),
+          order: index + 1,
+          name: place.place_name,
+          latitude: place.y,
+          longitude: place.x,
+          // 북마크를 푼 장소는 줄처럼 마커도 남기되 회색으로 구분합니다.
+          isMuted: !place.is_bookmarked,
+        }))
+      : rows.flatMap(row =>
+          row.order === null
+            ? []
+            : [
+                {
+                  id: row.key,
+                  order: row.order,
+                  name: row.place.place_name,
+                  latitude: row.place.y,
+                  longitude: row.place.x,
+                },
+              ],
+        );
 
   function handleSelectTab(tab: CourseTab) {
     setSelectedTab(tab);
     // 다른 날의 장소가 강조된 채로 남지 않게 지웁니다.
     setPressedPlaceKey(null);
+    // 북마크를 푼 장소는 다음에 북마크 칩을 고를 때 목록에서 빠집니다.
+    setUnpinnedPlaceIds([]);
+  }
+
+  function handleToggleBookmark(placeId: number) {
+    const place = allPlaces.find(item => item.place_id === placeId);
+    if (place?.is_bookmarked) {
+      setUnpinnedPlaceIds(current => [...current, placeId]);
+    }
+    toggleBookmark(placeId);
+  }
+
+  /** 북마크 제목 줄의 [장소 추가]: 일차를 정하지 않고 일정 추가 화면으로 갑니다. */
+  function handlePressAddPlace() {
+    router.push({ pathname: '/trips/[tripId]/course/add', params: { tripId } });
   }
 
   function handlePressPlace(placeId: number) {
@@ -286,7 +333,14 @@ export default function CourseScreen() {
   return (
     <View style={styles.screen}>
       <View style={styles.mapArea}>
-        <PlaceMap places={mapPlaces} onMarkerPress={setPressedPlaceKey} />
+        <PlaceMap
+          places={mapPlaces}
+          showRoute={selectedTab !== 'BOOKMARK'}
+          // 칩 줄이 지도 위쪽을 덮으므로, 마커가 그 밑에 깔려 눌리지 않는 일이 없게 띄웁니다.
+          // 수정 중에는 칩을 숨기므로 기본 거리를 씁니다.
+          topInset={isEditing ? undefined : CHIP_ROW_HEIGHT + Spacing.lg}
+          onMarkerPress={setPressedPlaceKey}
+        />
         {/* 수정 중에는 다른 날로 옮겨 가지 않도록 칩을 숨깁니다. (피그마 후보1) */}
         {!isEditing && (
           <View style={styles.chipOverlay}>
@@ -302,104 +356,114 @@ export default function CourseScreen() {
       {/* 아래쪽만 안전 영역을 피합니다. (안드로이드 하단 바, 아이폰 홈 인디케이터) */}
       <SafeAreaView style={styles.panel} edges={['bottom']}>
         {selectedCourse === null ? (
-          <View style={styles.panelBody}>
-            <AppText style={styles.panelTitle}>북마크</AppText>
-            <AppText style={styles.message}>북마크는 준비 중이에요.</AppText>
-          </View>
+          <BookmarkPanel
+            rows={bookmarkRows}
+            // 북마크 칩의 지도 마커 id 는 place_id 입니다.
+            highlightedPlaceId={
+              pressedPlaceKey === null ? null : Number(pressedPlaceKey)
+            }
+            onPressPlace={handlePressPlace}
+            onToggleBookmark={handleToggleBookmark}
+            onPressAddPlace={handlePressAddPlace}
+          />
         ) : !isEditing && selectedCourse.places.length === 0 ? (
-          <View style={styles.panelBody}>
-            <AppText style={styles.panelTitle}>
-              {selectedCourse.day}일차
-            </AppText>
-            <AppText style={styles.message}>추가된 장소가 없어요.</AppText>
-            <Link
-              href={{
-                pathname: '/trips/[tripId]/course/add',
-                params: { tripId, day: String(selectedCourse.day) },
-              }}
-              asChild
-            >
-              <Button title="일정 추가" />
-            </Link>
-          </View>
+          <>
+            <PanelHeader title={`${selectedCourse.day}일차`} />
+            <View style={styles.panelBody}>
+              <AppText style={styles.message}>추가된 장소가 없어요.</AppText>
+              <Link
+                href={{
+                  pathname: '/trips/[tripId]/course/add',
+                  params: { tripId, day: String(selectedCourse.day) },
+                }}
+                asChild
+              >
+                <Button title="일정 추가" />
+              </Link>
+            </View>
+          </>
         ) : draft !== null ? (
-          // 수정 모드: 구간 제목까지 한 줄로 펼친 드래그 목록
-          <ReorderableList
-            data={toEditRows(draft.places)}
-            keyExtractor={row => row.key}
-            onReorder={({ from, to }) => movePlace(from, to)}
-            dragEnabled={!isBusy}
-            contentContainerStyle={styles.listContent}
-            ListHeaderComponent={
-              <View style={styles.listHeader}>
-                <AppText style={styles.panelTitle}>
-                  {selectedCourse.day}일차
-                </AppText>
-                <View style={styles.headerButtons}>
-                  <Link
-                    href={{
-                      pathname: '/trips/[tripId]/course/add',
-                      params: { tripId, day: String(selectedCourse.day) },
-                    }}
-                    asChild
-                  >
-                    <Button
-                      title="일정 추가"
-                      variant="secondary"
-                      disabled={isBusy}
-                    />
-                  </Link>
-                  <Button
-                    title={getFinishTitle()}
-                    disabled={isBusy}
-                    onPress={handleFinishEditing}
-                  />
-                </View>
-              </View>
-            }
-            renderItem={({ item }) => renderEditRow(item)}
-          />
-        ) : (
-          <SectionList
-            sections={sections}
-            keyExtractor={row => row.key}
-            stickySectionHeadersEnabled={false}
-            contentContainerStyle={styles.listContent}
-            ListHeaderComponent={
-              <View style={styles.listHeader}>
-                <AppText style={styles.panelTitle}>
-                  {selectedCourse.day}일차
-                </AppText>
+          // 수정 모드: 제목 줄은 고정, 구간 제목까지 한 줄로 펼친 드래그 목록만 스크롤
+          <>
+            <PanelHeader title={`${selectedCourse.day}일차`}>
+              <Link
+                href={{
+                  pathname: '/trips/[tripId]/course/add',
+                  params: { tripId, day: String(selectedCourse.day) },
+                }}
+                asChild
+              >
                 <Button
-                  title="일정 수정"
-                  onPress={() => handleStartEditing(selectedCourse)}
+                  title="일정 추가"
+                  variant="secondary"
+                  disabled={isBusy}
                 />
-              </View>
-            }
-            renderSectionHeader={({ section }) => (
-              <SectionHeader section={section.section} />
-            )}
-            renderSectionFooter={({ section }) =>
-              section.data.length === 0 ? (
-                <AppText style={styles.emptySection}>장소가 없어요.</AppText>
-              ) : null
-            }
-            renderItem={({ item }) =>
-              item.order === null ? null : (
-                <CoursePlaceItem
-                  order={item.order}
-                  name={item.place.place_name}
-                  detail={item.place.detail}
-                  isHighlighted={item.key === pressedPlaceKey}
-                  onPress={() => handlePressPlace(item.place.place_id)}
-                />
-              )
-            }
-          />
+              </Link>
+              <Button
+                title={getFinishTitle()}
+                disabled={isBusy}
+                onPress={handleFinishEditing}
+              />
+            </PanelHeader>
+            <ReorderableList
+              style={styles.list}
+              data={toEditRows(draft.places)}
+              keyExtractor={row => row.key}
+              onReorder={({ from, to }) => movePlace(from, to)}
+              dragEnabled={!isBusy}
+              contentContainerStyle={styles.listContent}
+              renderItem={({ item }) => renderEditRow(item)}
+            />
+          </>
+        ) : (
+          // 보기 모드: 제목 줄은 고정, 아침·점심·저녁 구간과 장소 줄만 스크롤
+          <>
+            <PanelHeader title={`${selectedCourse.day}일차`}>
+              <Button
+                title="일정 수정"
+                onPress={() => handleStartEditing(selectedCourse)}
+              />
+            </PanelHeader>
+            <SectionList
+              style={styles.list}
+              sections={sections}
+              keyExtractor={row => row.key}
+              stickySectionHeadersEnabled={false}
+              contentContainerStyle={styles.listContent}
+              renderSectionHeader={({ section }) => (
+                <SectionHeader section={section.section} />
+              )}
+              renderSectionFooter={({ section }) =>
+                section.data.length === 0 ? (
+                  <AppText style={styles.emptySection}>장소가 없어요.</AppText>
+                ) : null
+              }
+              renderItem={({ item }) =>
+                item.order === null ? null : (
+                  <CoursePlaceItem
+                    order={item.order}
+                    name={item.place.place_name}
+                    detail={item.place.detail}
+                    isHighlighted={item.key === pressedPlaceKey}
+                    onPress={() => handlePressPlace(item.place.place_id)}
+                  />
+                )
+              }
+            />
+          </>
         )}
       </SafeAreaView>
     </View>
   );
+}
+
+/** 이 장소가 담긴 일차들. "어느 일차에 담겼는지"의 원본은 코스 데이터입니다. */
+function getCourseDays(courses: Course[], placeId: number): number[] {
+  return courses
+    .filter(course =>
+      course.places.some(item => item.place.place_id === placeId),
+    )
+    .map(course => course.day);
 }
 
 /** 삭제 표시되지 않은 장소에만 1, 2, 3… 번호를 붙입니다. */
@@ -451,16 +515,10 @@ const styles = StyleSheet.create({
     right: 0,
   },
   panel: { flex: 1, backgroundColor: Colors.surface },
-  panelBody: { padding: Spacing.md, gap: Spacing.md },
-  panelTitle: { fontSize: FontSize.lg, fontWeight: '700', color: Colors.text },
-  listContent: { padding: Spacing.md },
-  listHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: Spacing.sm,
-  },
-  headerButtons: { flexDirection: 'row', gap: Spacing.sm },
+  panelBody: { paddingHorizontal: Spacing.md, gap: Spacing.md },
+  // 제목 줄(PanelHeader) 아래 남은 공간만 스크롤됩니다.
+  list: { flex: 1 },
+  listContent: { paddingHorizontal: Spacing.md, paddingBottom: Spacing.md },
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
