@@ -1,8 +1,8 @@
 import { ApiError } from '@/api/client';
 import { MOCK_PLACES } from '@/api/place.mock';
 import type {
-  AddCoursePlaceRequest,
-  AddCoursePlaceResponse,
+  AddCoursePlacesRequest,
+  AddCoursePlacesResponse,
   Course,
   CoursePlace,
   GetCoursesResponse,
@@ -217,37 +217,48 @@ export function updateMockCourse(
 }
 
 /**
- * 가짜 장소 하나 추가. 실제 서버처럼 그 일차 DINNER 맨 끝에 넣고 version 을 1 올립니다.
+ * 가짜 장소 여러 개 추가. 실제 서버처럼 배열 순서대로 그 일차 DINNER 끝에 넣고 version 을 1 올립니다.
  * 같은 일차에 이미 있는 장소도 새 줄로 추가합니다(같은 날 중복 허용).
+ * 하나라도 잘못되면 아무것도 넣지 않고 거절합니다(서버의 한 트랜잭션 흉내).
  */
-export function addMockCoursePlace(
+export function addMockCoursePlaces(
   courseId: number,
-  body: AddCoursePlaceRequest,
-): Promise<AddCoursePlaceResponse> {
+  body: AddCoursePlacesRequest,
+): Promise<AddCoursePlacesResponse> {
   return respondLater(() => {
     const course = mockCourses.find(item => item.course_id === courseId);
     if (course === undefined) {
       throw new ApiError(40400, '코스를 찾을 수 없습니다.');
     }
-    const place = findMockPlace(body.place_id);
-    if (place === undefined) {
-      throw new ApiError(40400, '장소를 찾을 수 없습니다.');
+    if (body.place_ids.length === 0) {
+      throw new ApiError(40000, '추가할 장소가 없습니다.');
     }
+    // 모두 찾은 뒤에 넣습니다. 중간에 못 찾으면 하나도 넣지 않습니다.
+    const places = body.place_ids.map(placeId => {
+      const place = findMockPlace(placeId);
+      if (place === undefined) {
+        throw new ApiError(40400, '장소를 찾을 수 없습니다.');
+      }
+      return place;
+    });
 
-    const dinnerPositions = course.places
-      .filter(item => item.section === 'DINNER')
-      .map(item => item.position);
-    const added: CoursePlace = {
+    const lastDinnerPosition = Math.max(
+      0,
+      ...course.places
+        .filter(item => item.section === 'DINNER')
+        .map(item => item.position),
+    );
+    const added: CoursePlace[] = places.map((place, index) => ({
       course_place_id: nextCoursePlaceId++,
       section: 'DINNER',
-      position: Math.max(0, ...dinnerPositions) + 1,
+      position: lastDinnerPosition + index + 1,
       description: null,
       place,
-    };
+    }));
     const updated = {
       ...course,
       version: course.version + 1,
-      places: [...course.places, added],
+      places: [...course.places, ...added],
     };
     replaceCourse(updated);
     return copyCourse(updated);

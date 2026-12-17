@@ -19,6 +19,8 @@ const MapWebView = WebView<object>;
 
 /** 장소가 모두 보이게 맞출 때 지도 가장자리에서 띄우는 거리(px) */
 const MAP_EDGE_PADDING = 40;
+/** 고른 장소가 없을 때의 기본값 */
+const NO_SELECTED_IDS: string[] = [];
 
 /** 지도에 그릴 장소 하나 */
 export type MapPlace = {
@@ -51,8 +53,8 @@ type PlaceMapProps = {
    * 마커가 그 밑에 깔리지 않게 합니다. 기본은 다른 가장자리와 같은 거리입니다.
    */
   topInset?: number;
-  /** 고른 장소의 id. 그 마커만 노란색으로 그립니다. 바뀌어도 지도 위치는 그대로입니다. */
-  selectedId?: string | null;
+  /** 고른 장소들의 id. 그 마커만 노란색으로 그립니다. 바뀌어도 지도 위치는 그대로입니다. */
+  selectedIds?: string[];
   onMarkerPress?: (placeId: string) => void;
 };
 
@@ -65,9 +67,11 @@ export function PlaceMap({
   places,
   showRoute = true,
   topInset = MAP_EDGE_PADDING,
-  selectedId = null,
+  selectedIds = NO_SELECTED_IDS,
   onMarkerPress,
 }: PlaceMapProps) {
+  // 배열은 그릴 때마다 새로 만들어지므로, 내용이 바뀔 때만 지도에 알리도록 글자로 비교합니다.
+  const selectedIdsJson = JSON.stringify(selectedIds);
   const webViewRef = useRef<WebView<object>>(null);
   const [isReady, setIsReady] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -94,9 +98,9 @@ export function PlaceMap({
   useEffect(() => {
     if (!isReady) return;
     webViewRef.current?.injectJavaScript(
-      `window.selectPlace(${JSON.stringify(selectedId)}); true;`,
+      `window.selectPlaces(${selectedIdsJson}); true;`,
     );
-  }, [isReady, selectedId]);
+  }, [isReady, selectedIdsJson]);
 
   // 지도에서 온 메시지를 받습니다. (지도 → RN)
   function handleMessage(event: WebViewMessageEvent) {

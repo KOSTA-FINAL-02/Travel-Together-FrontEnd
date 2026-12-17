@@ -1,10 +1,18 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { ChevronDown, Search } from 'lucide-react-native';
 import { useState } from 'react';
-import { FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import {
+  Alert,
+  FlatList,
+  Pressable,
+  StyleSheet,
+  TextInput,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
+import { Button } from '@/components/button';
 import { AddPlaceItem } from '@/components/course/add-place-item';
 import {
   type PlaceFilter,
@@ -19,20 +27,34 @@ import {
   Shadow,
   Spacing,
 } from '@/constants/theme';
+import {
+  getCourseDays,
+  useAddCoursePlaces,
+  useCourses,
+} from '@/hooks/use-course';
 import { usePlaces } from '@/hooks/use-place';
 import type { Place } from '@/types/place';
 
 export default function CourseAddScreen() {
-  // day 는 일차를 고르고 들어온 경우에만 있습니다.
+  // day 는 일차를 고르고 들어온 경우에만 있습니다. 그때는 장소를 여러 개 골라 그 일차에 한 번에 담습니다.
   // 없으면(북마크의 [장소 추가]) 장소를 찾아 북마크만 하는 화면이 되고, 일차에 담기는 북마크 화면에서 합니다.
   const { tripId, day } = useLocalSearchParams<{
     tripId: string;
     day?: string;
   }>();
-  const { places, addDay, removeDay, toggleBookmark } = usePlaces();
+  const isSelectable = day !== undefined;
+  const { places, toggleBookmark } = usePlaces();
+  // 담긴 일차 배지와 담을 일차(course_id)는 코스 데이터에서 가져옵니다.
+  const { data: courses } = useCourses(Number(tripId));
+  const course = courses?.find(item => item.day === Number(day));
+  const { mutate: addCoursePlaces, isPending: isAdding } = useAddCoursePlaces(
+    Number(tripId),
+  );
   const [keyword, setKeyword] = useState('');
   const [searchedKeyword, setSearchedKeyword] = useState('');
   const [filter, setFilter] = useState<PlaceFilter>('ALL');
+  // 고른 장소들(고른 순서대로 담깁니다). 검색어·필터를 바꿔도 유지합니다.
+  const [selectedPlaceIds, setSelectedPlaceIds] = useState<number[]>([]);
 
   const visiblePlaces = places.filter(
     place =>
@@ -51,6 +73,31 @@ export default function CourseAddScreen() {
     setSearchedKeyword(keyword.trim());
   }
 
+  function handleToggleSelect(placeId: number) {
+    setSelectedPlaceIds(ids =>
+      ids.includes(placeId)
+        ? ids.filter(id => id !== placeId)
+        : [...ids, placeId],
+    );
+  }
+
+  /** 고른 장소들을 그 일차 저녁 끝에 한 번에 담고, 성공하면 코스 화면으로 돌아갑니다. */
+  function handleSubmit() {
+    // 담는 중에 한 번 더 눌려도 두 번 담기지 않게 합니다.
+    if (course === undefined || selectedPlaceIds.length === 0 || isAdding) {
+      return;
+    }
+    addCoursePlaces(
+      { courseId: course.course_id, placeIds: selectedPlaceIds },
+      {
+        onSuccess: () => router.back(),
+        // 고른 장소는 그대로 두어 다시 누를 수 있게 합니다.
+        onError: () =>
+          Alert.alert('일정에 담지 못했어요', '잠시 후 다시 시도해 주세요.'),
+      },
+    );
+  }
+
   function handlePressPlace(placeId: string) {
     router.push({
       pathname: '/places/[placeId]',
@@ -62,7 +109,12 @@ export default function CourseAddScreen() {
     <View style={styles.screen}>
       <Stack.Screen options={{ title: day ? '일정 추가' : '장소 추가' }} />
       <View style={styles.mapArea}>
-        <PlaceMap places={mapPlaces} onMarkerPress={handlePressPlace} />
+        <PlaceMap
+          places={mapPlaces}
+          // 고른 장소의 마커는 노란색으로 보입니다.
+          selectedIds={selectedPlaceIds.map(String)}
+          onMarkerPress={handlePressPlace}
+        />
         <View style={styles.searchOverlay} pointerEvents="box-none">
           <View style={styles.searchRow}>
             <View style={styles.searchBox}>
@@ -100,6 +152,8 @@ export default function CourseAddScreen() {
           data={visiblePlaces}
           keyExtractor={place => String(place.place_id)}
           keyboardShouldPersistTaps="handled"
+          // 고른 장소·담긴 일차는 data 밖의 값이라 바뀌면 다시 그리도록 알려 줍니다.
+          extraData={[selectedPlaceIds, courses]}
           contentContainerStyle={styles.listContent}
           ListHeaderComponent={
             <AppText accessibilityRole="header" style={styles.panelTitle}>
@@ -114,21 +168,43 @@ export default function CourseAddScreen() {
               name={item.place_name}
               detail={item.detail}
               address={item.address}
-              days={item.days}
-              selectedDay={day ? Number(day) : null}
-              isInSelectedDay={item.days.includes(Number(day))}
+              days={
+                courses === undefined
+                  ? []
+                  : getCourseDays(courses, item.place_id)
+              }
+              isSelectable={isSelectable}
+              isSelected={selectedPlaceIds.includes(item.place_id)}
               isBookmarked={item.is_bookmarked}
               onPress={() => handlePressPlace(String(item.place_id))}
-              // 버튼은 일차가 있을 때만 보입니다.
-              onAdd={() => addDay(item.place_id, Number(day))}
-              onRemove={() => removeDay(item.place_id, Number(day))}
+              onToggleSelect={() => handleToggleSelect(item.place_id)}
               onToggleBookmark={() => toggleBookmark(item.place_id)}
             />
           )}
         />
+        {isSelectable && (
+          <View style={styles.footer}>
+            <Button
+              title={getSubmitTitle(day, selectedPlaceIds.length, isAdding)}
+              disabled={
+                course === undefined ||
+                selectedPlaceIds.length === 0 ||
+                isAdding
+              }
+              onPress={handleSubmit}
+            />
+          </View>
+        )}
       </SafeAreaView>
     </View>
   );
+}
+
+/** 아래 버튼 글자: 고른 수와 담는 중인지에 따라 바뀝니다. */
+function getSubmitTitle(day: string, count: number, isAdding: boolean) {
+  if (isAdding) return '담는 중…';
+  if (count === 0) return '추가할 장소를 골라 주세요';
+  return `${day}일차에 ${count}곳 추가`;
 }
 
 function matchesFilter(place: Place, filter: PlaceFilter) {
@@ -191,6 +267,11 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.surface,
   },
   listContent: { padding: Spacing.md, gap: Spacing.md },
+  footer: {
+    padding: Spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: Colors.borderLight,
+  },
   panelTitle: {
     fontSize: FontSize.lg,
     fontWeight: '700',

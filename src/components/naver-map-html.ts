@@ -10,7 +10,7 @@ const MARKER_SIZE = 28;
  * - RN → 지도: injectJavaScript 로 `window.drawPlaces(places, options)` 를 호출합니다.
  *   options.showRoute 가 false 면 번호와 경로 선 없이 마커만 그립니다.
  *   options.padding 은 장소를 모두 보이게 맞출 때 가장자리에서 띄우는 거리입니다.
- * - RN → 지도: `window.selectPlace(placeId 또는 null)` 로 고른 마커만 노란색으로 바꿉니다.
+ * - RN → 지도: `window.selectPlaces(placeId 배열)` 로 고른 마커들만 노란색으로 바꿉니다.
  *   다시 그리지 않으므로 지도 위치는 그대로입니다. 고른 값은 기억해 두고 다시 그릴 때도 씁니다.
  * - 지도 → RN: `window.ReactNativeWebView.postMessage(JSON 문자열)` 로 알립니다.
  *   { type: 'READY' } | { type: 'MARKER_PRESS', placeId } | { type: 'ERROR', message }
@@ -67,12 +67,12 @@ export function createNaverMapHtml(clientId: string): string {
   var markers = [];
   var line = null;
   var showRoute = true;
-  var selectedId = null;
+  var selectedIds = [];
 
   // 마커 모양(HTML). 고른 장소는 selected, 흐린 장소는 muted 를 붙입니다.
   function markerIcon(place) {
     var className = 'marker';
-    if (place.id === selectedId) {
+    if (isSelected(place)) {
       className += ' selected';
     } else if (place.isMuted) {
       className += ' muted';
@@ -89,7 +89,11 @@ export function createNaverMapHtml(clientId: string): string {
 
   // 고른 마커가 다른 마커에 가리지 않게 맨 위로 올립니다.
   function markerZIndex(place) {
-    return place.id === selectedId ? 100 : 0;
+    return isSelected(place) ? 100 : 0;
+  }
+
+  function isSelected(place) {
+    return selectedIds.indexOf(place.id) !== -1;
   }
 
   // 네이버 지도 스크립트 바로 다음 <script> 에서 부릅니다.
@@ -153,8 +157,8 @@ export function createNaverMapHtml(clientId: string): string {
   };
 
   // RN 이 injectJavaScript 로 호출합니다. 마커 모양만 바꾸고 지도 위치는 건드리지 않습니다.
-  window.selectPlace = function (placeId) {
-    selectedId = placeId;
+  window.selectPlaces = function (placeIds) {
+    selectedIds = placeIds;
     markers.forEach(function (item) {
       item.marker.setIcon(markerIcon(item.place));
       item.marker.setZIndex(markerZIndex(item.place));
