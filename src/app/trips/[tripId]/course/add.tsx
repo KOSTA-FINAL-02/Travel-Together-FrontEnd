@@ -45,7 +45,12 @@ export default function CourseAddScreen() {
   const isSelectable = day !== undefined;
   const { places, toggleBookmark } = usePlaces();
   // 담긴 일차 배지와 담을 일차(course_id)는 코스 데이터에서 가져옵니다.
-  const { data: courses } = useCourses(Number(tripId));
+  const {
+    data: courses,
+    isError: hasCoursesError,
+    isFetching: isFetchingCourses,
+    refetch: refetchCourses,
+  } = useCourses(Number(tripId));
   const course = courses?.find(item => item.day === Number(day));
   const { mutate: addCoursePlaces, isPending: isAdding } = useAddCoursePlaces(
     Number(tripId),
@@ -184,15 +189,34 @@ export default function CourseAddScreen() {
         />
         {isSelectable && (
           <View style={styles.footer}>
-            <Button
-              title={getSubmitTitle(day, selectedPlaceIds.length, isAdding)}
-              disabled={
-                course === undefined ||
-                selectedPlaceIds.length === 0 ||
-                isAdding
-              }
-              onPress={handleSubmit}
-            />
+            {/* 코스를 아직 못 받았으면 담을 일차를 모르므로, 받는 중·실패를 구분해 알립니다.
+                (받아 둔 코스가 있으면 뒤에서 다시 받다 실패해도 그대로 담을 수 있습니다) */}
+            {courses === undefined && hasCoursesError ? (
+              <>
+                <AppText style={styles.footerMessage}>
+                  일정을 불러오지 못했어요.
+                </AppText>
+                <Button
+                  title={isFetchingCourses ? '다시 불러오는 중…' : '다시 시도'}
+                  variant="secondary"
+                  disabled={isFetchingCourses}
+                  onPress={() => void refetchCourses()}
+                />
+              </>
+            ) : courses === undefined ? (
+              <Button title="일정을 불러오는 중…" disabled />
+            ) : course === undefined ? (
+              // 주소의 day 가 이 여행에 없는 일차인 경우
+              <AppText style={styles.footerMessage}>
+                {day}일차를 찾을 수 없어요.
+              </AppText>
+            ) : (
+              <Button
+                title={getSubmitTitle(day, selectedPlaceIds.length, isAdding)}
+                disabled={selectedPlaceIds.length === 0 || isAdding}
+                onPress={handleSubmit}
+              />
+            )}
           </View>
         )}
       </SafeAreaView>
@@ -268,9 +292,15 @@ const styles = StyleSheet.create({
   },
   listContent: { padding: Spacing.md, gap: Spacing.md },
   footer: {
+    gap: Spacing.sm,
     padding: Spacing.md,
     borderTopWidth: 1,
     borderTopColor: Colors.borderLight,
+  },
+  footerMessage: {
+    fontSize: FontSize.md,
+    color: Colors.textSecondary,
+    textAlign: 'center',
   },
   panelTitle: {
     fontSize: FontSize.lg,
