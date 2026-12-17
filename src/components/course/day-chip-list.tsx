@@ -15,6 +15,12 @@ const CHIP_WIDTH = 72;
 export const CHIP_HEIGHT = 48;
 /** 칩 줄이 지도 위에서 차지하는 높이: 위 여백 + 그림자 여유(위아래) + 칩 */
 export const CHIP_ROW_HEIGHT = Spacing.md + Spacing.xs * 2 + CHIP_HEIGHT;
+/**
+ * 칩 글자의 최대 확대 배율. 칩 크기가 고정이라 시스템 글자 크기를 그대로
+ * 따르면 두 줄이 칩 밖으로 넘칩니다. 칩을 늘리지 않는 이유는 지도 위 여백
+ * (CHIP_ROW_HEIGHT)이 칩 높이로 계산되기 때문입니다.
+ */
+const CHIP_MAX_FONT_SCALE = 1.2;
 
 type DayChipListProps = {
   courses: Pick<Course, 'day' | 'date'>[];
@@ -81,11 +87,15 @@ function Chip({ label, subLabel = null, isSelected, onPress }: ChipProps) {
             pressed && styles.pressed,
           ]}
         >
-          <AppText style={[styles.label, isSelected && styles.selectedText]}>
+          <AppText
+            maxFontSizeMultiplier={CHIP_MAX_FONT_SCALE}
+            style={[styles.label, isSelected && styles.selectedText]}
+          >
             {label}
           </AppText>
           {subLabel !== null && (
             <AppText
+              maxFontSizeMultiplier={CHIP_MAX_FONT_SCALE}
               style={[styles.subLabel, isSelected && styles.selectedText]}
             >
               {subLabel}
