@@ -51,6 +51,8 @@ type PlaceMapProps = {
    * 마커가 그 밑에 깔리지 않게 합니다. 기본은 다른 가장자리와 같은 거리입니다.
    */
   topInset?: number;
+  /** 고른 장소의 id. 그 마커만 노란색으로 그립니다. 바뀌어도 지도 위치는 그대로입니다. */
+  selectedId?: string | null;
   onMarkerPress?: (placeId: string) => void;
 };
 
@@ -63,6 +65,7 @@ export function PlaceMap({
   places,
   showRoute = true,
   topInset = MAP_EDGE_PADDING,
+  selectedId = null,
   onMarkerPress,
 }: PlaceMapProps) {
   const webViewRef = useRef<WebView<object>>(null);
@@ -85,6 +88,15 @@ export function PlaceMap({
       `window.drawPlaces(${JSON.stringify(places)}, ${JSON.stringify(options)}); true;`,
     );
   }, [isReady, places, showRoute, topInset]);
+
+  // 고른 마커가 바뀌면 색만 바꾸라고 명령합니다. 다시 그리지 않아 지도가 움직이지 않습니다.
+  // (지도 쪽이 고른 값을 기억하므로 places 가 바뀌어 다시 그려도 유지됩니다)
+  useEffect(() => {
+    if (!isReady) return;
+    webViewRef.current?.injectJavaScript(
+      `window.selectPlace(${JSON.stringify(selectedId)}); true;`,
+    );
+  }, [isReady, selectedId]);
 
   // 지도에서 온 메시지를 받습니다. (지도 → RN)
   function handleMessage(event: WebViewMessageEvent) {

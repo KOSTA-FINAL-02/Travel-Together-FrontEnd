@@ -1,17 +1,15 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { ChevronDown, Search } from 'lucide-react-native';
 import { useState } from 'react';
 import { FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { MOCK_TRIP_DAYS } from '@/api/place.mock';
 import { AppText } from '@/components/app-text';
 import { AddPlaceItem } from '@/components/course/add-place-item';
 import {
   type PlaceFilter,
   PlaceFilterChips,
 } from '@/components/course/place-filter-chips';
-import { DayPickerSheet } from '@/components/day-picker-sheet';
 import { type MapPlace, PlaceMap } from '@/components/place-map';
 import {
   Colors,
@@ -26,6 +24,7 @@ import type { Place } from '@/types/place';
 
 export default function CourseAddScreen() {
   // day 는 일차를 고르고 들어온 경우에만 있습니다.
+  // 없으면(북마크의 [장소 추가]) 장소를 찾아 북마크만 하는 화면이 되고, 일차에 담기는 북마크 화면에서 합니다.
   const { tripId, day } = useLocalSearchParams<{
     tripId: string;
     day?: string;
@@ -34,7 +33,6 @@ export default function CourseAddScreen() {
   const [keyword, setKeyword] = useState('');
   const [searchedKeyword, setSearchedKeyword] = useState('');
   const [filter, setFilter] = useState<PlaceFilter>('ALL');
-  const [pickingPlace, setPickingPlace] = useState<Place | null>(null);
 
   const visiblePlaces = places.filter(
     place =>
@@ -60,21 +58,9 @@ export default function CourseAddScreen() {
     });
   }
 
-  function handleAdd(place: Place) {
-    if (day) {
-      addDay(place.place_id, Number(day));
-    } else {
-      setPickingPlace(place);
-    }
-  }
-
-  function handlePickDay(placeId: number, pickedDay: number) {
-    addDay(placeId, pickedDay);
-    setPickingPlace(null);
-  }
-
   return (
     <View style={styles.screen}>
+      <Stack.Screen options={{ title: day ? '일정 추가' : '장소 추가' }} />
       <View style={styles.mapArea}>
         <PlaceMap places={mapPlaces} onMarkerPress={handlePressPlace} />
         <View style={styles.searchOverlay} pointerEvents="box-none">
@@ -133,25 +119,14 @@ export default function CourseAddScreen() {
               isInSelectedDay={item.days.includes(Number(day))}
               isBookmarked={item.is_bookmarked}
               onPress={() => handlePressPlace(String(item.place_id))}
-              onAdd={() => handleAdd(item)}
+              // 버튼은 일차가 있을 때만 보입니다.
+              onAdd={() => addDay(item.place_id, Number(day))}
               onRemove={() => removeDay(item.place_id, Number(day))}
               onToggleBookmark={() => toggleBookmark(item.place_id)}
             />
           )}
         />
       </SafeAreaView>
-
-      {/* 이미 담긴 일차는 고를 수 없게 뺍니다. */}
-      {pickingPlace !== null && (
-        <DayPickerSheet
-          placeName={pickingPlace.place_name}
-          days={MOCK_TRIP_DAYS.filter(
-            item => !pickingPlace.days.includes(item),
-          )}
-          onSubmit={picked => handlePickDay(pickingPlace.place_id, picked)}
-          onClose={() => setPickingPlace(null)}
-        />
-      )}
     </View>
   );
 }

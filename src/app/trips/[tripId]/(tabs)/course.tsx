@@ -30,9 +30,11 @@ import {
   type CourseTab,
   DayChipList,
 } from '@/components/course/day-chip-list';
+import { DayPickerSheet } from '@/components/day-picker-sheet';
 import { type MapPlace, PlaceMap } from '@/components/place-map';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 import {
+  useAddCoursePlace,
   useCourses,
   useRefetchCourses,
   useUpdateCourse,
@@ -51,6 +53,7 @@ import {
 } from '@/hooks/use-course-draft';
 import { usePlaces } from '@/hooks/use-place';
 import type { Course, CourseSection } from '@/types/course';
+import type { Place } from '@/types/place';
 
 /** 목록의 한 줄: 장소와 하루 전체 번호(지도 마커 번호와 같음). 삭제 표시된 장소는 번호가 없습니다. */
 type PlaceRow = DraftPlace & { order: number | null };
@@ -91,6 +94,10 @@ export default function CourseScreen() {
   // 북마크 칩을 보는 동안 핀을 눌러 북마크를 푼 장소. 실수로 눌러도 다시 누를 수 있게
   // 줄을 남겨 두고, 다른 칩으로 옮겨 가면 비웁니다.
   const [unpinnedPlaceIds, setUnpinnedPlaceIds] = useState<number[]>([]);
+  // 북마크 줄의 [일정 추가]를 눌러 담을 일차를 고르는 중인 장소
+  const [pickingPlace, setPickingPlace] = useState<Place | null>(null);
+  const { mutate: addCoursePlace, isPending: isAddingPlace } =
+    useAddCoursePlace(Number(tripId));
   // [다시 불러오기]를 기다리는 수정 회차. 회차로 기억해야, 기다리는 사이
   // 나갔다 와서 새로 시작한 초안은 잠기지 않습니다.
   const [reloadingSessionId, setReloadingSessionId] = useState<number | null>(
@@ -202,9 +209,27 @@ export default function CourseScreen() {
     toggleBookmark(placeId);
   }
 
-  /** 북마크 제목 줄의 [장소 추가]: 일차를 정하지 않고 일정 추가 화면으로 갑니다. */
+  /**
+   * 북마크 제목 줄의 [장소 추가]: 일차 없이 장소 찾기 화면으로 갑니다.
+   * 그 화면에서는 북마크만 하고, 일차에 담기는 북마크 줄의 [일정 추가]로 합니다.
+   */
   function handlePressAddPlace() {
     router.push({ pathname: '/trips/[tripId]/course/add', params: { tripId } });
+  }
+
+  /** 일차 고르기 창의 [담기]: 그 일차 저녁 맨 끝에 추가합니다. */
+  function handlePickDay(place: Place, day: number) {
+    setPickingPlace(null);
+    const course = courses?.find(item => item.day === day);
+    // 담는 중에 한 번 더 눌려도 두 번 담기지 않게 합니다.
+    if (course === undefined || isAddingPlace) return;
+    addCoursePlace(
+      { courseId: course.course_id, placeId: place.place_id },
+      {
+        onError: () =>
+          Alert.alert('일정에 담지 못했어요', '잠시 후 다시 시도해 주세요.'),
+      },
+    );
   }
 
   function handlePressPlace(placeId: number) {
@@ -339,6 +364,8 @@ export default function CourseScreen() {
           // 칩 줄이 지도 위쪽을 덮으므로, 마커가 그 밑에 깔려 눌리지 않는 일이 없게 띄웁니다.
           // 수정 중에는 칩을 숨기므로 기본 거리를 씁니다.
           topInset={isEditing ? undefined : CHIP_ROW_HEIGHT + Spacing.lg}
+          // 누른 마커는 노란색으로, 목록의 그 줄은 하늘색으로 강조합니다.
+          selectedId={pressedPlaceKey}
           onMarkerPress={setPressedPlaceKey}
         />
         {/* 수정 중에는 다른 날로 옮겨 가지 않도록 칩을 숨깁니다. (피그마 후보1) */}
@@ -362,7 +389,9 @@ export default function CourseScreen() {
             highlightedPlaceId={
               pressedPlaceKey === null ? null : Number(pressedPlaceKey)
             }
+            isAddingPlace={isAddingPlace}
             onPressPlace={handlePressPlace}
+            onAddPlace={setPickingPlace}
             onToggleBookmark={handleToggleBookmark}
             onPressAddPlace={handlePressAddPlace}
           />
@@ -453,6 +482,18 @@ export default function CourseScreen() {
           </>
         )}
       </SafeAreaView>
+
+      {/* 같은 날 같은 장소를 여러 번 담을 수 있으므로 이미 담긴 일차도 고를 수 있습니다.
+          북마크 줄에는 몇 일차인지 보이지 않으므로 이 창에서 "담김"으로 알려 줍니다. */}
+      {pickingPlace !== null && (
+        <DayPickerSheet
+          placeName={pickingPlace.place_name}
+          days={courses.map(course => course.day)}
+          addedDays={getCourseDays(courses, pickingPlace.place_id)}
+          onSubmit={day => handlePickDay(pickingPlace, day)}
+          onClose={() => setPickingPlace(null)}
+        />
+      )}
     </View>
   );
 }

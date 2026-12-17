@@ -10,6 +10,8 @@ const MARKER_SIZE = 28;
  * - RN → 지도: injectJavaScript 로 `window.drawPlaces(places, options)` 를 호출합니다.
  *   options.showRoute 가 false 면 번호와 경로 선 없이 마커만 그립니다.
  *   options.padding 은 장소를 모두 보이게 맞출 때 가장자리에서 띄우는 거리입니다.
+ * - RN → 지도: `window.selectPlace(placeId 또는 null)` 로 고른 마커만 노란색으로 바꿉니다.
+ *   다시 그리지 않으므로 지도 위치는 그대로입니다. 고른 값은 기억해 두고 다시 그릴 때도 씁니다.
  * - 지도 → RN: `window.ReactNativeWebView.postMessage(JSON 문자열)` 로 알립니다.
  *   { type: 'READY' } | { type: 'MARKER_PRESS', placeId } | { type: 'ERROR', message }
  */
@@ -38,6 +40,8 @@ export function createNaverMapHtml(clientId: string): string {
     justify-content: center;
   }
   .marker.muted { background: ${Colors.border}; }
+  /* 흰 글자는 노랑 위에서 잘 안 보여서 짙은 글자를 씁니다. 흐린 마커여도 고르면 노랑입니다. */
+  .marker.selected { background: ${Colors.mapSelected}; color: ${Colors.navy}; }
 </style>
 </head>
 <body>
@@ -59,8 +63,34 @@ export function createNaverMapHtml(clientId: string): string {
   };
 
   var map = null;
+  // { marker, place } 목록. 고른 마커를 바꿀 때 장소 값이 필요해 함께 둡니다.
   var markers = [];
   var line = null;
+  var showRoute = true;
+  var selectedId = null;
+
+  // 마커 모양(HTML). 고른 장소는 selected, 흐린 장소는 muted 를 붙입니다.
+  function markerIcon(place) {
+    var className = 'marker';
+    if (place.id === selectedId) {
+      className += ' selected';
+    } else if (place.isMuted) {
+      className += ' muted';
+    }
+    return {
+      content:
+        '<div class="' + className + '">' +
+        (showRoute ? place.order : '') +
+        '</div>',
+      size: new naver.maps.Size(${MARKER_SIZE}, ${MARKER_SIZE}),
+      anchor: new naver.maps.Point(${MARKER_SIZE / 2}, ${MARKER_SIZE / 2}),
+    };
+  }
+
+  // 고른 마커가 다른 마커에 가리지 않게 맨 위로 올립니다.
+  function markerZIndex(place) {
+    return place.id === selectedId ? 100 : 0;
+  }
 
   // 네이버 지도 스크립트 바로 다음 <script> 에서 부릅니다.
   // (주소에 callback= 을 붙이면 naver.maps 가 만들어지기 전에 불려서 쓰지 않습니다)
@@ -74,9 +104,9 @@ export function createNaverMapHtml(clientId: string): string {
 
   // RN 이 injectJavaScript 로 호출합니다. 이전 마커와 선을 지우고 다시 그립니다.
   window.drawPlaces = function (places, options) {
-    var showRoute = options.showRoute;
+    showRoute = options.showRoute;
     if (!map) return;
-    markers.forEach(function (marker) { marker.setMap(null); });
+    markers.forEach(function (item) { item.marker.setMap(null); });
     markers = [];
     if (line) {
       line.setMap(null);
@@ -91,19 +121,13 @@ export function createNaverMapHtml(clientId: string): string {
       var marker = new naver.maps.Marker({
         position: position,
         map: map,
-        icon: {
-          content:
-            '<div class="marker' + (place.isMuted ? ' muted' : '') + '">' +
-            (showRoute ? place.order : '') +
-            '</div>',
-          size: new naver.maps.Size(${MARKER_SIZE}, ${MARKER_SIZE}),
-          anchor: new naver.maps.Point(${MARKER_SIZE / 2}, ${MARKER_SIZE / 2}),
-        },
+        icon: markerIcon(place),
+        zIndex: markerZIndex(place),
       });
       naver.maps.Event.addListener(marker, 'click', function () {
         send({ type: 'MARKER_PRESS', placeId: place.id });
       });
-      markers.push(marker);
+      markers.push({ marker: marker, place: place });
       return position;
     });
 
@@ -125,6 +149,15 @@ export function createNaverMapHtml(clientId: string): string {
       bottom: options.padding.bottom,
       left: options.padding.left,
       maxZoom: 16,
+    });
+  };
+
+  // RN 이 injectJavaScript 로 호출합니다. 마커 모양만 바꾸고 지도 위치는 건드리지 않습니다.
+  window.selectPlace = function (placeId) {
+    selectedId = placeId;
+    markers.forEach(function (item) {
+      item.marker.setIcon(markerIcon(item.place));
+      item.marker.setZIndex(markerZIndex(item.place));
     });
   };
 </script>
