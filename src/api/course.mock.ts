@@ -1,6 +1,10 @@
 import { ApiError } from '@/api/client';
+import { MOCK_PLACES } from '@/api/place.mock';
 import type {
+  AddCoursePlaceRequest,
+  AddCoursePlaceResponse,
   Course,
+  CoursePlace,
   GetCoursesResponse,
   UpdateCourseRequest,
   UpdateCourseResponse,
@@ -188,9 +192,7 @@ export function updateMockCourse(
     }
 
     const places = body.places.map(item => {
-      const place = MOCK_PLACE_TABLE.find(
-        candidate => candidate.place_id === item.place_id,
-      );
+      const place = findMockPlace(item.place_id);
       if (place === undefined) {
         throw new ApiError(40400, '장소를 찾을 수 없습니다.');
       }
@@ -212,6 +214,67 @@ export function updateMockCourse(
     }
     return copyCourse(updated);
   });
+}
+
+/**
+ * 가짜 장소 하나 추가. 실제 서버처럼 그 일차 DINNER 맨 끝에 넣고 version 을 1 올립니다.
+ * 같은 일차에 이미 있는 장소도 새 줄로 추가합니다(같은 날 중복 허용).
+ */
+export function addMockCoursePlace(
+  courseId: number,
+  body: AddCoursePlaceRequest,
+): Promise<AddCoursePlaceResponse> {
+  return respondLater(() => {
+    const course = mockCourses.find(item => item.course_id === courseId);
+    if (course === undefined) {
+      throw new ApiError(40400, '코스를 찾을 수 없습니다.');
+    }
+    const place = findMockPlace(body.place_id);
+    if (place === undefined) {
+      throw new ApiError(40400, '장소를 찾을 수 없습니다.');
+    }
+
+    const dinnerPositions = course.places
+      .filter(item => item.section === 'DINNER')
+      .map(item => item.position);
+    const added: CoursePlace = {
+      course_place_id: nextCoursePlaceId++,
+      section: 'DINNER',
+      position: Math.max(0, ...dinnerPositions) + 1,
+      description: null,
+      place,
+    };
+    const updated = {
+      ...course,
+      version: course.version + 1,
+      places: [...course.places, added],
+    };
+    replaceCourse(updated);
+    return copyCourse(updated);
+  });
+}
+
+/**
+ * place_id 로 장소 정보를 찾습니다. 코스 목에 없으면 장소 목(북마크·검색에 나오는 장소)에서 찾습니다.
+ * 실제 서버가 place 테이블을 함께 읽는 것을 흉내 냅니다.
+ */
+function findMockPlace(placeId: number): CoursePlace['place'] | undefined {
+  const coursePlace = MOCK_PLACE_TABLE.find(
+    candidate => candidate.place_id === placeId,
+  );
+  if (coursePlace !== undefined) return coursePlace;
+
+  const place = MOCK_PLACES.find(candidate => candidate.place_id === placeId);
+  if (place === undefined) return undefined;
+  return {
+    place_id: place.place_id,
+    place_name: place.place_name,
+    category_name: place.category_code,
+    detail: place.detail,
+    x: place.x,
+    y: place.y,
+    thumbnail_url: place.image_url,
+  };
 }
 
 function replaceCourse(updated: Course) {

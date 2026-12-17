@@ -17,6 +17,9 @@ const MAP_BASE_URL = 'http://localhost';
  */
 const MapWebView = WebView<object>;
 
+/** 장소가 모두 보이게 맞출 때 지도 가장자리에서 띄우는 거리(px) */
+const MAP_EDGE_PADDING = 40;
+
 /** 지도에 그릴 장소 하나 */
 export type MapPlace = {
   /** 마커를 눌렀을 때 돌려받는 값. 새로 추가한 장소도 겹치지 않게 문자열입니다. */
@@ -26,6 +29,8 @@ export type MapPlace = {
   name: string;
   latitude: number;
   longitude: number;
+  /** true면 회색 마커로 흐리게 그립니다. (예: 북마크를 푼 장소) */
+  isMuted?: boolean;
 };
 
 /** 지도(WebView) → RN 으로 오는 메시지 */
@@ -36,6 +41,18 @@ type MapMessage =
 
 type PlaceMapProps = {
   places: MapPlace[];
+  /**
+   * true(기본)면 번호 마커와 순서대로 잇는 경로 선을 그립니다.
+   * false면 순서가 없는 목록(북마크 등)이라 번호 없는 마커만 그립니다.
+   */
+  showRoute?: boolean;
+  /**
+   * 지도 위쪽을 다른 화면 요소(칩 줄, 검색창 등)가 덮을 때, 그 높이만큼 위에서 띄워
+   * 마커가 그 밑에 깔리지 않게 합니다. 기본은 다른 가장자리와 같은 거리입니다.
+   */
+  topInset?: number;
+  /** 고른 장소의 id. 그 마커만 노란색으로 그립니다. 바뀌어도 지도 위치는 그대로입니다. */
+  selectedId?: string | null;
   onMarkerPress?: (placeId: string) => void;
 };
 
@@ -44,7 +61,13 @@ type PlaceMapProps = {
  * places를 번호 마커와 경로 선으로 그립니다.
  * 지도 회사가 바뀌면 HTML 파일만 바꾸고 이 컴포넌트를 쓰는 화면은 그대로 둡니다.
  */
-export function PlaceMap({ places, onMarkerPress }: PlaceMapProps) {
+export function PlaceMap({
+  places,
+  showRoute = true,
+  topInset = MAP_EDGE_PADDING,
+  selectedId = null,
+  onMarkerPress,
+}: PlaceMapProps) {
   const webViewRef = useRef<WebView<object>>(null);
   const [isReady, setIsReady] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -52,10 +75,28 @@ export function PlaceMap({ places, onMarkerPress }: PlaceMapProps) {
   // 지도가 준비됐거나 places가 바뀌면 지도에 다시 그리라고 명령합니다. (RN → 지도)
   useEffect(() => {
     if (!isReady) return;
+    const options = {
+      showRoute,
+      padding: {
+        top: topInset,
+        right: MAP_EDGE_PADDING,
+        bottom: MAP_EDGE_PADDING,
+        left: MAP_EDGE_PADDING,
+      },
+    };
     webViewRef.current?.injectJavaScript(
-      `window.drawPlaces(${JSON.stringify(places)}); true;`,
+      `window.drawPlaces(${JSON.stringify(places)}, ${JSON.stringify(options)}); true;`,
     );
-  }, [isReady, places]);
+  }, [isReady, places, showRoute, topInset]);
+
+  // 고른 마커가 바뀌면 색만 바꾸라고 명령합니다. 다시 그리지 않아 지도가 움직이지 않습니다.
+  // (지도 쪽이 고른 값을 기억하므로 places 가 바뀌어 다시 그려도 유지됩니다)
+  useEffect(() => {
+    if (!isReady) return;
+    webViewRef.current?.injectJavaScript(
+      `window.selectPlace(${JSON.stringify(selectedId)}); true;`,
+    );
+  }, [isReady, selectedId]);
 
   // 지도에서 온 메시지를 받습니다. (지도 → RN)
   function handleMessage(event: WebViewMessageEvent) {

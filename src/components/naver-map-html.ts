@@ -7,7 +7,11 @@ const MARKER_SIZE = 28;
  * WebView 안에서 열리는 네이버 지도 페이지(HTML 문자열)를 만듭니다.
  * 이 문자열 안의 코드는 RN이 아니라 WebView(작은 브라우저)에서 도는 일반 웹 JS입니다.
  *
- * - RN → 지도: injectJavaScript 로 `window.drawPlaces(places)` 를 호출합니다.
+ * - RN → 지도: injectJavaScript 로 `window.drawPlaces(places, options)` 를 호출합니다.
+ *   options.showRoute 가 false 면 번호와 경로 선 없이 마커만 그립니다.
+ *   options.padding 은 장소를 모두 보이게 맞출 때 가장자리에서 띄우는 거리입니다.
+ * - RN → 지도: `window.selectPlace(placeId 또는 null)` 로 고른 마커만 노란색으로 바꿉니다.
+ *   다시 그리지 않으므로 지도 위치는 그대로입니다. 고른 값은 기억해 두고 다시 그릴 때도 씁니다.
  * - 지도 → RN: `window.ReactNativeWebView.postMessage(JSON 문자열)` 로 알립니다.
  *   { type: 'READY' } | { type: 'MARKER_PRESS', placeId } | { type: 'ERROR', message }
  */
@@ -35,6 +39,9 @@ export function createNaverMapHtml(clientId: string): string {
     align-items: center;
     justify-content: center;
   }
+  .marker.muted { background: ${Colors.border}; }
+  /* 흰 글자는 노랑 위에서 잘 안 보여서 짙은 글자를 씁니다. 흐린 마커여도 고르면 노랑입니다. */
+  .marker.selected { background: ${Colors.mapSelected}; color: ${Colors.navy}; }
 </style>
 </head>
 <body>
@@ -56,8 +63,34 @@ export function createNaverMapHtml(clientId: string): string {
   };
 
   var map = null;
+  // { marker, place } 목록. 고른 마커를 바꿀 때 장소 값이 필요해 함께 둡니다.
   var markers = [];
   var line = null;
+  var showRoute = true;
+  var selectedId = null;
+
+  // 마커 모양(HTML). 고른 장소는 selected, 흐린 장소는 muted 를 붙입니다.
+  function markerIcon(place) {
+    var className = 'marker';
+    if (place.id === selectedId) {
+      className += ' selected';
+    } else if (place.isMuted) {
+      className += ' muted';
+    }
+    return {
+      content:
+        '<div class="' + className + '">' +
+        (showRoute ? place.order : '') +
+        '</div>',
+      size: new naver.maps.Size(${MARKER_SIZE}, ${MARKER_SIZE}),
+      anchor: new naver.maps.Point(${MARKER_SIZE / 2}, ${MARKER_SIZE / 2}),
+    };
+  }
+
+  // 고른 마커가 다른 마커에 가리지 않게 맨 위로 올립니다.
+  function markerZIndex(place) {
+    return place.id === selectedId ? 100 : 0;
+  }
 
   // 네이버 지도 스크립트 바로 다음 <script> 에서 부릅니다.
   // (주소에 callback= 을 붙이면 naver.maps 가 만들어지기 전에 불려서 쓰지 않습니다)
@@ -70,9 +103,10 @@ export function createNaverMapHtml(clientId: string): string {
   }
 
   // RN 이 injectJavaScript 로 호출합니다. 이전 마커와 선을 지우고 다시 그립니다.
-  window.drawPlaces = function (places) {
+  window.drawPlaces = function (places, options) {
+    showRoute = options.showRoute;
     if (!map) return;
-    markers.forEach(function (marker) { marker.setMap(null); });
+    markers.forEach(function (item) { item.marker.setMap(null); });
     markers = [];
     if (line) {
       line.setMap(null);
@@ -83,35 +117,47 @@ export function createNaverMapHtml(clientId: string): string {
     var path = places.map(function (place) {
       var position = new naver.maps.LatLng(place.latitude, place.longitude);
 
-      // 번호가 적힌 동그라미 마커. anchor 를 가운데로 맞춰 좌표 위에 놓습니다.
+      // 번호가 적힌 동그라미 마커(경로가 없으면 빈 동그라미). anchor 를 가운데로 맞춰 좌표 위에 놓습니다.
       var marker = new naver.maps.Marker({
         position: position,
         map: map,
-        icon: {
-          content: '<div class="marker">' + place.order + '</div>',
-          size: new naver.maps.Size(${MARKER_SIZE}, ${MARKER_SIZE}),
-          anchor: new naver.maps.Point(${MARKER_SIZE / 2}, ${MARKER_SIZE / 2}),
-        },
+        icon: markerIcon(place),
+        zIndex: markerZIndex(place),
       });
       naver.maps.Event.addListener(marker, 'click', function () {
         send({ type: 'MARKER_PRESS', placeId: place.id });
       });
-      markers.push(marker);
+      markers.push({ marker: marker, place: place });
       return position;
     });
 
     // 순서대로 잇는 경로 선 (직선)
-    line = new naver.maps.Polyline({
-      map: map,
-      path: path,
-      strokeWeight: 3,
-      strokeColor: '${Colors.main}',
-      strokeOpacity: 0.9,
-    });
+    if (showRoute) {
+      line = new naver.maps.Polyline({
+        map: map,
+        path: path,
+        strokeWeight: 3,
+        strokeColor: '${Colors.main}',
+        strokeOpacity: 0.9,
+      });
+    }
 
     // 모든 장소가 보이게 맞춥니다. 장소가 하나일 때 너무 확대되지 않게 maxZoom 을 둡니다.
     map.fitBounds(path, {
-      top: 40, right: 40, bottom: 40, left: 40, maxZoom: 16,
+      top: options.padding.top,
+      right: options.padding.right,
+      bottom: options.padding.bottom,
+      left: options.padding.left,
+      maxZoom: 16,
+    });
+  };
+
+  // RN 이 injectJavaScript 로 호출합니다. 마커 모양만 바꾸고 지도 위치는 건드리지 않습니다.
+  window.selectPlace = function (placeId) {
+    selectedId = placeId;
+    markers.forEach(function (item) {
+      item.marker.setIcon(markerIcon(item.place));
+      item.marker.setZIndex(markerZIndex(item.place));
     });
   };
 </script>

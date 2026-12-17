@@ -59,3 +59,15 @@ export type UpdateCourseRequest = {
 
 /** 저장된 그 일차 (올라간 version 포함) */
 export type UpdateCourseResponse = Course;
+
+/**
+ * 일차에 장소 하나를 추가합니다. 서버가 그 일차 DINNER 맨 끝에 넣습니다.
+ * 같은 일차에 이미 있는 장소도 한 줄 더 추가됩니다(같은 날 중복 허용).
+ * 주소는 아직 정하지 않았고, 실시간 공동 편집이 정해지면 웹소켓 동작으로 바뀝니다.
+ */
+export type AddCoursePlaceRequest = {
+  place_id: number;
+};
+
+/** 장소가 추가된 그 일차 (새 course_place_id, 올라간 version 포함) */
+export type AddCoursePlaceResponse = Course;

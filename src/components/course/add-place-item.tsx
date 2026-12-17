@@ -10,7 +10,11 @@ type AddPlaceItemProps = {
   address: string;
   /** 이미 담긴 일차들 */
   days: number[];
-  /** 일차를 고르고 들어온 경우의 일차. 버튼 글자에 씁니다. */
+  /**
+   * 일차를 고르고 들어온 경우의 일차. 버튼 글자에 씁니다.
+   * null 이면(북마크의 [장소 추가]로 들어옴) 일정 추가 버튼을 보이지 않습니다.
+   * 그때 일차에 담기는 북마크 줄의 [일정 추가]로 합니다.
+   */
   selectedDay: number | null;
   /** 지금 고른 일차에 담겨 있으면 true. 제거 버튼이 뜹니다. */
   isInSelectedDay: boolean;
@@ -21,7 +25,7 @@ type AddPlaceItemProps = {
   onToggleBookmark: () => void;
 };
 
-/** 일정 추가 목록의 한 줄: 장소 정보, 일정 추가 버튼, 북마크 핀 */
+/** 일정 추가 목록의 한 줄: 장소 정보, 일정 추가 버튼(일차가 있을 때만), 북마크 핀 */
 export function AddPlaceItem({
   name,
   detail,
@@ -58,38 +62,38 @@ export function AddPlaceItem({
           {address}
         </AppText>
       </Pressable>
-      <Pressable
-        accessibilityRole="button"
-        onPress={isInSelectedDay ? onRemove : onAdd}
-      >
-        {({ pressed }) => (
-          <View
-            style={[
-              styles.button,
-              isInSelectedDay && styles.removeButton,
-              pressed && styles.pressed,
-            ]}
-          >
-            {isInSelectedDay ? (
-              <Minus size={FontSize.title} color={Colors.textSecondary} />
-            ) : (
-              <Plus size={FontSize.title} color={Colors.blue} />
-            )}
-            <AppText
+      {selectedDay !== null && (
+        <Pressable
+          accessibilityRole="button"
+          onPress={isInSelectedDay ? onRemove : onAdd}
+        >
+          {({ pressed }) => (
+            <View
               style={[
-                styles.buttonLabel,
-                isInSelectedDay && styles.removeLabel,
+                styles.button,
+                isInSelectedDay && styles.removeButton,
+                pressed && styles.pressed,
               ]}
             >
-              {selectedDay === null
-                ? '일정 추가'
-                : isInSelectedDay
+              {isInSelectedDay ? (
+                <Minus size={FontSize.title} color={Colors.textSecondary} />
+              ) : (
+                <Plus size={FontSize.title} color={Colors.blue} />
+              )}
+              <AppText
+                style={[
+                  styles.buttonLabel,
+                  isInSelectedDay && styles.removeLabel,
+                ]}
+              >
+                {isInSelectedDay
                   ? `${selectedDay}일차에서 제거`
                   : `${selectedDay}일차에 추가`}
-            </AppText>
-          </View>
-        )}
-      </Pressable>
+              </AppText>
+            </View>
+          )}
+        </Pressable>
+      )}
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={isBookmarked ? '북마크 해제' : '북마크'}

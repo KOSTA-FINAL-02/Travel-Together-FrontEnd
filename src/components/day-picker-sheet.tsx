@@ -8,6 +8,11 @@ import { Spacing } from '@/constants/theme';
 type DayPickerSheetProps = {
   placeName: string;
   days: number[];
+  /**
+   * 이 장소가 이미 담긴 일차. 칩에 "담김"을 붙여 보여 줍니다(고를 수는 있음).
+   * 넘기지 않으면 아무 표시도 하지 않습니다.
+   */
+  addedDays?: number[];
   onSubmit: (day: number) => void;
   onClose: () => void;
 };
@@ -16,6 +21,7 @@ type DayPickerSheetProps = {
 export function DayPickerSheet({
   placeName,
   days,
+  addedDays = [],
   onSubmit,
   onClose,
 }: DayPickerSheetProps) {
@@ -36,7 +42,7 @@ export function DayPickerSheet({
         {days.map(day => (
           <OptionChip
             key={day}
-            label={`${day}일차`}
+            label={addedDays.includes(day) ? `${day}일차 · 담김` : `${day}일차`}
             isSelected={selectedDay === day}
             onPress={() => setSelectedDay(day)}
           />

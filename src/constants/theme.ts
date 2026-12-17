@@ -46,6 +46,8 @@ export const Colors = {
   progressTrack: '#FFFFFF33',
   /** 목록 안 구분선 */
   divider: '#F0F0F0',
+  /** 지도에서 고른 마커. main 파랑처럼 채도를 낮춘 부드러운 노랑 */
+  mapSelected: '#F7C85C',
 } as const;
 
 export const Spacing = {
