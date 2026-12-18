@@ -255,6 +255,9 @@ export default function CourseScreen() {
   }
 
   function handleStartEditing(course: Course) {
+    // 장소를 담는 중에 시작하면, 추가 응답으로 version 이 올라 저장이 충돌로 거절되고
+    // 고친 내용이 사라집니다. 어느 화면에서 보낸 추가든 끝난 뒤에 시작합니다.
+    if (isAddingPlace) return;
     if (!startEditing(course)) {
       Alert.alert(
         '다른 화면에서 수정 중이에요',
@@ -455,6 +458,7 @@ export default function CourseScreen() {
               </Link>
               <Button
                 title="일정 수정"
+                disabled={isAddingPlace}
                 onPress={() => handleStartEditing(selectedCourse)}
               />
             </PanelHeader>
