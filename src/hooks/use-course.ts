@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { ApiError } from '@/api/client';
 import {
-  addCoursePlace,
+  addCoursePlaces,
   COURSE_VERSION_CONFLICT_CODE,
   getCourses,
   updateCourse,
@@ -117,30 +117,43 @@ export function useUpdateCourse(tripId: number) {
   });
 }
 
-type AddCoursePlaceVariables = { courseId: number; placeId: number };
+type AddCoursePlacesVariables = { courseId: number; placeIds: number[] };
 
 /**
- * 일차에 장소 하나를 추가합니다(그 일차 DINNER 맨 끝).
- * 성공하면 응답(추가된 그 일차)을 캐시에 바로 넣어 일차 목록과 북마크의 일차 배지가 함께 바뀝니다.
+ * 일차에 장소들을 한 번에 추가합니다(고른 순서대로 그 일차 DINNER 끝).
+ * 한 곳만 담을 때도 placeIds 에 하나만 넣어 부릅니다.
+ * 성공하면 응답(추가된 그 일차)을 캐시에 바로 넣어 일차 목록과 담긴 일차 배지가 함께 바뀝니다.
  * 실패는 에러로 던집니다. 요청 중에는 isPending 으로 버튼을 막아 두 번 담기지 않게 합니다.
  */
-export function useAddCoursePlace(tripId: number) {
+export function useAddCoursePlaces(tripId: number) {
   const queryClient = useQueryClient();
   const queryKey = ['course', tripId];
 
   return useMutation({
-    mutationFn: ({ courseId, placeId }: AddCoursePlaceVariables) =>
-      addCoursePlace(tripId, courseId, { place_id: placeId }),
+    mutationFn: ({ courseId, placeIds }: AddCoursePlacesVariables) =>
+      addCoursePlaces(tripId, courseId, { place_ids: placeIds }),
     onSuccess: added => {
       queryClient.setQueryData<GetCoursesResponse>(queryKey, courses =>
         courses?.map(course =>
           course.course_id === added.course_id ? added : course,
         ),
       );
-      // 다른 일차의 변경까지 받아 오도록 다시 조회를 시작만 하고 기다리지 않습니다.
+    },
+    // 성공이면 다른 일차의 변경까지, 실패면 서버에 실제로 담겼는지(응답만 잃었을 수 있음)
+    // 다시 받아 옵니다. 시작만 하고 기다리지 않습니다.
+    onSettled: () => {
       void queryClient.invalidateQueries({ queryKey });
     },
   });
+}
+
+/** 이 장소가 담긴 일차들. "어느 일차에 담겼는지"의 원본은 코스 데이터입니다. */
+export function getCourseDays(courses: Course[], placeId: number): number[] {
+  return courses
+    .filter(course =>
+      course.places.some(item => item.place.place_id === placeId),
+    )
+    .map(course => course.day);
 }
 
 /** 다른 멤버가 먼저 저장해서 거절된 에러인지 확인합니다. */

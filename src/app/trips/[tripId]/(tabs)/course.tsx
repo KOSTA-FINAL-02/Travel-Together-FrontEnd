@@ -34,7 +34,8 @@ import { DayPickerSheet } from '@/components/day-picker-sheet';
 import { type MapPlace, PlaceMap } from '@/components/place-map';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 import {
-  useAddCoursePlace,
+  getCourseDays,
+  useAddCoursePlaces,
   useCourses,
   useRefetchCourses,
   useUpdateCourse,
@@ -96,8 +97,8 @@ export default function CourseScreen() {
   const [unpinnedPlaceIds, setUnpinnedPlaceIds] = useState<number[]>([]);
   // 북마크 줄의 [일정 추가]를 눌러 담을 일차를 고르는 중인 장소
   const [pickingPlace, setPickingPlace] = useState<Place | null>(null);
-  const { mutate: addCoursePlace, isPending: isAddingPlace } =
-    useAddCoursePlace(Number(tripId));
+  const { mutate: addCoursePlaces, isPending: isAddingPlace } =
+    useAddCoursePlaces(Number(tripId));
   // [다시 불러오기]를 기다리는 수정 회차. 회차로 기억해야, 기다리는 사이
   // 나갔다 와서 새로 시작한 초안은 잠기지 않습니다.
   const [reloadingSessionId, setReloadingSessionId] = useState<number | null>(
@@ -223,8 +224,8 @@ export default function CourseScreen() {
     const course = courses?.find(item => item.day === day);
     // 담는 중에 한 번 더 눌려도 두 번 담기지 않게 합니다.
     if (course === undefined || isAddingPlace) return;
-    addCoursePlace(
-      { courseId: course.course_id, placeId: place.place_id },
+    addCoursePlaces(
+      { courseId: course.course_id, placeIds: [place.place_id] },
       {
         onError: () =>
           Alert.alert('일정에 담지 못했어요', '잠시 후 다시 시도해 주세요.'),
@@ -365,7 +366,7 @@ export default function CourseScreen() {
           // 수정 중에는 칩을 숨기므로 기본 거리를 씁니다.
           topInset={isEditing ? undefined : CHIP_ROW_HEIGHT + Spacing.lg}
           // 누른 마커는 노란색으로, 목록의 그 줄은 하늘색으로 강조합니다.
-          selectedId={pressedPlaceKey}
+          selectedIds={pressedPlaceKey === null ? [] : [pressedPlaceKey]}
           onMarkerPress={setPressedPlaceKey}
         />
         {/* 수정 중에는 다른 날로 옮겨 가지 않도록 칩을 숨깁니다. (피그마 후보1) */}
@@ -397,23 +398,7 @@ export default function CourseScreen() {
           />
         ) : !isEditing && selectedCourse.places.length === 0 ? (
           <>
-            <PanelHeader title={`${selectedCourse.day}일차`} />
-            <View style={styles.panelBody}>
-              <AppText style={styles.message}>추가된 장소가 없어요.</AppText>
-              <Link
-                href={{
-                  pathname: '/trips/[tripId]/course/add',
-                  params: { tripId, day: String(selectedCourse.day) },
-                }}
-                asChild
-              >
-                <Button title="일정 추가" />
-              </Link>
-            </View>
-          </>
-        ) : draft !== null ? (
-          // 수정 모드: 제목 줄은 고정, 구간 제목까지 한 줄로 펼친 드래그 목록만 스크롤
-          <>
+            {/* [일정 추가]는 장소가 있는 일차와 같은 자리·같은 모양으로 둡니다. */}
             <PanelHeader title={`${selectedCourse.day}일차`}>
               <Link
                 href={{
@@ -422,12 +407,20 @@ export default function CourseScreen() {
                 }}
                 asChild
               >
-                <Button
-                  title="일정 추가"
-                  variant="secondary"
-                  disabled={isBusy}
-                />
+                <Button title="일정 추가" variant="secondary" />
               </Link>
+            </PanelHeader>
+            <View style={styles.panelBody}>
+              <AppText style={styles.message}>추가된 장소가 없어요.</AppText>
+            </View>
+          </>
+        ) : draft !== null ? (
+          // 수정 모드: 제목 줄은 고정, 구간 제목까지 한 줄로 펼친 드래그 목록만 스크롤
+          <>
+            {/* [일정 추가]는 보기 모드에만 둡니다. 추가는 서버에 바로 담겨 version 이 오르므로,
+                수정 중에 담으면 초안이 옛 version 이 되어 [완료]가 충돌로 거절되고 고친 내용이 사라집니다.
+                (실시간 공동 편집(2-8)에서 수정 모드가 없어지면 이 구분도 없어집니다) */}
+            <PanelHeader title={`${selectedCourse.day}일차`}>
               <Button
                 title={getFinishTitle()}
                 disabled={isBusy}
@@ -448,6 +441,15 @@ export default function CourseScreen() {
           // 보기 모드: 제목 줄은 고정, 아침·점심·저녁 구간과 장소 줄만 스크롤
           <>
             <PanelHeader title={`${selectedCourse.day}일차`}>
+              <Link
+                href={{
+                  pathname: '/trips/[tripId]/course/add',
+                  params: { tripId, day: String(selectedCourse.day) },
+                }}
+                asChild
+              >
+                <Button title="일정 추가" variant="secondary" />
+              </Link>
               <Button
                 title="일정 수정"
                 onPress={() => handleStartEditing(selectedCourse)}
@@ -496,15 +498,6 @@ export default function CourseScreen() {
       )}
     </View>
   );
-}
-
-/** 이 장소가 담긴 일차들. "어느 일차에 담겼는지"의 원본은 코스 데이터입니다. */
-function getCourseDays(courses: Course[], placeId: number): number[] {
-  return courses
-    .filter(course =>
-      course.places.some(item => item.place.place_id === placeId),
-    )
-    .map(course => course.day);
 }
 
 /** 삭제 표시되지 않은 장소에만 1, 2, 3… 번호를 붙입니다. */

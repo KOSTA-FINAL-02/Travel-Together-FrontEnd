@@ -1,12 +1,12 @@
 import { ApiError, request } from '@/api/client';
 import {
-  addMockCoursePlace,
+  addMockCoursePlaces,
   getMockCourses,
   updateMockCourse,
 } from '@/api/course.mock';
 import type {
-  AddCoursePlaceRequest,
-  AddCoursePlaceResponse,
+  AddCoursePlacesRequest,
+  AddCoursePlacesResponse,
   GetCoursesResponse,
   UpdateCourseRequest,
   UpdateCourseResponse,
@@ -54,16 +54,16 @@ export function updateCourse(
 }
 
 /**
- * 일차에 장소 하나를 추가합니다. 서버가 그 일차 DINNER 맨 끝에 넣습니다.
+ * 일차에 장소들을 한 번에 추가합니다. 서버가 배열 순서대로 그 일차 DINNER 끝에 넣습니다.
  * 주소는 백엔드와 정하기 전의 임시 제안입니다. 실시간 공동 편집이 정해지면 웹소켓 동작으로 바뀝니다.
  */
-export function addCoursePlace(
+export function addCoursePlaces(
   tripId: number,
   courseId: number,
-  body: AddCoursePlaceRequest,
+  body: AddCoursePlacesRequest,
 ) {
-  if (USE_MOCK_API) return addMockCoursePlace(courseId, body);
-  return request<AddCoursePlaceResponse>(
+  if (USE_MOCK_API) return addMockCoursePlaces(courseId, body);
+  return request<AddCoursePlacesResponse>(
     `/trips/${tripId}/courses/${courseId}/places`,
     { method: 'POST', body },
   );

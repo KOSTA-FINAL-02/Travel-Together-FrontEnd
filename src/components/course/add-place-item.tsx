@@ -1,4 +1,4 @@
-import { Minus, Pin, Plus } from 'lucide-react-native';
+import { Pin, Square, SquareCheck } from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
@@ -8,35 +8,36 @@ type AddPlaceItemProps = {
   name: string;
   detail: string | null;
   address: string;
-  /** 이미 담긴 일차들 */
+  /** 이미 담긴 일차들 (코스 데이터로 계산) */
   days: number[];
   /**
-   * 일차를 고르고 들어온 경우의 일차. 버튼 글자에 씁니다.
-   * null 이면(북마크의 [장소 추가]로 들어옴) 일정 추가 버튼을 보이지 않습니다.
-   * 그때 일차에 담기는 북마크 줄의 [일정 추가]로 합니다.
+   * true 면(일차를 고르고 들어옴) 체크박스를 보입니다.
+   * false 면(북마크의 [장소 추가]로 들어옴) 북마크 핀만 보입니다.
+   * 그때 일차에 담기는 북마크 화면에서 합니다.
    */
-  selectedDay: number | null;
-  /** 지금 고른 일차에 담겨 있으면 true. 제거 버튼이 뜹니다. */
-  isInSelectedDay: boolean;
+  isSelectable: boolean;
+  /** 체크박스로 골랐으면 true */
+  isSelected: boolean;
   isBookmarked: boolean;
   onPress: () => void;
-  onAdd: () => void;
-  onRemove: () => void;
+  onToggleSelect: () => void;
   onToggleBookmark: () => void;
 };
 
-/** 일정 추가 목록의 한 줄: 장소 정보, 일정 추가 버튼(일차가 있을 때만), 북마크 핀 */
+/**
+ * 일정 추가 목록의 한 줄: 장소 정보, 체크박스(일차가 있을 때만), 북마크 핀.
+ * 이미 담긴 장소도 다시 고를 수 있습니다(같은 날 중복 허용).
+ */
 export function AddPlaceItem({
   name,
   detail,
   address,
   days,
-  selectedDay,
-  isInSelectedDay,
+  isSelectable,
+  isSelected,
   isBookmarked,
   onPress,
-  onAdd,
-  onRemove,
+  onToggleSelect,
   onToggleBookmark,
 }: AddPlaceItemProps) {
   return (
@@ -62,34 +63,24 @@ export function AddPlaceItem({
           {address}
         </AppText>
       </Pressable>
-      {selectedDay !== null && (
+      {isSelectable && (
         <Pressable
-          accessibilityRole="button"
-          onPress={isInSelectedDay ? onRemove : onAdd}
+          accessibilityRole="checkbox"
+          accessibilityLabel={`${name} 선택`}
+          accessibilityState={{ checked: isSelected }}
+          onPress={onToggleSelect}
         >
           {({ pressed }) => (
-            <View
-              style={[
-                styles.button,
-                isInSelectedDay && styles.removeButton,
-                pressed && styles.pressed,
-              ]}
-            >
-              {isInSelectedDay ? (
-                <Minus size={FontSize.title} color={Colors.textSecondary} />
+            <View style={[styles.button, pressed && styles.pressed]}>
+              {isSelected ? (
+                <SquareCheck
+                  size={FontSize.title}
+                  color={Colors.surface}
+                  fill={Colors.blue}
+                />
               ) : (
-                <Plus size={FontSize.title} color={Colors.blue} />
+                <Square size={FontSize.title} color={Colors.blue} />
               )}
-              <AppText
-                style={[
-                  styles.buttonLabel,
-                  isInSelectedDay && styles.removeLabel,
-                ]}
-              >
-                {isInSelectedDay
-                  ? `${selectedDay}일차에서 제거`
-                  : `${selectedDay}일차에 추가`}
-              </AppText>
             </View>
           )}
         </Pressable>
@@ -146,20 +137,11 @@ const styles = StyleSheet.create({
   },
   button: {
     minHeight: 40,
-    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: Spacing.xs,
     paddingHorizontal: Spacing.sm + Spacing.xs,
     borderRadius: Radius.sm,
     backgroundColor: Colors.lightBlue,
   },
-  buttonLabel: {
-    fontSize: FontSize.body,
-    fontWeight: '600',
-    color: Colors.blue,
-  },
-  removeButton: { backgroundColor: Colors.borderLight },
-  removeLabel: { color: Colors.textSecondary },
   pressed: { opacity: 0.6 },
 });
