@@ -30,6 +30,7 @@ import {
 import {
   getCourseDays,
   useAddCoursePlaces,
+  useIsAddingCoursePlaces,
   useCourses,
 } from '@/hooks/use-course';
 import { usePlaces } from '@/hooks/use-place';
@@ -53,9 +54,9 @@ export default function CourseAddScreen() {
     refetch: refetchCourses,
   } = useCourses(Number(tripId));
   const course = courses?.find(item => item.day === Number(day));
-  const { mutate: addCoursePlaces, isPending: isAdding } = useAddCoursePlaces(
-    Number(tripId),
-  );
+  const { mutate: addCoursePlaces } = useAddCoursePlaces(Number(tripId));
+  // 다른 화면에서 담는 중이어도 막습니다.
+  const isAdding = useIsAddingCoursePlaces(Number(tripId));
   const [keyword, setKeyword] = useState('');
   const [searchedKeyword, setSearchedKeyword] = useState('');
   const [filter, setFilter] = useState<PlaceFilter>('ALL');

@@ -36,6 +36,7 @@ import { Colors, FontSize, Spacing } from '@/constants/theme';
 import {
   getCourseDays,
   useAddCoursePlaces,
+  useIsAddingCoursePlaces,
   useCourses,
   useRefetchCourses,
   useUpdateCourse,
@@ -97,8 +98,9 @@ export default function CourseScreen() {
   const [unpinnedPlaceIds, setUnpinnedPlaceIds] = useState<number[]>([]);
   // 북마크 줄의 [일정 추가]를 눌러 담을 일차를 고르는 중인 장소
   const [pickingPlace, setPickingPlace] = useState<Place | null>(null);
-  const { mutate: addCoursePlaces, isPending: isAddingPlace } =
-    useAddCoursePlaces(Number(tripId));
+  const { mutate: addCoursePlaces } = useAddCoursePlaces(Number(tripId));
+  // 다른 화면(장소 상세 등)에서 담는 중이어도 막습니다.
+  const isAddingPlace = useIsAddingCoursePlaces(Number(tripId));
   // [다시 불러오기]를 기다리는 수정 회차. 회차로 기억해야, 기다리는 사이
   // 나갔다 와서 새로 시작한 초안은 잠기지 않습니다.
   const [reloadingSessionId, setReloadingSessionId] = useState<number | null>(

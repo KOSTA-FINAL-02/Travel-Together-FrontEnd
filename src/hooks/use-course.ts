@@ -1,4 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  useIsMutating,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 
 import { ApiError } from '@/api/client';
 import {
@@ -119,17 +124,34 @@ export function useUpdateCourse(tripId: number) {
 
 type AddCoursePlacesVariables = { courseId: number; placeIds: number[] };
 
+/** 장소 추가 요청의 이름표. 여행별로 나눕니다. */
+function getAddCoursePlacesMutationKey(tripId: number) {
+  return ['course', 'add', tripId];
+}
+
+/**
+ * 이 여행에서 장소 추가 요청이 하나라도 진행 중이면 true 입니다.
+ * 코스 화면 북마크 탭, 일정 추가 화면, 장소 상세가 각자 요청을 보내므로
+ * 화면별 isPending 대신 이 값으로 막아야, 한 화면에서 담는 중에 다른 화면에서 또 담지 못합니다.
+ */
+export function useIsAddingCoursePlaces(tripId: number) {
+  return (
+    useIsMutating({ mutationKey: getAddCoursePlacesMutationKey(tripId) }) > 0
+  );
+}
+
 /**
  * 일차에 장소들을 한 번에 추가합니다(고른 순서대로 그 일차 DINNER 끝).
  * 한 곳만 담을 때도 placeIds 에 하나만 넣어 부릅니다.
  * 성공하면 응답(추가된 그 일차)을 캐시에 바로 넣어 일차 목록과 담긴 일차 배지가 함께 바뀝니다.
- * 실패는 에러로 던집니다. 요청 중에는 isPending 으로 버튼을 막아 두 번 담기지 않게 합니다.
+ * 실패는 에러로 던집니다. 요청 중에는 useIsAddingCoursePlaces 로 버튼을 막아 두 번 담기지 않게 합니다.
  */
 export function useAddCoursePlaces(tripId: number) {
   const queryClient = useQueryClient();
   const queryKey = ['course', tripId];
 
   return useMutation({
+    mutationKey: getAddCoursePlacesMutationKey(tripId),
     mutationFn: ({ courseId, placeIds }: AddCoursePlacesVariables) =>
       addCoursePlaces(tripId, courseId, { place_ids: placeIds }),
     onSuccess: added => {

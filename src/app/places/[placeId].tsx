@@ -16,6 +16,7 @@ import { Colors, FontSize, Radius, Shadow, Spacing } from '@/constants/theme';
 import {
   getCourseDays,
   useAddCoursePlaces,
+  useIsAddingCoursePlaces,
   useCourses,
 } from '@/hooks/use-course';
 import { usePlaces } from '@/hooks/use-place';
@@ -46,9 +47,9 @@ export default function PlaceScreen() {
   const { places, toggleBookmark } = usePlaces();
   // 담긴 일차와 담을 일차는 코스 데이터에서 가져옵니다. (tripId 가 없으면 조회하지 않습니다)
   const { data: courses } = useCourses(Number(tripId));
-  const { mutate: addCoursePlaces, isPending: isAdding } = useAddCoursePlaces(
-    Number(tripId),
-  );
+  const { mutate: addCoursePlaces } = useAddCoursePlaces(Number(tripId));
+  // 북마크 탭 등 다른 화면에서 담는 중이어도 막습니다.
+  const isAdding = useIsAddingCoursePlaces(Number(tripId));
   const selectedPlaceIds = useCourseAddStore(state => state.selectedPlaceIds);
   const toggleSelected = useCourseAddStore(state => state.toggleSelected);
   const place = places.find(item => item.place_id === Number(placeId));
