@@ -19,6 +19,8 @@ type AddPlaceItemProps = {
   /** 체크박스로 골랐으면 true */
   isSelected: boolean;
   isBookmarked: boolean;
+  /** true 면(담는 중) 줄 안의 버튼을 모두 막습니다. */
+  isDisabled: boolean;
   onPress: () => void;
   onToggleSelect: () => void;
   onToggleBookmark: () => void;
@@ -36,6 +38,7 @@ export function AddPlaceItem({
   isSelectable,
   isSelected,
   isBookmarked,
+  isDisabled,
   onPress,
   onToggleSelect,
   onToggleBookmark,
@@ -46,9 +49,10 @@ export function AddPlaceItem({
         <Pressable
           accessibilityRole="checkbox"
           accessibilityLabel={`${name} 선택`}
-          accessibilityState={{ checked: isSelected }}
+          accessibilityState={{ checked: isSelected, disabled: isDisabled }}
           // 상자 없이 체크박스만 보이므로, 손가락이 닿는 영역은 넉넉히 둡니다.
           hitSlop={Spacing.sm}
+          disabled={isDisabled}
           onPress={onToggleSelect}
         >
           {({ pressed }) => (
@@ -69,7 +73,9 @@ export function AddPlaceItem({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${name} 상세 보기`}
+        accessibilityState={{ disabled: isDisabled }}
         style={styles.info}
+        disabled={isDisabled}
         onPress={onPress}
       >
         <View style={styles.titleRow}>
@@ -90,7 +96,8 @@ export function AddPlaceItem({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={isBookmarked ? '북마크 해제' : '북마크'}
-        accessibilityState={{ selected: isBookmarked }}
+        accessibilityState={{ selected: isBookmarked, disabled: isDisabled }}
+        disabled={isDisabled}
         onPress={onToggleBookmark}
       >
         {({ pressed }) => (

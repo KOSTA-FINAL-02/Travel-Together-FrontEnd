@@ -107,6 +107,9 @@ export default function CourseAddScreen() {
   }
 
   function handlePressPlace(placeId: string) {
+    // 담는 중에는 상세로 가지 않습니다. 상세의 [선택하기]가 보내는 중인 목록을 바꾸고,
+    // 성공 후 router.back()이 이 화면 대신 상세를 닫게 되기 때문입니다.
+    if (isAdding) return;
     router.push({
       pathname: '/places/[placeId]',
       // 일차로 들어왔으면 장소 상세에 [선택하기]가, 아니면(북마크만 하는 화면) 추가 버튼이 없습니다.
@@ -185,6 +188,7 @@ export default function CourseAddScreen() {
               isSelectable={isSelectable}
               isSelected={selectedPlaceIds.includes(item.place_id)}
               isBookmarked={item.is_bookmarked}
+              isDisabled={isAdding}
               onPress={() => handlePressPlace(String(item.place_id))}
               onToggleSelect={() => toggleSelected(item.place_id)}
               onToggleBookmark={() => toggleBookmark(item.place_id)}
