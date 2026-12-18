@@ -33,7 +33,5 @@ export type Place = {
   /** 요일별 운영 시간 한 줄씩. 정보가 없으면 빈 배열 */
   opening_hours: string[];
   is_bookmarked: boolean;
-  /** 코스에 담긴 일차들(오름차순). 담기지 않았으면 빈 배열 */
-  days: number[];
   reviews: Review[];
 };

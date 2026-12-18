@@ -239,7 +239,8 @@ export default function CourseScreen() {
       params: {
         placeId: String(placeId),
         tripId,
-        ...(selectedCourse && { day: String(selectedCourse.day) }),
+        // 북마크에서 열면 장소 상세에 [일정 추가](일차 고르기)가 있고, 일차 탭에서 열면 없습니다.
+        ...(selectedCourse === null && { from: 'bookmark' }),
       },
     });
   }

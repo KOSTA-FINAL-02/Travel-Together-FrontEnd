@@ -1,6 +1,6 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { ChevronDown, Search } from 'lucide-react-native';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Alert,
   FlatList,
@@ -33,6 +33,7 @@ import {
   useCourses,
 } from '@/hooks/use-course';
 import { usePlaces } from '@/hooks/use-place';
+import { useCourseAddStore } from '@/stores/course-add-store';
 import type { Place } from '@/types/place';
 
 export default function CourseAddScreen() {
@@ -59,7 +60,17 @@ export default function CourseAddScreen() {
   const [searchedKeyword, setSearchedKeyword] = useState('');
   const [filter, setFilter] = useState<PlaceFilter>('ALL');
   // 고른 장소들(고른 순서대로 담깁니다). 검색어·필터를 바꿔도 유지합니다.
-  const [selectedPlaceIds, setSelectedPlaceIds] = useState<number[]>([]);
+  // 이 화면에서 연 장소 상세의 [선택하기]도 같은 목록을 바꾸므로 store 에 둡니다.
+  const selectedPlaceIds = useCourseAddStore(state => state.selectedPlaceIds);
+  const toggleSelected = useCourseAddStore(state => state.toggleSelected);
+  const clearSelected = useCourseAddStore(state => state.clearSelected);
+
+  // 열릴 때와 닫힐 때 비워 지난번 선택이 남지 않게 합니다.
+  // (장소 상세는 이 화면 위에 열리므로 다녀와도 닫힌 것이 아니라 선택이 유지됩니다)
+  useEffect(() => {
+    clearSelected();
+    return clearSelected;
+  }, [clearSelected]);
 
   const visiblePlaces = places.filter(
     place =>
@@ -76,14 +87,6 @@ export default function CourseAddScreen() {
 
   function handleSearch() {
     setSearchedKeyword(keyword.trim());
-  }
-
-  function handleToggleSelect(placeId: number) {
-    setSelectedPlaceIds(ids =>
-      ids.includes(placeId)
-        ? ids.filter(id => id !== placeId)
-        : [...ids, placeId],
-    );
   }
 
   /** 고른 장소들을 그 일차 저녁 끝에 한 번에 담고, 성공하면 코스 화면으로 돌아갑니다. */
@@ -106,7 +109,8 @@ export default function CourseAddScreen() {
   function handlePressPlace(placeId: string) {
     router.push({
       pathname: '/places/[placeId]',
-      params: { placeId, tripId, ...(day && { day }) },
+      // 일차로 들어왔으면 장소 상세에 [선택하기]가, 아니면(북마크만 하는 화면) 추가 버튼이 없습니다.
+      params: { placeId, tripId, ...(isSelectable && { from: 'add' }) },
     });
   }
 
@@ -182,7 +186,7 @@ export default function CourseAddScreen() {
               isSelected={selectedPlaceIds.includes(item.place_id)}
               isBookmarked={item.is_bookmarked}
               onPress={() => handlePressPlace(String(item.place_id))}
-              onToggleSelect={() => handleToggleSelect(item.place_id)}
+              onToggleSelect={() => toggleSelected(item.place_id)}
               onToggleBookmark={() => toggleBookmark(item.place_id)}
             />
           )}

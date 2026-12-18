@@ -25,7 +25,7 @@ type AddPlaceItemProps = {
 };
 
 /**
- * 일정 추가 목록의 한 줄: 장소 정보, 체크박스(일차가 있을 때만), 북마크 핀.
+ * 일정 추가 목록의 한 줄: 체크박스(일차가 있을 때만, 왼쪽), 장소 정보, 북마크 핀.
  * 이미 담긴 장소도 다시 고를 수 있습니다(같은 날 중복 허용).
  */
 export function AddPlaceItem({
@@ -42,6 +42,30 @@ export function AddPlaceItem({
 }: AddPlaceItemProps) {
   return (
     <View style={styles.row}>
+      {isSelectable && (
+        <Pressable
+          accessibilityRole="checkbox"
+          accessibilityLabel={`${name} 선택`}
+          accessibilityState={{ checked: isSelected }}
+          // 상자 없이 체크박스만 보이므로, 손가락이 닿는 영역은 넉넉히 둡니다.
+          hitSlop={Spacing.sm}
+          onPress={onToggleSelect}
+        >
+          {({ pressed }) => (
+            <View style={pressed && styles.pressed}>
+              {isSelected ? (
+                <SquareCheck
+                  size={FontSize.lg}
+                  color={Colors.surface}
+                  fill={Colors.blue}
+                />
+              ) : (
+                <Square size={FontSize.lg} color={Colors.textHint} />
+              )}
+            </View>
+          )}
+        </Pressable>
+      )}
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${name} 상세 보기`}
@@ -63,28 +87,6 @@ export function AddPlaceItem({
           {address}
         </AppText>
       </Pressable>
-      {isSelectable && (
-        <Pressable
-          accessibilityRole="checkbox"
-          accessibilityLabel={`${name} 선택`}
-          accessibilityState={{ checked: isSelected }}
-          onPress={onToggleSelect}
-        >
-          {({ pressed }) => (
-            <View style={[styles.button, pressed && styles.pressed]}>
-              {isSelected ? (
-                <SquareCheck
-                  size={FontSize.title}
-                  color={Colors.surface}
-                  fill={Colors.blue}
-                />
-              ) : (
-                <Square size={FontSize.title} color={Colors.blue} />
-              )}
-            </View>
-          )}
-        </Pressable>
-      )}
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={isBookmarked ? '북마크 해제' : '북마크'}

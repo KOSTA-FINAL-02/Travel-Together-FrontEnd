@@ -16,7 +16,6 @@ export const MOCK_PLACES: Place[] = [
     image_url: null,
     opening_hours: ['월 09:00 - 18:00', '화 09:00 - 18:00'],
     is_bookmarked: false,
-    days: [1],
     reviews: [
       {
         review_id: 1,
@@ -45,7 +44,6 @@ export const MOCK_PLACES: Place[] = [
     image_url: null,
     opening_hours: ['매일 09:00 - 19:00'],
     is_bookmarked: true,
-    days: [1],
     reviews: [],
   },
   {
@@ -59,7 +57,6 @@ export const MOCK_PLACES: Place[] = [
     image_url: null,
     opening_hours: ['매일 09:30 - 16:30'],
     is_bookmarked: false,
-    days: [1],
     reviews: [],
   },
   {
@@ -73,7 +70,6 @@ export const MOCK_PLACES: Place[] = [
     image_url: null,
     opening_hours: [],
     is_bookmarked: true,
-    days: [1],
     reviews: [],
   },
   {
@@ -87,7 +83,6 @@ export const MOCK_PLACES: Place[] = [
     image_url: null,
     opening_hours: ['매일 10:00 - 17:00'],
     is_bookmarked: false,
-    days: [2],
     reviews: [],
   },
   {
@@ -101,7 +96,6 @@ export const MOCK_PLACES: Place[] = [
     image_url: null,
     opening_hours: ['월 11:00 - 20:00', '화 11:00 - 20:00'],
     is_bookmarked: false,
-    days: [2],
     reviews: [],
   },
 ];
