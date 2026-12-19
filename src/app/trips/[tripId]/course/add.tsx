@@ -34,8 +34,14 @@ import {
   useCourses,
 } from '@/hooks/use-course';
 import { usePlaces } from '@/hooks/use-place';
-import { useCourseAddStore } from '@/stores/course-add-store';
+import {
+  createSelectionId,
+  useCourseAddStore,
+} from '@/stores/course-add-store';
 import type { Place } from '@/types/place';
+
+/** 칸이 아직 없을 때(첫 화면 그리기) 쓰는 빈 목록. 매번 새 배열을 만들면 다시 그리기가 반복됩니다. */
+const NO_SELECTION: number[] = [];
 
 export default function CourseAddScreen() {
   // day 는 일차를 고르고 들어온 경우에만 있습니다. 그때는 장소를 여러 개 골라 그 일차에 한 번에 담습니다.
@@ -61,17 +67,20 @@ export default function CourseAddScreen() {
   const [searchedKeyword, setSearchedKeyword] = useState('');
   const [filter, setFilter] = useState<PlaceFilter>('ALL');
   // 고른 장소들(고른 순서대로 담깁니다). 검색어·필터를 바꿔도 유지합니다.
-  // 이 화면에서 연 장소 상세의 [선택하기]도 같은 목록을 바꾸므로 store 에 둡니다.
-  const selectedPlaceIds = useCourseAddStore(state => state.selectedPlaceIds);
+  // 이 화면에서 연 장소 상세의 [선택하기]도 같은 목록을 바꾸므로 store 의 이 화면 칸에 둡니다.
+  const [selectionId] = useState(createSelectionId);
+  const selectedPlaceIds =
+    useCourseAddStore(state => state.selections[selectionId]) ?? NO_SELECTION;
   const toggleSelected = useCourseAddStore(state => state.toggleSelected);
-  const clearSelected = useCourseAddStore(state => state.clearSelected);
+  const openSelection = useCourseAddStore(state => state.openSelection);
+  const closeSelection = useCourseAddStore(state => state.closeSelection);
 
-  // 열릴 때와 닫힐 때 비워 지난번 선택이 남지 않게 합니다.
-  // (장소 상세는 이 화면 위에 열리므로 다녀와도 닫힌 것이 아니라 선택이 유지됩니다)
+  // 열릴 때 이 화면의 칸을 만들고, 닫힐 때 그 칸만 지웁니다. (다른 일정 추가 화면의 선택은 그대로)
+  // 장소 상세는 이 화면 위에 열리므로 다녀와도 닫힌 것이 아니라 선택이 유지됩니다.
   useEffect(() => {
-    clearSelected();
-    return clearSelected;
-  }, [clearSelected]);
+    openSelection(selectionId);
+    return () => closeSelection(selectionId);
+  }, [selectionId, openSelection, closeSelection]);
 
   const visiblePlaces = places.filter(
     place =>
@@ -114,7 +123,12 @@ export default function CourseAddScreen() {
     router.push({
       pathname: '/places/[placeId]',
       // 일차로 들어왔으면 장소 상세에 [선택하기]가, 아니면(북마크만 하는 화면) 추가 버튼이 없습니다.
-      params: { placeId, tripId, ...(isSelectable && { from: 'add' }) },
+      // [선택하기]가 이 화면의 칸을 바꾸도록 칸 이름도 넘깁니다.
+      params: {
+        placeId,
+        tripId,
+        ...(isSelectable && { from: 'add', selectionId }),
+      },
     });
   }
 
@@ -191,7 +205,7 @@ export default function CourseAddScreen() {
               isBookmarked={item.is_bookmarked}
               isDisabled={isAdding}
               onPress={() => handlePressPlace(String(item.place_id))}
-              onToggleSelect={() => toggleSelected(item.place_id)}
+              onToggleSelect={() => toggleSelected(selectionId, item.place_id)}
               onToggleBookmark={() => toggleBookmark(item.place_id)}
             />
           )}

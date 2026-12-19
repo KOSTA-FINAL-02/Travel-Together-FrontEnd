@@ -37,12 +37,14 @@ export default function PlaceScreen() {
   // tripId 가 있으면 여행 안에서 들어온 것입니다. 없으면(마이페이지·지도 탭 등) 정보와 리뷰만 보여 줍니다.
   // from: 어느 화면에서 열었는지. 일정에 담는 버튼이 달라집니다.
   //  - 'bookmark'(코스 화면 북마크): [일정 추가] → 일차 고르기 → 바로 담기
-  //  - 'add'(일정 추가 화면, 일차로 들어옴): [선택하기] → 그 화면의 체크와 같은 목록
+  //  - 'add'(일정 추가 화면, 일차로 들어옴): [선택하기] → 그 화면(selectionId 칸)의 체크와 같은 목록.
+  //    칸이 없으면(일정 추가 화면이 닫혔거나 주소로 바로 열림) 고를 곳이 없으므로 버튼을 숨깁니다.
   //  - 없음(코스 일차 탭 등): 담는 버튼 없음
-  const { placeId, tripId, from } = useLocalSearchParams<{
+  const { placeId, tripId, from, selectionId } = useLocalSearchParams<{
     placeId: string;
     tripId?: string;
     from?: 'bookmark' | 'add';
+    selectionId?: string;
   }>();
   const { places, toggleBookmark } = usePlaces();
   // 담긴 일차와 담을 일차는 코스 데이터에서 가져옵니다. (tripId 가 없으면 조회하지 않습니다)
@@ -50,7 +52,10 @@ export default function PlaceScreen() {
   const { mutate: addCoursePlaces } = useAddCoursePlaces(Number(tripId));
   // 북마크 탭 등 다른 화면에서 담는 중이어도 막습니다.
   const isAdding = useIsAddingCoursePlaces(Number(tripId));
-  const selectedPlaceIds = useCourseAddStore(state => state.selectedPlaceIds);
+  // 칸이 없으면 undefined 입니다.
+  const selectedPlaceIds = useCourseAddStore(state =>
+    selectionId === undefined ? undefined : state.selections[selectionId],
+  );
   const toggleSelected = useCourseAddStore(state => state.toggleSelected);
   const place = places.find(item => item.place_id === Number(placeId));
   const [addedReviews, setAddedReviews] = useState<Review[]>([]);
@@ -70,7 +75,7 @@ export default function PlaceScreen() {
   const reviews = [...addedReviews, ...place.reviews];
   const { place_id, is_bookmarked: isBookmarked } = place;
   const days = courses === undefined ? [] : getCourseDays(courses, place_id);
-  const isSelected = selectedPlaceIds.includes(place_id);
+  const isSelected = selectedPlaceIds?.includes(place_id) ?? false;
 
   /** 일차 고르기 창의 [담기]: 그 일차 저녁 끝에 바로 담습니다. */
   function handlePickDay(day: number) {
@@ -212,17 +217,20 @@ export default function PlaceScreen() {
                   />
                 </View>
               )}
-              {from === 'add' && (
-                <View style={styles.footerButton}>
-                  <Button
-                    title={isSelected ? '선택 해제' : '선택하기'}
-                    variant={isSelected ? 'muted' : 'primary'}
-                    size="lg"
-                    accessibilityState={{ selected: isSelected }}
-                    onPress={() => toggleSelected(place_id)}
-                  />
-                </View>
-              )}
+              {/* 일정 추가 화면의 칸이 살아 있을 때만: 고른 결과를 담을 화면이 있어야 합니다. */}
+              {from === 'add' &&
+                selectionId !== undefined &&
+                selectedPlaceIds !== undefined && (
+                  <View style={styles.footerButton}>
+                    <Button
+                      title={isSelected ? '선택 해제' : '선택하기'}
+                      variant={isSelected ? 'muted' : 'primary'}
+                      size="lg"
+                      accessibilityState={{ selected: isSelected }}
+                      onPress={() => toggleSelected(selectionId, place_id)}
+                    />
+                  </View>
+                )}
             </View>
           </View>
         )}
