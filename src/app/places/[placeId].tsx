@@ -1,10 +1,9 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { ChevronLeft, Pin } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { MOCK_TRIP_DAYS } from '@/api/place.mock';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { DayPickerSheet } from '@/components/day-picker-sheet';
@@ -14,7 +13,14 @@ import { ReviewItem } from '@/components/place/review-item';
 import { ReviewSheet } from '@/components/place/review-sheet';
 import { PlaceMap } from '@/components/place-map';
 import { Colors, FontSize, Radius, Shadow, Spacing } from '@/constants/theme';
+import {
+  getCourseDays,
+  useAddCoursePlaces,
+  useIsAddingCoursePlaces,
+  useCourses,
+} from '@/hooks/use-course';
 import { usePlaces } from '@/hooks/use-place';
+import { getSelection, useCourseAddStore } from '@/stores/course-add-store';
 import type { CategoryCode, Review } from '@/types/place';
 
 const CATEGORY_LABELS: Record<CategoryCode, string> = {
@@ -28,14 +34,31 @@ const CATEGORY_LABELS: Record<CategoryCode, string> = {
 };
 
 export default function PlaceScreen() {
-  // tripId 가 있으면 여행 안에서 들어온 것입니다. 없으면(내 리뷰 등) 정보와 리뷰만 보여 줍니다.
-  // day: 일차를 고르고 들어온 경우(코스, 일정 추가)
-  const { placeId, tripId, day } = useLocalSearchParams<{
+  // tripId 가 있으면 여행 안에서 들어온 것입니다. 없으면(마이페이지·지도 탭 등) 정보와 리뷰만 보여 줍니다.
+  // from: 어느 화면에서 열었는지. 일정에 담는 버튼이 달라집니다.
+  //  - 'bookmark'(코스 화면 북마크): [일정 추가] → 일차 고르기 → 바로 담기
+  //  - 'add'(일정 추가 화면, 일차로 들어옴): [선택하기] → 그 화면(selectionId 칸)의 체크와 같은 목록.
+  //    칸이 없으면(일정 추가 화면이 닫혔거나 주소로 바로 열림) 고를 곳이 없으므로 버튼을 숨깁니다.
+  //  - 없음(코스 일차 탭 등): 담는 버튼 없음
+  const { placeId, tripId, from, selectionId } = useLocalSearchParams<{
     placeId: string;
     tripId?: string;
-    day?: string;
+    from?: 'bookmark' | 'add';
+    selectionId?: string;
   }>();
-  const { places, addDay, removeDay, toggleBookmark } = usePlaces();
+  const { places, toggleBookmark } = usePlaces();
+  // 담긴 일차와 담을 일차는 코스 데이터에서 가져옵니다. (tripId 가 없으면 조회하지 않습니다)
+  const { data: courses } = useCourses(Number(tripId));
+  const { mutate: addCoursePlaces } = useAddCoursePlaces(Number(tripId));
+  // 북마크 탭 등 다른 화면에서 담는 중이어도 막습니다.
+  const isAdding = useIsAddingCoursePlaces(Number(tripId));
+  // 칸이 없으면 undefined 입니다.
+  const selectedPlaceIds = useCourseAddStore(state =>
+    selectionId === undefined
+      ? undefined
+      : getSelection(state.selections, selectionId),
+  );
+  const toggleSelected = useCourseAddStore(state => state.toggleSelected);
   const place = places.find(item => item.place_id === Number(placeId));
   const [addedReviews, setAddedReviews] = useState<Review[]>([]);
   const [openSheet, setOpenSheet] = useState<'REVIEW' | 'VOTE' | 'DAY' | null>(
@@ -52,19 +75,23 @@ export default function PlaceScreen() {
   }
 
   const reviews = [...addedReviews, ...place.reviews];
-  const { place_id, days, is_bookmarked: isBookmarked } = place;
-  const isInSelectedDay = days.includes(Number(day));
+  const { place_id, is_bookmarked: isBookmarked } = place;
+  const days = courses === undefined ? [] : getCourseDays(courses, place_id);
+  const isSelected = selectedPlaceIds?.includes(place_id) ?? false;
 
-  function handleAdd() {
-    if (day) {
-      addDay(place_id, Number(day));
-    } else {
-      setOpenSheet('DAY');
-    }
-  }
-
-  function handleRemove() {
-    removeDay(place_id, Number(day));
+  /** 일차 고르기 창의 [담기]: 그 일차 저녁 끝에 바로 담습니다. */
+  function handlePickDay(day: number) {
+    setOpenSheet(null);
+    const course = courses?.find(item => item.day === day);
+    // 담는 중에 한 번 더 눌려도 두 번 담기지 않게 합니다.
+    if (course === undefined || isAdding) return;
+    addCoursePlaces(
+      { courseId: course.course_id, placeIds: [place_id] },
+      {
+        onError: () =>
+          Alert.alert('일정에 담지 못했어요', '잠시 후 다시 시도해 주세요.'),
+      },
+    );
   }
 
   function handleSubmitReview(content: string, chips: string[]) {
@@ -181,20 +208,31 @@ export default function PlaceScreen() {
                   onPress={() => setOpenSheet('VOTE')}
                 />
               </View>
-              <View style={styles.footerButton}>
-                <Button
-                  title={
-                    !day
-                      ? '일정 추가'
-                      : isInSelectedDay
-                        ? `${day}일차에서 제거`
-                        : `${day}일차에 추가`
-                  }
-                  variant={isInSelectedDay ? 'muted' : 'primary'}
-                  size="lg"
-                  onPress={isInSelectedDay ? handleRemove : handleAdd}
-                />
-              </View>
+              {from === 'bookmark' && (
+                <View style={styles.footerButton}>
+                  <Button
+                    title={isAdding ? '담는 중…' : '일정 추가'}
+                    size="lg"
+                    // 코스를 받기 전에는 고를 일차를 모릅니다.
+                    disabled={courses === undefined || isAdding}
+                    onPress={() => setOpenSheet('DAY')}
+                  />
+                </View>
+              )}
+              {/* 일정 추가 화면의 칸이 살아 있을 때만: 고른 결과를 담을 화면이 있어야 합니다. */}
+              {from === 'add' &&
+                selectionId !== undefined &&
+                selectedPlaceIds !== undefined && (
+                  <View style={styles.footerButton}>
+                    <Button
+                      title={isSelected ? '선택 해제' : '선택하기'}
+                      variant={isSelected ? 'muted' : 'primary'}
+                      size="lg"
+                      accessibilityState={{ selected: isSelected }}
+                      onPress={() => toggleSelected(selectionId, place_id)}
+                    />
+                  </View>
+                )}
             </View>
           </View>
         )}
@@ -225,14 +263,13 @@ export default function PlaceScreen() {
           onClose={() => setOpenSheet(null)}
         />
       )}
-      {openSheet === 'DAY' && (
+      {openSheet === 'DAY' && courses !== undefined && (
+        // 같은 날 같은 장소를 여러 번 담을 수 있으므로 이미 담긴 일차도 고를 수 있습니다.
         <DayPickerSheet
           placeName={place.place_name}
-          days={MOCK_TRIP_DAYS.filter(item => !days.includes(item))}
-          onSubmit={picked => {
-            addDay(place_id, picked);
-            setOpenSheet(null);
-          }}
+          days={courses.map(course => course.day)}
+          addedDays={days}
+          onSubmit={handlePickDay}
           onClose={() => setOpenSheet(null)}
         />
       )}

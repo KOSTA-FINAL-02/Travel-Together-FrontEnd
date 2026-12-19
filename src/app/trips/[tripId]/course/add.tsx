@@ -1,6 +1,6 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { ChevronDown, Search } from 'lucide-react-native';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Alert,
   FlatList,
@@ -30,10 +30,19 @@ import {
 import {
   getCourseDays,
   useAddCoursePlaces,
+  useIsAddingCoursePlaces,
   useCourses,
 } from '@/hooks/use-course';
 import { usePlaces } from '@/hooks/use-place';
+import {
+  createSelectionId,
+  getSelection,
+  useCourseAddStore,
+} from '@/stores/course-add-store';
 import type { Place } from '@/types/place';
+
+/** 칸이 아직 없을 때(첫 화면 그리기) 쓰는 빈 목록. 매번 새 배열을 만들면 다시 그리기가 반복됩니다. */
+const NO_SELECTION: number[] = [];
 
 export default function CourseAddScreen() {
   // day 는 일차를 고르고 들어온 경우에만 있습니다. 그때는 장소를 여러 개 골라 그 일차에 한 번에 담습니다.
@@ -52,14 +61,28 @@ export default function CourseAddScreen() {
     refetch: refetchCourses,
   } = useCourses(Number(tripId));
   const course = courses?.find(item => item.day === Number(day));
-  const { mutate: addCoursePlaces, isPending: isAdding } = useAddCoursePlaces(
-    Number(tripId),
-  );
+  const { mutate: addCoursePlaces } = useAddCoursePlaces(Number(tripId));
+  // 다른 화면에서 담는 중이어도 막습니다.
+  const isAdding = useIsAddingCoursePlaces(Number(tripId));
   const [keyword, setKeyword] = useState('');
   const [searchedKeyword, setSearchedKeyword] = useState('');
   const [filter, setFilter] = useState<PlaceFilter>('ALL');
   // 고른 장소들(고른 순서대로 담깁니다). 검색어·필터를 바꿔도 유지합니다.
-  const [selectedPlaceIds, setSelectedPlaceIds] = useState<number[]>([]);
+  // 이 화면에서 연 장소 상세의 [선택하기]도 같은 목록을 바꾸므로 store 의 이 화면 칸에 둡니다.
+  const [selectionId] = useState(createSelectionId);
+  const selectedPlaceIds =
+    useCourseAddStore(state => getSelection(state.selections, selectionId)) ??
+    NO_SELECTION;
+  const toggleSelected = useCourseAddStore(state => state.toggleSelected);
+  const openSelection = useCourseAddStore(state => state.openSelection);
+  const closeSelection = useCourseAddStore(state => state.closeSelection);
+
+  // 열릴 때 이 화면의 칸을 만들고, 닫힐 때 그 칸만 지웁니다. (다른 일정 추가 화면의 선택은 그대로)
+  // 장소 상세는 이 화면 위에 열리므로 다녀와도 닫힌 것이 아니라 선택이 유지됩니다.
+  useEffect(() => {
+    openSelection(selectionId);
+    return () => closeSelection(selectionId);
+  }, [selectionId, openSelection, closeSelection]);
 
   const visiblePlaces = places.filter(
     place =>
@@ -76,14 +99,6 @@ export default function CourseAddScreen() {
 
   function handleSearch() {
     setSearchedKeyword(keyword.trim());
-  }
-
-  function handleToggleSelect(placeId: number) {
-    setSelectedPlaceIds(ids =>
-      ids.includes(placeId)
-        ? ids.filter(id => id !== placeId)
-        : [...ids, placeId],
-    );
   }
 
   /** 고른 장소들을 그 일차 저녁 끝에 한 번에 담고, 성공하면 코스 화면으로 돌아갑니다. */
@@ -104,9 +119,18 @@ export default function CourseAddScreen() {
   }
 
   function handlePressPlace(placeId: string) {
+    // 담는 중에는 상세로 가지 않습니다. 상세의 [선택하기]가 보내는 중인 목록을 바꾸고,
+    // 성공 후 router.back()이 이 화면 대신 상세를 닫게 되기 때문입니다.
+    if (isAdding) return;
     router.push({
       pathname: '/places/[placeId]',
-      params: { placeId, tripId, ...(day && { day }) },
+      // 일차로 들어왔으면 장소 상세에 [선택하기]가, 아니면(북마크만 하는 화면) 추가 버튼이 없습니다.
+      // [선택하기]가 이 화면의 칸을 바꾸도록 칸 이름도 넘깁니다.
+      params: {
+        placeId,
+        tripId,
+        ...(isSelectable && { from: 'add', selectionId }),
+      },
     });
   }
 
@@ -181,8 +205,9 @@ export default function CourseAddScreen() {
               isSelectable={isSelectable}
               isSelected={selectedPlaceIds.includes(item.place_id)}
               isBookmarked={item.is_bookmarked}
+              isDisabled={isAdding}
               onPress={() => handlePressPlace(String(item.place_id))}
-              onToggleSelect={() => handleToggleSelect(item.place_id)}
+              onToggleSelect={() => toggleSelected(selectionId, item.place_id)}
               onToggleBookmark={() => toggleBookmark(item.place_id)}
             />
           )}

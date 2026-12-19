@@ -16,9 +16,10 @@ export function useRegions() {
 }
 
 /**
- * 일정 추가 목록과 장소 상세가 함께 보는 장소 상태입니다.
- * API 가 없는 동안은 쿼리 캐시가 서버 역할을 해서, 바꾼 값이 두 화면에 같이 보입니다.
- * API 가 생기면 queryFn 은 조회 함수로, 아래 변경 함수들은 useMutation 으로 바꿉니다.
+ * 코스 화면(북마크)·일정 추가 목록·장소 상세가 함께 보는 장소 상태입니다.
+ * API 가 없는 동안은 쿼리 캐시가 서버 역할을 해서, 바꾼 값이 화면들에 같이 보입니다.
+ * API 가 생기면 queryFn 은 조회 함수로, 아래 변경 함수(북마크)는 useMutation 으로 바꿉니다.
+ * 장소가 담긴 일차는 여행마다 다르므로 여기 두지 않고 코스 데이터로 계산합니다(getCourseDays).
  */
 export function usePlaces() {
   const queryClient = useQueryClient();
@@ -42,19 +43,6 @@ export function usePlaces() {
 
   return {
     places,
-    addDay(placeId: number, day: number) {
-      updatePlace(placeId, place =>
-        place.days.includes(day)
-          ? place
-          : { ...place, days: [...place.days, day].sort((a, b) => a - b) },
-      );
-    },
-    removeDay(placeId: number, day: number) {
-      updatePlace(placeId, place => ({
-        ...place,
-        days: place.days.filter(item => item !== day),
-      }));
-    },
     toggleBookmark(placeId: number) {
       updatePlace(placeId, place => ({
         ...place,
