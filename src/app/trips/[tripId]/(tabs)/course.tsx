@@ -82,7 +82,14 @@ const SECTION_ICONS: Record<CourseSection, typeof Sun> = {
 
 export default function CourseScreen() {
   const { tripId } = useLocalSearchParams<{ tripId: string }>();
-  const { data: courses, isPending, refetch } = useCourses(Number(tripId));
+  const {
+    data: courses,
+    isPending,
+    // 조회 중이거나, 받아 둔 목록은 있지만 마지막 조회가 실패했으면 최신 version 을 모릅니다.
+    isFetching: isFetchingCourses,
+    isRefetchError: isCoursesRefetchError,
+    refetch,
+  } = useCourses(Number(tripId));
   const { draft, startEditing, toggleDeleted, movePlace, stopEditing } =
     useCourseDraft(Number(tripId));
   const { mutate: saveCourse, isPending: isSaving } = useUpdateCourse(
@@ -101,6 +108,9 @@ export default function CourseScreen() {
   const { mutate: addCoursePlaces } = useAddCoursePlaces(Number(tripId));
   // 다른 화면(장소 상세 등)에서 담는 중이어도 막습니다.
   const isAddingPlace = useIsAddingCoursePlaces(Number(tripId));
+  // [일정 수정]은 담는 중이 아니고, 최신 코스를 받아 둔 상태(조회 중·조회 실패가 아님)에서만 시작합니다.
+  const canStartEditing =
+    !isAddingPlace && !isFetchingCourses && !isCoursesRefetchError;
   // [다시 불러오기]를 기다리는 수정 회차. 회차로 기억해야, 기다리는 사이
   // 나갔다 와서 새로 시작한 초안은 잠기지 않습니다.
   const [reloadingSessionId, setReloadingSessionId] = useState<number | null>(
@@ -255,9 +265,9 @@ export default function CourseScreen() {
   }
 
   function handleStartEditing(course: Course) {
-    // 장소를 담는 중에 시작하면, 추가 응답으로 version 이 올라 저장이 충돌로 거절되고
-    // 고친 내용이 사라집니다. 어느 화면에서 보낸 추가든 끝난 뒤에 시작합니다.
-    if (isAddingPlace) return;
+    // 장소를 담는 중이거나 최신 코스를 아직 못 받았으면, 옛 version 으로 초안이 시작돼
+    // 저장이 충돌로 거절되고 고친 내용이 사라집니다. 최신 코스를 받은 뒤에 시작합니다.
+    if (!canStartEditing) return;
     if (!startEditing(course)) {
       Alert.alert(
         '다른 화면에서 수정 중이에요',
@@ -456,11 +466,16 @@ export default function CourseScreen() {
               >
                 <Button title="일정 추가" variant="secondary" />
               </Link>
-              <Button
-                title="일정 수정"
-                disabled={isAddingPlace}
-                onPress={() => handleStartEditing(selectedCourse)}
-              />
+              {isCoursesRefetchError && !isFetchingCourses ? (
+                // 최신 코스를 받지 못했으면 수정 대신 다시 불러오기를 보입니다.
+                <Button title="다시 불러오기" onPress={() => void refetch()} />
+              ) : (
+                <Button
+                  title={isFetchingCourses ? '불러오는 중…' : '일정 수정'}
+                  disabled={!canStartEditing}
+                  onPress={() => handleStartEditing(selectedCourse)}
+                />
+              )}
             </PanelHeader>
             <SectionList
               style={styles.list}
