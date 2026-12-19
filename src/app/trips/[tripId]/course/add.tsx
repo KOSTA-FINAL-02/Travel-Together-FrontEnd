@@ -36,6 +36,7 @@ import {
 import { usePlaces } from '@/hooks/use-place';
 import {
   createSelectionId,
+  getSelection,
   useCourseAddStore,
 } from '@/stores/course-add-store';
 import type { Place } from '@/types/place';
@@ -70,7 +71,8 @@ export default function CourseAddScreen() {
   // 이 화면에서 연 장소 상세의 [선택하기]도 같은 목록을 바꾸므로 store 의 이 화면 칸에 둡니다.
   const [selectionId] = useState(createSelectionId);
   const selectedPlaceIds =
-    useCourseAddStore(state => state.selections[selectionId]) ?? NO_SELECTION;
+    useCourseAddStore(state => getSelection(state.selections, selectionId)) ??
+    NO_SELECTION;
   const toggleSelected = useCourseAddStore(state => state.toggleSelected);
   const openSelection = useCourseAddStore(state => state.openSelection);
   const closeSelection = useCourseAddStore(state => state.closeSelection);

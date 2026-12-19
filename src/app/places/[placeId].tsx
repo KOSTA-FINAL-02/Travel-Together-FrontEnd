@@ -20,7 +20,7 @@ import {
   useCourses,
 } from '@/hooks/use-course';
 import { usePlaces } from '@/hooks/use-place';
-import { useCourseAddStore } from '@/stores/course-add-store';
+import { getSelection, useCourseAddStore } from '@/stores/course-add-store';
 import type { CategoryCode, Review } from '@/types/place';
 
 const CATEGORY_LABELS: Record<CategoryCode, string> = {
@@ -54,7 +54,9 @@ export default function PlaceScreen() {
   const isAdding = useIsAddingCoursePlaces(Number(tripId));
   // 칸이 없으면 undefined 입니다.
   const selectedPlaceIds = useCourseAddStore(state =>
-    selectionId === undefined ? undefined : state.selections[selectionId],
+    selectionId === undefined
+      ? undefined
+      : getSelection(state.selections, selectionId),
   );
   const toggleSelected = useCourseAddStore(state => state.toggleSelected);
   const place = places.find(item => item.place_id === Number(placeId));

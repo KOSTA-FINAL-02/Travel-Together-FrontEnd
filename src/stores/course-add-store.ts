@@ -32,7 +32,7 @@ export const useCourseAddStore = create<CourseAddState>(set => ({
     }),
   toggleSelected: (selectionId, placeId) =>
     set(state => {
-      const selected = state.selections[selectionId];
+      const selected = getSelection(state.selections, selectionId);
       if (selected === undefined) return state;
       return {
         selections: {
@@ -44,6 +44,21 @@ export const useCourseAddStore = create<CourseAddState>(set => ({
       };
     }),
 }));
+
+/**
+ * 칸 하나를 읽습니다. 칸은 반드시 이 함수로 읽습니다.
+ * selectionId 는 주소(장소 상세)에서 오므로 'constructor'·'__proto__' 같은 값일 수 있습니다.
+ * 일반 객체는 이런 상속 속성을 가지고 있어 그대로 읽으면 배열이 아닌 값이 나오므로,
+ * 화면이 직접 만든(자기 속성으로 등록된) 칸만 돌려주고 아니면 undefined 입니다.
+ */
+export function getSelection(
+  selections: Record<string, number[]>,
+  selectionId: string,
+): number[] | undefined {
+  return Object.hasOwn(selections, selectionId)
+    ? selections[selectionId]
+    : undefined;
+}
 
 /**
  * 일정 추가 화면 하나의 칸 이름을 새로 만듭니다.
