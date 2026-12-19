@@ -48,7 +48,13 @@ export default function PlaceScreen() {
   }>();
   const { places, toggleBookmark } = usePlaces();
   // 담긴 일차와 담을 일차는 코스 데이터에서 가져옵니다. (tripId 가 없으면 조회하지 않습니다)
-  const { data: courses } = useCourses(Number(tripId));
+  const {
+    data: courses,
+    // 받은 코스가 없을 때 '불러오는 중'과 '실패(다시 불러오기)'를 나눠 보여 줍니다.
+    isFetching: isFetchingCourses,
+    isError: isCoursesError,
+    refetch: refetchCourses,
+  } = useCourses(Number(tripId));
   const { mutate: addCoursePlaces } = useAddCoursePlaces(Number(tripId));
   // 북마크 탭 등 다른 화면에서 담는 중이어도 막습니다.
   const isAdding = useIsAddingCoursePlaces(Number(tripId));
@@ -210,13 +216,28 @@ export default function PlaceScreen() {
               </View>
               {from === 'bookmark' && (
                 <View style={styles.footerButton}>
-                  <Button
-                    title={isAdding ? '담는 중…' : '일정 추가'}
-                    size="lg"
-                    // 코스를 받기 전에는 고를 일차를 모릅니다.
-                    disabled={courses === undefined || isAdding}
-                    onPress={() => setOpenSheet('DAY')}
-                  />
+                  {/* 이미 받은 코스가 있으면 다시 조회에 실패해도 그 코스로 담습니다.
+                      받은 코스가 없을 때만 조회 상태를 보여 줍니다. */}
+                  {courses === undefined && isFetchingCourses ? (
+                    <Button title="불러오는 중…" size="lg" disabled />
+                  ) : courses === undefined && isCoursesError ? (
+                    // 실패했을 때만 다시 조회합니다. 주소의 tripId 가 숫자가 아니면
+                    // 조회 자체를 하지 않으므로(실패 아님) 이 버튼도 띄우지 않습니다.
+                    <Button
+                      title="다시 불러오기"
+                      variant="outline"
+                      size="lg"
+                      onPress={() => void refetchCourses()}
+                    />
+                  ) : (
+                    <Button
+                      title={isAdding ? '담는 중…' : '일정 추가'}
+                      size="lg"
+                      // 코스를 받기 전에는 고를 일차를 모릅니다.
+                      disabled={courses === undefined || isAdding}
+                      onPress={() => setOpenSheet('DAY')}
+                    />
+                  )}
                 </View>
               )}
               {/* 일정 추가 화면의 칸이 살아 있을 때만: 고른 결과를 담을 화면이 있어야 합니다. */}
