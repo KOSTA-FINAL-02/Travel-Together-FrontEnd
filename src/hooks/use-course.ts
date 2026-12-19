@@ -162,9 +162,14 @@ export function useAddCoursePlaces(tripId: number) {
       );
     },
     // 성공이면 다른 일차의 변경까지, 실패면 서버에 실제로 담겼는지(응답만 잃었을 수 있음)
-    // 다시 받아 옵니다. 시작만 하고 기다리지 않습니다.
-    onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey });
+    // 다시 받아 옵니다.
+    // 성공은 응답에 새 version 이 있어 시작만 하고 기다리지 않습니다.
+    // 실패는 다시 받기를 기다립니다. 그동안 요청이 "진행 중"으로 남아 담는 중 잠금이 유지되므로,
+    // 옛 version 으로 [일정 수정]을 시작해 저장이 충돌로 거절되는 일을 막습니다.
+    onSettled: (_added, error) => {
+      const refetching = queryClient.invalidateQueries({ queryKey });
+      if (error !== null) return refetching;
+      void refetching;
     },
   });
 }
