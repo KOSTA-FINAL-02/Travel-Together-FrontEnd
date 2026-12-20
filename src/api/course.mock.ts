@@ -1,6 +1,7 @@
 import { ApiError } from '@/api/client';
 import { ErrorCode } from '@/api/error-code';
 import { MOCK_PLACES } from '@/api/place.mock';
+import { MAX_PLACES_PER_ADD, MAX_PLACES_PER_DAY } from '@/constants/course';
 import type {
   AddCoursePlacesRequest,
   AddCoursePlacesResponse,
@@ -165,6 +166,19 @@ export function addMockCoursePlaces(
     const course = findMockCourse(courseId);
     if (body.place_ids.length === 0) {
       throw new ApiError(ErrorCode.INVALID_INPUT, '추가할 장소가 없습니다.');
+    }
+    // 서버와 같은 상한: 한 번에 10곳, 하루 20곳
+    if (body.place_ids.length > MAX_PLACES_PER_ADD) {
+      throw new ApiError(
+        ErrorCode.INVALID_INPUT,
+        '한 번에 추가할 수 있는 장소 수를 넘었습니다.',
+      );
+    }
+    if (course.places.length + body.place_ids.length > MAX_PLACES_PER_DAY) {
+      throw new ApiError(
+        ErrorCode.COURSE_PLACE_LIMIT_EXCEEDED,
+        '하루 일정에 담을 수 있는 장소 수를 넘었습니다.',
+      );
     }
     // 모두 찾은 뒤에 넣습니다. 중간에 못 찾으면 하나도 넣지 않습니다.
     const places = body.place_ids.map(placeId => {

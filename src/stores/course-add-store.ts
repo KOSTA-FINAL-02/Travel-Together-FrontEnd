@@ -17,11 +17,19 @@ type CourseAddState = {
   openSelection: (selectionId: string) => void;
   /** 일정 추가 화면이 닫힐 때: 그 칸만 지웁니다. */
   closeSelection: (selectionId: string) => void;
-  /** 고르지 않았으면 넣고, 골랐으면 뺍니다. 칸이 없으면(화면이 닫힘) 아무것도 하지 않습니다. */
-  toggleSelected: (selectionId: string, placeId: number) => void;
+  /**
+   * 고르지 않았으면 넣고, 골랐으면 뺍니다. 칸이 없으면(화면이 닫힘) 아무것도 하지 않습니다.
+   * 새로 고를 때 이미 maxCount 곳을 골랐으면 넣지 않고 false 를 돌려줍니다(화면이 안내).
+   * 상한 검사를 여기 한곳에 두어, 일정 추가 화면의 체크와 장소 상세의 [선택하기]가 같은 규칙을 따릅니다.
+   */
+  toggleSelected: (
+    selectionId: string,
+    placeId: number,
+    maxCount: number,
+  ) => boolean;
 };
 
-export const useCourseAddStore = create<CourseAddState>(set => ({
+export const useCourseAddStore = create<CourseAddState>((set, get) => ({
   selections: {},
   openSelection: selectionId =>
     set(state => ({ selections: { ...state.selections, [selectionId]: [] } })),
@@ -30,19 +38,21 @@ export const useCourseAddStore = create<CourseAddState>(set => ({
       const { [selectionId]: _closed, ...rest } = state.selections;
       return { selections: rest };
     }),
-  toggleSelected: (selectionId, placeId) =>
-    set(state => {
-      const selected = getSelection(state.selections, selectionId);
-      if (selected === undefined) return state;
-      return {
-        selections: {
-          ...state.selections,
-          [selectionId]: selected.includes(placeId)
-            ? selected.filter(id => id !== placeId)
-            : [...selected, placeId],
-        },
-      };
-    }),
+  toggleSelected: (selectionId, placeId, maxCount) => {
+    const selected = getSelection(get().selections, selectionId);
+    if (selected === undefined) return true;
+    const isSelected = selected.includes(placeId);
+    if (!isSelected && selected.length >= maxCount) return false;
+    set(state => ({
+      selections: {
+        ...state.selections,
+        [selectionId]: isSelected
+          ? selected.filter(id => id !== placeId)
+          : [...selected, placeId],
+      },
+    }));
+    return true;
+  },
 }));
 
 /**

@@ -2,6 +2,8 @@
 export const ErrorCode = {
   /** 요청 값이 잘못됨(빈 배열, 없는 구간 등) */
   INVALID_INPUT: 40000,
+  /** 하루 일정에 담을 수 있는 장소 수(20곳)를 넘음 */
+  COURSE_PLACE_LIMIT_EXCEEDED: 40003,
   LOGIN_FAILED: 40100,
   /** 토큰이 없거나 만료·변조됨 */
   UNAUTHORIZED: 40101,
