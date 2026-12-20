@@ -217,7 +217,11 @@ export default function CourseScreen() {
     )?.place;
     if (place === undefined) return;
     if (place.is_bookmarked) {
-      setUnpinnedPlaces(current => [...current, place]);
+      // 해제→재등록→해제를 되풀이해도 같은 장소는 한 번만 보관합니다.
+      setUnpinnedPlaces(current => [
+        ...current.filter(item => item.place_id !== placeId),
+        place,
+      ]);
     }
     toggleBookmark({ placeId, isBookmarked: place.is_bookmarked });
   }
