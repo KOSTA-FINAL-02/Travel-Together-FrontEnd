@@ -11,6 +11,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ApiError } from '@/api/client';
+import { ErrorCode } from '@/api/error-code';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { Input } from '@/components/input';
@@ -20,7 +21,6 @@ import { useCreateMember } from '@/hooks/use-member';
 // 백엔드 CreateMemberRequest 의 검증 규칙과 맞춥니다.
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PASSWORD_PATTERN = /^[!-~]{8,64}$/;
-const DUPLICATE_EMAIL = 40900;
 
 export default function SignupScreen() {
   const [nickname, setNickname] = useState('');
@@ -47,7 +47,8 @@ export default function SignupScreen() {
       ? '비밀번호가 일치하지 않습니다.'
       : undefined;
   const isDuplicate =
-    signup.error instanceof ApiError && signup.error.code === DUPLICATE_EMAIL;
+    signup.error instanceof ApiError &&
+    signup.error.code === ErrorCode.DUPLICATE_EMAIL;
 
   function handleChangeEmail(value: string) {
     setEmail(value);

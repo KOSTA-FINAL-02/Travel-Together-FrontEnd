@@ -16,16 +16,18 @@ import { Input } from '@/components/input';
 import { Checkbox } from '@/components/member/checkbox';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 import { useLogin } from '@/hooks/use-member';
+import { useLoginPreferenceStore } from '@/stores/login-preference-store';
 
 const HERO_ROUTE = require('@/assets/images/auth/login-route.svg');
 
 export default function LoginScreen() {
   const { signedUp } = useLocalSearchParams<{ signedUp?: string }>();
-  const [email, setEmail] = useState('');
+  const savedEmail = useLoginPreferenceStore(state => state.savedEmail);
+  const setSavedEmail = useLoginPreferenceStore(state => state.setSavedEmail);
+  const [email, setEmail] = useState(savedEmail ?? '');
   const [password, setPassword] = useState('');
-  // ponytail: 체크 상태만 있습니다. 토큰·이메일 저장 방식을 정하면 연결합니다.
   const [isAutoLogin, setIsAutoLogin] = useState(false);
-  const [isEmailSaved, setIsEmailSaved] = useState(false);
+  const [isEmailSaved, setIsEmailSaved] = useState(savedEmail !== null);
   const [notice, setNotice] = useState('');
   const login = useLogin();
 
@@ -37,9 +39,16 @@ export default function LoginScreen() {
       return;
     }
     setNotice('');
+    const trimmedEmail = email.trim();
     login.mutate(
-      { email: email.trim(), password },
-      { onSuccess: () => router.replace('/') },
+      { email: trimmedEmail, password, isAutoLogin },
+      {
+        onSuccess: () => {
+          setSavedEmail(isEmailSaved ? trimmedEmail : null);
+          // 로그인 화면을 닫고 홈으로 돌아갑니다. (replace 는 홈이 두 번 쌓입니다)
+          router.dismissTo('/');
+        },
+      },
     );
   }
 

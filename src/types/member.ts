@@ -5,6 +5,9 @@ export type CreateMemberRequest = {
   nickname: string;
 };
 
+/** 가입한 회원의 id */
+export type CreateMemberResponse = number;
+
 export type LoginMemberRequest = {
   email: string;
   password: string;
@@ -13,4 +16,5 @@ export type LoginMemberRequest = {
 export type LoginMemberResponse = {
   member_id: number;
   nickname: string;
+  access_token: string;
 };
