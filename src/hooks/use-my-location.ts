@@ -1,5 +1,6 @@
 import * as Location from 'expo-location';
 import { useEffect, useState } from 'react';
+import { AppState } from 'react-native';
 
 import type { MapLocation } from '@/components/place-map';
 
@@ -54,9 +55,30 @@ export function useMyLocation() {
     };
   }, []);
 
+  // 권한을 거부한 상태에서 설정에서 허용하고 돌아오면 다시 확인합니다.
+  useEffect(() => {
+    if (status !== 'denied') return;
+    let isCancelled = false;
+    const subscription = AppState.addEventListener('change', state => {
+      if (state !== 'active') return;
+      void locate().then(result => {
+        if (isCancelled || result.status === 'denied') return;
+        setStatus(result.status);
+        if (result.status === 'granted') setLocation(result.location);
+      });
+    });
+    return () => {
+      isCancelled = true;
+      subscription.remove();
+    };
+  }, [status]);
+
+  /** 위치를 다시 받고, 그 결과 상태를 돌려줍니다. */
   async function refresh() {
     setStatus('loading');
-    apply(await locate());
+    const result = await locate();
+    apply(result);
+    return result.status;
   }
 
   return { location, status, refresh };

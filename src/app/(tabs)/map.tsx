@@ -119,12 +119,16 @@ export default function MapScreen() {
     }
   }
 
-  function handlePressMyLocation() {
+  async function handlePressMyLocation() {
     if (location !== null) {
       setRecenterKey(key => key + 1);
       return;
     }
-    if (status === 'denied') {
+    // 거부·실패 상태여도 먼저 다시 확인합니다. 설정에서 허용하고 돌아왔을 수 있습니다.
+    const result = await refresh();
+    if (result === 'granted') {
+      setRecenterKey(key => key + 1);
+    } else if (result === 'denied') {
       Alert.alert(
         '위치 권한이 필요해요',
         '설정에서 위치 권한을 허용해 주세요.',
@@ -133,10 +137,7 @@ export default function MapScreen() {
           { text: '설정 열기', onPress: () => void Linking.openSettings() },
         ],
       );
-      return;
     }
-    // 아직 받는 중이거나 실패했으면 다시 받습니다.
-    void refresh();
   }
 
   return (
@@ -180,7 +181,7 @@ export default function MapScreen() {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="내 위치로 이동"
-            onPress={handlePressMyLocation}
+            onPress={() => void handlePressMyLocation()}
           >
             <View style={styles.locationButton}>
               {status === 'loading' ? (
