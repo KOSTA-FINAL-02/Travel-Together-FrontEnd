@@ -5,7 +5,7 @@ import {
   useLocalSearchParams,
 } from 'expo-router';
 import { Moon, Sun, Sunrise } from 'lucide-react-native';
-import { useCallback, useReducer, useState } from 'react';
+import { useCallback, useReducer, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, StyleSheet, View } from 'react-native';
 import ReorderableList from 'react-native-reorderable-list';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -84,6 +84,13 @@ export default function CourseScreen() {
     (count: number) => count + 1,
     0,
   );
+  // 끌기를 시작한 일차와 그때의 장소 목록. 놓을 때 이 값으로 옮길 장소와 자리를 계산합니다.
+  // 끄는 중이나 손을 뗀 직후(카드가 제자리로 미끄러지는 동안)에 칩으로 일차를 바꿔도
+  // 다른 일차의 장소를 옮기지 않게 합니다. 화면 표시에는 쓰지 않으므로 ref 에 둡니다.
+  const dragStartRef = useRef<{
+    courseId: number;
+    places: CoursePlace[];
+  } | null>(null);
 
   // 다른 화면·탭으로 가면 [삭제] 버튼을 접습니다. 돌아왔을 때 남아 있다가 실수로 눌리지 않게.
   // 훅이라 아래의 조기 return 보다 위에 둡니다.
@@ -252,14 +259,32 @@ export default function CourseScreen() {
   }
 
   /** 드래그로 놓았을 때: 놓은 자리(구간·순번)로 바로 옮기기를 보냅니다. 제자리면 보내지 않습니다. */
-  function handleReorder(course: Course, from: number, to: number) {
-    const target = isUpdating ? null : getMoveTarget(places, from, to);
-    if (target === null) {
+  /** 손잡이를 잡았을 때: 끌기를 시작한 일차와 목록을 기억하고 [삭제] 버튼을 접습니다. */
+  function handleDragStart(course: Course) {
+    dragStartRef.current = { courseId: course.course_id, places };
+    setDeleteReadyKey(null);
+  }
+
+  /**
+   * 드래그로 놓았을 때: 놓은 자리(구간·순번)로 바로 옮기기를 보냅니다.
+   * 제자리이거나, 끄는 사이 일차를 바꿨으면 보내지 않고 목록을 원래대로 그립니다.
+   * (from·to 는 끌기 시작한 일차의 목록 기준이라, 다른 일차를 보는 중이면 놓은 자리를 알 수 없습니다)
+   */
+  function handleReorder(from: number, to: number) {
+    const dragStart = dragStartRef.current;
+    dragStartRef.current = null;
+    const isSameCourse =
+      dragStart !== null && dragStart.courseId === selectedCourse?.course_id;
+    const target =
+      isUpdating || !isSameCourse || dragStart === null
+        ? null
+        : getMoveTarget(dragStart.places, from, to);
+    if (dragStart === null || target === null) {
       resetDrop();
       return;
     }
     moveMutation.mutate(
-      { courseId: course.course_id, ...target },
+      { courseId: dragStart.courseId, ...target },
       {
         onError: error =>
           isCoursePlaceNotFound(error)
@@ -293,7 +318,7 @@ export default function CourseScreen() {
           setDeleteReadyKey(null);
           openPlace(place.place.place_id, false);
         }}
-        onDragStart={() => setDeleteReadyKey(null)}
+        onDragStart={() => handleDragStart(course)}
         onPressTrash={() => handlePressTrash(row.key)}
         onConfirmDelete={() => handleConfirmDelete(course, place)}
       />
@@ -361,9 +386,7 @@ export default function CourseScreen() {
                 keyExtractor={row => row.key}
                 // 바뀌면 줄을 다시 그립니다(보낼 것이 없는 드롭 뒤 원래 자리로 되돌리기).
                 extraData={dropResetCount}
-                onReorder={({ from, to }) =>
-                  handleReorder(selectedCourse, from, to)
-                }
+                onReorder={({ from, to }) => handleReorder(from, to)}
                 dragEnabled={!isUpdating}
                 // 끌고 있는 카드를 알려 줘야 그 카드의 점선을 숨길 수 있습니다(useIsActive).
                 shouldUpdateActiveItem

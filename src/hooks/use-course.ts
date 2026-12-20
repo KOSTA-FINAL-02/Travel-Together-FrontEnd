@@ -32,6 +32,15 @@ const SECTION_ORDER: Record<CourseSection, number> = {
   DINNER: 2,
 };
 
+/**
+ * 코스 쓰기(추가·삭제·옮기기)의 네트워크 모드.
+ * 기본값('online')은 오프라인이면 요청을 보내지 않고 다시 연결될 때까지 멈춰 둡니다. 그러면 요청 대기 상한도
+ * 시작되지 않아, 여행 전체의 코스 잠금과 삭제·옮기기 미리 보기가 다시 연결될 때까지 남습니다.
+ * 'always' 는 바로 보내 연결 실패로 끝내므로 실패 안내·잠금 해제·미리 보기 취소가 그대로 동작합니다.
+ * (오프라인 대기열은 두지 않습니다. 지금 폰은 연결 감지를 설정하지 않아 항상 온라인으로 보고, 웹에서만 차이가 납니다)
+ */
+const COURSE_WRITE_NETWORK_MODE = 'always';
+
 function getCoursesQueryKey(tripId: number) {
   return ['course', tripId];
 }
@@ -101,6 +110,8 @@ export function useAddCoursePlaces(tripId: number) {
 
   return useMutation({
     mutationKey: [...getCourseWriteMutationKey(tripId), 'add'],
+    // 오프라인이어도 대기하지 않고 바로 보내 실패로 끝냅니다. (아래 COURSE_WRITE_NETWORK_MODE)
+    networkMode: COURSE_WRITE_NETWORK_MODE,
     mutationFn: ({ courseId, placeIds }: AddCoursePlacesVariables) =>
       addCoursePlaces(tripId, courseId, { place_ids: placeIds }),
     onSuccess: added => putCourseByVersion(queryClient, tripId, added),
@@ -127,6 +138,7 @@ export function useDeleteCoursePlace(tripId: number) {
 
   return useMutation({
     mutationKey: [...getCourseWriteMutationKey(tripId), 'delete'],
+    networkMode: COURSE_WRITE_NETWORK_MODE,
     mutationFn: async ({
       courseId,
       coursePlaceId,
@@ -190,6 +202,7 @@ export function useMoveCoursePlace(tripId: number) {
 
   return useMutation({
     mutationKey: [...getCourseWriteMutationKey(tripId), 'move'],
+    networkMode: COURSE_WRITE_NETWORK_MODE,
     mutationFn: ({
       courseId,
       coursePlaceId,
