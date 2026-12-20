@@ -100,6 +100,7 @@ export default function DatesScreen() {
           selectedDates={selectedDates}
           availability={getAvailability(data, memberId, selectedDates)}
           onToggle={handleToggle}
+          isDisabled={update.isPending}
         />
       </ScrollView>
 
