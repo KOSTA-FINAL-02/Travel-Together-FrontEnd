@@ -118,7 +118,8 @@ export default function DatesScreen() {
           <DateCandidateSection
             tripId={tripId}
             duration={trip.duration}
-            members={data}
+            tripMembers={trip.trip_members}
+            availableDates={data}
             confirmedStart={trip.start_date}
           />
         ) : null}

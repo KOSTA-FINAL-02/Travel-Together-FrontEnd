@@ -11,7 +11,10 @@ import {
 } from '@/components/trip/trip-date-candidates';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 import { useUpdateTrip } from '@/hooks/use-trip';
-import type { GetAvailableDatesResponse } from '@/types/trip';
+import type {
+  GetAvailableDatesResponse,
+  TripMemberSummary,
+} from '@/types/trip';
 
 /** 한 번에 보여 주는 후보 수. 더 있으면 앞쪽(빠른 날)만 보여 줍니다. */
 const MAX_VISIBLE_CANDIDATES = 8;
@@ -19,7 +22,9 @@ const MAX_VISIBLE_CANDIDATES = 8;
 type DateCandidateSectionProps = {
   tripId: string;
   duration: number;
-  members: GetAvailableDatesResponse;
+  /** 여행의 현재 구성원. 후보는 이 사람들이 모두 골랐을 때만 나옵니다. */
+  tripMembers: TripMemberSummary[];
+  availableDates: GetAvailableDatesResponse;
   /** 이미 정한 여행 날짜. 정하지 않았으면 null */
   confirmedStart: string | null;
 };
@@ -31,11 +36,13 @@ type DateCandidateSectionProps = {
 export function DateCandidateSection({
   tripId,
   duration,
-  members,
+  tripMembers,
+  availableDates,
   confirmedStart,
 }: DateCandidateSectionProps) {
   const { pendingNicknames, candidates } = getDateCandidates(
-    members,
+    tripMembers,
+    availableDates,
     duration,
     getTodayKey(),
   );

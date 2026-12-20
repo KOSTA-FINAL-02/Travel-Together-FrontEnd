@@ -1,4 +1,7 @@
-import type { GetAvailableDatesResponse } from '@/types/trip';
+import type {
+  GetAvailableDatesResponse,
+  TripMemberSummary,
+} from '@/types/trip';
 
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 
@@ -41,25 +44,34 @@ export function formatDateLabel(value: string) {
 
 /**
  * 모든 구성원이 갈 수 있는 날의 교집합에서, duration 일 연속인 구간을 모두 찾습니다.
- * 한 명이라도 날짜를 고르지 않았으면 후보를 만들지 않습니다(고르지 않은 사람의 사정을 모르므로).
+ * '전원'은 가능한 날짜 응답이 아니라 여행의 현재 구성원(tripMembers)입니다.
+ * 두 응답을 받은 시점이 달라 새 구성원이 가능한 날짜 응답에 아직 없을 수 있기 때문입니다.
+ * 응답에 없거나 날짜를 하나도 고르지 않은 구성원이 있으면 후보를 만들지 않습니다.
+ * (고르지 않은 사람의 사정을 모르므로) 이미 나간 사람의 응답은 계산에서 뺍니다.
  * today 이전에 시작하는 구간은 뺍니다.
  */
 export function getDateCandidates(
-  members: GetAvailableDatesResponse,
+  tripMembers: TripMemberSummary[],
+  availableDates: GetAvailableDatesResponse,
   duration: number,
   today: string,
 ): DateCandidates {
-  const pendingNicknames = members
-    .filter(member => member.dates.length === 0)
+  const datesByMember = new Map(
+    availableDates.map(item => [item.member_id, item.dates]),
+  );
+  const pendingNicknames = tripMembers
+    .filter(member => (datesByMember.get(member.member_id) ?? []).length === 0)
     .map(member => member.nickname);
-  if (members.length === 0 || pendingNicknames.length > 0 || duration < 1) {
+  if (tripMembers.length === 0 || pendingNicknames.length > 0 || duration < 1) {
     return { pendingNicknames, candidates: [] };
   }
 
-  const [first, ...rest] = members;
-  const others = rest.map(member => new Set(member.dates));
+  const [first, ...rest] = tripMembers.map(
+    member => datesByMember.get(member.member_id) ?? [],
+  );
+  const others = rest.map(dates => new Set(dates));
   const common = new Set(
-    first.dates.filter(date => others.every(set => set.has(date))),
+    first.filter(date => others.every(set => set.has(date))),
   );
 
   const candidates: DateCandidate[] = [];
