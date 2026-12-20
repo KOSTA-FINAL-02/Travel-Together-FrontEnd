@@ -1,9 +1,29 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
+import { Alert } from 'react-native';
 
-import { getPlace, getPlaces, getRegions } from '@/api/place';
+import { ApiError } from '@/api/client';
+import { ErrorCode } from '@/api/error-code';
+import {
+  createBookmark,
+  deleteBookmark,
+  getBookmarks,
+  getPlace,
+  getPlaces,
+  getRegions,
+  getTripPlaces,
+} from '@/api/place';
 import { MOCK_PLACES } from '@/api/place.mock';
 import { useAuthStore } from '@/stores/auth-store';
-import type { GetPlacesParams, Place } from '@/types/place';
+import type {
+  GetPlacesParams,
+  GetTripPlacesParams,
+  Place,
+} from '@/types/place';
 
 const PLACES_QUERY_KEY = ['place', 'list'];
 
@@ -15,6 +35,22 @@ export function useSearchPlaces({ keyword, categoryId }: GetPlacesParams) {
     queryKey: ['place', 'search', keyword, categoryId],
     queryFn: ({ signal }) => getPlaces({ keyword, categoryId }, signal),
     enabled: isLoggedIn && (keyword !== '' || categoryId !== null),
+  });
+}
+
+/** 여행 안에서 장소를 찾습니다(일정 추가 화면). 검색어·카테고리는 서버가 거릅니다. */
+export function useTripPlaces(
+  tripId: number,
+  { keyword, categoryId }: GetTripPlacesParams,
+) {
+  const isLoggedIn = useAuthStore(state => state.accessToken !== null);
+  return useQuery({
+    queryKey: ['place', 'trip', tripId, keyword, categoryId],
+    queryFn: ({ signal }) =>
+      getTripPlaces(tripId, { keyword, categoryId }, signal),
+    enabled: isLoggedIn && Number.isInteger(tripId),
+    // 검색어를 바꿔 다시 받는 동안 이전 목록을 그대로 보여 줍니다.
+    placeholderData: keepPreviousData,
   });
 }
 
@@ -39,11 +75,62 @@ export function useRegions() {
   });
 }
 
+/** 이 여행에서 북마크한 장소들(최근에 한 것부터). */
+export function useBookmarks(tripId: number) {
+  const isLoggedIn = useAuthStore(state => state.accessToken !== null);
+  return useQuery({
+    queryKey: ['place', 'bookmark', tripId],
+    queryFn: ({ signal }) => getBookmarks(tripId, signal),
+    enabled: isLoggedIn && Number.isInteger(tripId),
+  });
+}
+
+/** 북마크를 켜거나 끌 장소. isBookmarked 는 지금 북마크한 상태인지입니다. */
+type ToggleBookmarkVariables = {
+  placeId: number;
+  isBookmarked: boolean;
+};
+
 /**
- * 코스 화면(북마크)·일정 추가 목록·장소 상세가 함께 보는 장소 상태입니다.
- * API 가 없는 동안은 쿼리 캐시가 서버 역할을 해서, 바꾼 값이 화면들에 같이 보입니다.
- * API 가 생기면 queryFn 은 조회 함수로, 아래 변경 함수(북마크)는 useMutation 으로 바꿉니다.
- * 장소가 담긴 일차는 여행마다 다르므로 여기 두지 않고 코스 데이터로 계산합니다(getCourseDays).
+ * 장소의 북마크를 켜거나 끕니다. 지금 북마크한 상태면 해제하고, 아니면 북마크합니다.
+ * 이미 북마크했거나 이미 해제된 경우(다른 멤버가 먼저 한 경우·두 번 눌림)는 원하는 상태가 된 것이라 성공으로 봅니다.
+ * 끝나면 북마크 목록과 장소 목록의 북마크 표시를 서버 값으로 다시 받습니다.
+ * 실패 안내는 화면이 사라져도 뜨도록 여기서 띄웁니다. 로그인 만료는 자동 로그아웃되므로 안내하지 않습니다.
+ */
+export function useToggleBookmark(tripId: number) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationKey: ['place', 'bookmark', tripId, 'toggle'],
+    mutationFn: ({ placeId, isBookmarked }: ToggleBookmarkVariables) =>
+      isBookmarked
+        ? deleteBookmark(tripId, placeId)
+        : createBookmark(tripId, placeId),
+    onError: error => {
+      if (!(error instanceof ApiError)) {
+        Alert.alert('북마크를 바꾸지 못했어요', '잠시 후 다시 시도해 주세요.');
+        return;
+      }
+      const isAlreadyDone =
+        error.code === ErrorCode.ALREADY_BOOKMARKED_PLACE ||
+        error.code === ErrorCode.BOOKMARK_NOT_FOUND;
+      if (isAlreadyDone || error.code === ErrorCode.UNAUTHORIZED) return;
+      Alert.alert('북마크를 바꾸지 못했어요', '잠시 후 다시 시도해 주세요.');
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({
+        queryKey: ['place', 'bookmark', tripId],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ['place', 'trip', tripId],
+      });
+    },
+  });
+}
+
+/**
+ * 장소 상세가 앱에서 들고 있는 장소(리뷰). 리뷰 API 가 생기기 전까지 목 데이터입니다.
+ * API 가 생기면 queryFn 은 조회 함수로 바꿉니다.
  */
 export function usePlaces() {
   const queryClient = useQueryClient();
@@ -57,21 +144,5 @@ export function usePlaces() {
     gcTime: Infinity,
   });
 
-  function updatePlace(placeId: number, update: (place: Place) => Place) {
-    queryClient.setQueryData<Place[]>(PLACES_QUERY_KEY, current =>
-      (current ?? MOCK_PLACES).map(place =>
-        place.place_id === placeId ? update(place) : place,
-      ),
-    );
-  }
-
-  return {
-    places,
-    toggleBookmark(placeId: number) {
-      updatePlace(placeId, place => ({
-        ...place,
-        is_bookmarked: !place.is_bookmarked,
-      }));
-    },
-  };
+  return { places };
 }

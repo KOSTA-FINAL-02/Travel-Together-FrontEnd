@@ -52,7 +52,6 @@ export type Place = {
   y: number;
   image_url: string | null;
   place_detail: PlaceDetail | null;
-  is_bookmarked: boolean;
   reviews: Review[];
 };
 
@@ -79,6 +78,13 @@ export type PlaceSummary = {
 
 export type GetPlacesResponse = PlaceSummary[];
 
+/** 여행 안에서 본 장소 한 줄. 이 여행에서 북마크했는지가 더해집니다. */
+export type TripPlaceSummary = PlaceSummary & {
+  is_bookmarked: boolean;
+};
+
+export type GetTripPlacesResponse = TripPlaceSummary[];
+
 /** 장소 상세 조회 응답. 기본 정보는 항상 오고, 실시간 정보는 place_detail 에 옵니다. */
 export type GetPlaceResponse = PlaceSummary & {
   place_detail: PlaceDetail | null;
@@ -89,4 +95,22 @@ export type GetPlacesParams = {
   keyword: string;
   /** null 이면 모든 카테고리 */
   categoryId: number | null;
+};
+
+export type GetTripPlacesParams = {
+  /** 빈 문자열이면 이름 조건 없이 찾습니다. */
+  keyword: string;
+  /** null 이면 모든 카테고리 */
+  categoryId: number | null;
+};
+
+/** 이 여행에서 북마크한 장소 한 줄 */
+export type GetBookmarkResponse = PlaceSummary & {
+  bookmark_id: number;
+};
+
+export type GetBookmarksResponse = GetBookmarkResponse[];
+
+export type CreateBookmarkRequest = {
+  place_id: number;
 };

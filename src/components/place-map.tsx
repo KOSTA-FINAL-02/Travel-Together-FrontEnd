@@ -21,6 +21,9 @@ const MapWebView = WebView<object>;
 const MAP_EDGE_PADDING = 40;
 /** 고른 장소가 없을 때의 기본값 */
 const NO_SELECTED_IDS: string[] = [];
+/** 마커가 없을 때의 기본값. 매번 새 배열을 만들면 지도를 다시 그리게 됩니다. */
+const NO_PLACES: MapPlace[] = [];
+const NO_ROUTE_PLACES: RoutePlace[] = [];
 
 /** 내 위치(위도·경도) */
 export type MapLocation = {
@@ -28,17 +31,20 @@ export type MapLocation = {
   longitude: number;
 };
 
-/** 지도에 그릴 장소 하나 */
+/** 지도에 그릴 장소 하나(일반 마커) */
 export type MapPlace = {
-  /** 마커를 눌렀을 때 돌려받는 값. 새로 추가한 장소도 겹치지 않게 문자열입니다. */
+  /** 마커를 눌렀을 때 돌려받는 값. 새로 추가한 장소도 겹치지 않게 문자열입니다. (두 층을 통틀어 겹치면 안 됩니다) */
   id: string;
-  /** 마커에 적을 순서 번호 */
-  order: number;
-  name: string;
   latitude: number;
   longitude: number;
   /** true면 회색 마커로 흐리게 그립니다. (예: 북마크를 푼 장소) */
   isMuted?: boolean;
+};
+
+/** 경로로 이을 장소 하나. 방문 순서(order)가 마커 번호와 선의 순서입니다. */
+export type RoutePlace = MapPlace & {
+  /** 마커에 적을 방문 순서 번호 */
+  order: number;
 };
 
 /** 지도(WebView) → RN 으로 오는 메시지 */
@@ -48,12 +54,10 @@ type MapMessage =
   | { type: 'ERROR'; message: string };
 
 type PlaceMapProps = {
-  places: MapPlace[];
-  /**
-   * true(기본)면 번호 마커와 순서대로 잇는 경로 선을 그립니다.
-   * false면 순서가 없는 목록(북마크 등)이라 번호 없는 마커만 그립니다.
-   */
-  showRoute?: boolean;
+  /** 일반 마커. 서로 잇지 않고 번호도 없이 점만 찍습니다. (검색 결과, 북마크 등) */
+  places?: MapPlace[];
+  /** 번호 마커와 순서대로 잇는 경로 선. (일차별 코스) places 와 함께 쓸 수 있습니다. */
+  routePlaces?: RoutePlace[];
   /**
    * 지도 위쪽을 다른 화면 요소(칩 줄, 검색창 등)가 덮을 때, 그 높이만큼 위에서 띄워
    * 마커가 그 밑에 깔리지 않게 합니다. 기본은 다른 가장자리와 같은 거리입니다.
@@ -76,13 +80,13 @@ type PlaceMapProps = {
 };
 
 /**
- * 지도(지금은 네이버 지도 JS API)를 WebView에 띄우고,
- * places를 번호 마커와 경로 선으로 그립니다.
- * 지도 회사가 바뀌면 HTML 파일만 바꾸고 이 컴포넌트를 쓰는 화면은 그대로 둡니다.
+ * 지도(지금은 네이버 지도 JS API)를 WebView에 띄우고, 마커를 두 층으로 그립니다.
+ * routePlaces 는 번호 마커와 경로 선으로, places 는 서로 잇지 않는 일반 마커로 그립니다.
+ * 지도 회사가 바뀌면 HTML 파일만 바꾸고 이 컴포넌트를 쓰는 곳은 그대로 둡니다.
  */
 export function PlaceMap({
-  places,
-  showRoute = true,
+  places = NO_PLACES,
+  routePlaces = NO_ROUTE_PLACES,
   topInset = MAP_EDGE_PADDING,
   fitToPlaces = true,
   bottomInset = MAP_EDGE_PADDING,
@@ -103,7 +107,6 @@ export function PlaceMap({
   useEffect(() => {
     if (!isReady) return;
     const options = {
-      showRoute,
       fit: fitToPlaces,
       padding: {
         top: topInset,
@@ -113,9 +116,9 @@ export function PlaceMap({
       },
     };
     webViewRef.current?.injectJavaScript(
-      `window.drawPlaces(${JSON.stringify(places)}, ${JSON.stringify(options)}); true;`,
+      `window.drawPlaces(${JSON.stringify(places.map(pickMarkerFields))}, ${JSON.stringify(routePlaces.map(pickMarkerFields))}, ${JSON.stringify(options)}); true;`,
     );
-  }, [isReady, places, showRoute, fitToPlaces, topInset, bottomInset]);
+  }, [isReady, places, routePlaces, fitToPlaces, topInset, bottomInset]);
 
   // 내 위치가 바뀌면 점만 옮깁니다.
   const myLatitude = myLocation?.latitude;
@@ -187,6 +190,20 @@ export function PlaceMap({
       onMessage={handleMessage}
     />
   );
+}
+
+/**
+ * 지도(WebView)로 넘길 값을 마커를 그리는 데 필요한 것만 남깁니다.
+ * WebView 는 외부 지도 스크립트를 불러오는 환경이라, 이름 같은 나머지 값은 넘기지 않습니다.
+ */
+function pickMarkerFields(place: MapPlace | RoutePlace) {
+  return {
+    id: place.id,
+    latitude: place.latitude,
+    longitude: place.longitude,
+    isMuted: place.isMuted,
+    order: 'order' in place ? place.order : undefined,
+  };
 }
 
 /** 문자열 메시지를 MapMessage로 바꿉니다. 모양이 다르면 null을 돌려줍니다. */

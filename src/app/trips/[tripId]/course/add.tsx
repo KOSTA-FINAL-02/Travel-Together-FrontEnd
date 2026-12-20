@@ -1,17 +1,31 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { ChevronDown, Search } from 'lucide-react-native';
+import { Search } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  ActivityIndicator,
+  FlatList,
+  Pressable,
+  StyleSheet,
+  TextInput,
+  useWindowDimensions,
+  View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { AddPlaceItem } from '@/components/course/add-place-item';
 import {
-  type PlaceFilter,
-  PlaceFilterChips,
-} from '@/components/course/place-filter-chips';
-import { type MapPlace, PlaceMap } from '@/components/place-map';
+  PlaceCategoryChips,
+  type PlaceCategoryFilter,
+} from '@/components/place-category-chips';
+import {
+  type MapPlace,
+  PlaceMap,
+  type RoutePlace,
+} from '@/components/place-map';
+import { PlaceSearchSheet } from '@/components/place-search-sheet';
+import { PLACE_CATEGORIES } from '@/constants/place-category';
 import {
   Colors,
   FontFamily,
@@ -26,21 +40,30 @@ import {
   getCourseDays,
   refetchCoursesOrAlert,
   useAddCoursePlaces,
+  useCourses,
   useIsAddingCoursePlaces,
   useIsUpdatingCourse,
-  useCourses,
 } from '@/hooks/use-course';
 import { MAX_PLACES_PER_ADD } from '@/constants/course';
-import { usePlaces } from '@/hooks/use-place';
+import { useToggleBookmark, useTripPlaces } from '@/hooks/use-place';
 import {
   createSelectionId,
   getSelection,
   useCourseAddStore,
 } from '@/stores/course-add-store';
-import type { Place } from '@/types/place';
+import type { TripPlaceSummary } from '@/types/place';
+
+/** 펼친 바텀시트의 높이(화면 높이 대비) */
+const SHEET_HEIGHT_RATIO = 0.45;
+/** 지도 위쪽을 덮는 검색창과 카테고리 칩의 높이. 마커가 그 밑에 깔리지 않게 띄웁니다. */
+const SEARCH_AREA_HEIGHT = 120;
 
 /** 칸이 아직 없을 때(첫 화면 그리기) 쓰는 빈 목록. 매번 새 배열을 만들면 다시 그리기가 반복됩니다. */
 const NO_SELECTION: number[] = [];
+/** 지도에서 코스 마커(경로 층)의 id 앞에 붙이는 글자. 검색 결과 마커 id(place_id)와 구분합니다. */
+const COURSE_MARKER_PREFIX = 'course-';
+/** 아직 못 받았을 때 쓰는 빈 목록 */
+const NO_PLACES: TripPlaceSummary[] = [];
 
 export default function CourseAddScreen() {
   // day 는 일차를 고르고 들어온 경우에만 있습니다. 그때는 장소를 여러 개 골라 그 일차에 한 번에 담습니다.
@@ -50,7 +73,12 @@ export default function CourseAddScreen() {
     day?: string;
   }>();
   const isSelectable = day !== undefined;
-  const { places, toggleBookmark } = usePlaces();
+  const insets = useSafeAreaInsets();
+  const { height: windowHeight } = useWindowDimensions();
+  const sheetHeight =
+    Math.round(windowHeight * SHEET_HEIGHT_RATIO) + insets.bottom;
+  const [isSheetExpanded, setIsSheetExpanded] = useState(true);
+  const { mutate: toggleBookmark } = useToggleBookmark(Number(tripId));
   // 담긴 일차 배지와 담을 일차(course_id)는 코스 데이터에서 가져옵니다.
   const {
     data: courses,
@@ -70,13 +98,27 @@ export default function CourseAddScreen() {
   const isUpdating = useIsUpdatingCourse(Number(tripId));
   const [keyword, setKeyword] = useState('');
   const [searchedKeyword, setSearchedKeyword] = useState('');
-  const [filter, setFilter] = useState<PlaceFilter>('ALL');
+  const [filter, setFilter] = useState<PlaceCategoryFilter>(null);
+  // 검색어와 카테고리는 서버가 거릅니다.
+  const {
+    data: places = NO_PLACES,
+    isPending: isPlacesPending,
+    isError: hasPlacesError,
+    isFetching: isFetchingPlaces,
+    refetch: refetchPlaces,
+  } = useTripPlaces(Number(tripId), {
+    keyword: searchedKeyword,
+    categoryId: getCategoryId(filter),
+  });
   // 고른 장소들(고른 순서대로 담깁니다). 검색어·필터를 바꿔도 유지합니다.
   // 이 화면에서 연 장소 상세의 [선택하기]도 같은 목록을 바꾸므로 store 의 이 화면 칸에 둡니다.
   const [selectionId] = useState(createSelectionId);
   const selectedPlaceIds =
     useCourseAddStore(state => getSelection(state.selections, selectionId)) ??
     NO_SELECTION;
+  // 고른 장소의 이름. 검색어·필터를 바꾸면 places 에서 빠지므로 따로 보관합니다.
+  // (실패 안내가 고른 장소 전부의 이름으로 만들어지게 합니다)
+  const [placeNames, setPlaceNames] = useState<Record<number, string>>({});
   const toggleSelected = useCourseAddStore(state => state.toggleSelected);
   const openSelection = useCourseAddStore(state => state.openSelection);
   const closeSelection = useCourseAddStore(state => state.closeSelection);
@@ -88,18 +130,21 @@ export default function CourseAddScreen() {
     return () => closeSelection(selectionId);
   }, [selectionId, openSelection, closeSelection]);
 
-  const visiblePlaces = places.filter(
-    place =>
-      matchesFilter(place, filter) &&
-      place.place_name.includes(searchedKeyword),
-  );
-  const mapPlaces: MapPlace[] = visiblePlaces.map((place, index) => ({
+  const mapPlaces: MapPlace[] = places.map(place => ({
     id: String(place.place_id),
-    order: index + 1,
-    name: place.place_name,
     latitude: place.y,
     longitude: place.x,
   }));
+
+  // 담을 일차에 이미 있는 코스는 번호·경로 선으로 고정해 보여 주고, 검색 결과는 선 없이 따로 띄웁니다.
+  // 두 층의 마커 id 가 겹치지 않게 코스 쪽에는 접두어를 붙입니다.
+  const routePlaces: RoutePlace[] =
+    course?.places.map((coursePlace, index) => ({
+      id: `${COURSE_MARKER_PREFIX}${coursePlace.course_place_id}`,
+      order: index + 1,
+      latitude: coursePlace.place.y,
+      longitude: coursePlace.place.x,
+    })) ?? [];
 
   // 고르는 사이 다른 멤버가 같은 일차에 담아 상한이 줄었으면 넘친 수만큼 빼야 보낼 수 있습니다.
   // 고른 목록은 지우지 않습니다(무엇을 뺄지는 사용자가 정함).
@@ -107,9 +152,17 @@ export default function CourseAddScreen() {
 
   /** 체크박스: 고를 수 있는 수를 넘으면 고르지 않고 안내합니다. */
   function handleToggleSelect(placeId: number) {
+    rememberPlaceName(placeId);
     if (!toggleSelected(selectionId, placeId, addableCount)) {
       alertSelectionLimit(course, handleRefetchCourses);
     }
+  }
+
+  /** 지금 검색 결과에 있는 장소의 이름을 보관합니다. (이미 보관했으면 그대로 둡니다) */
+  function rememberPlaceName(placeId: number) {
+    const place = places.find(item => item.place_id === placeId);
+    if (place === undefined) return;
+    setPlaceNames(current => ({ ...current, [placeId]: place.place_name }));
   }
 
   /** 상한으로 막혔을 때 최신 일정을 받아 상한을 다시 계산합니다(다른 멤버가 장소를 뺐을 수 있음). */
@@ -132,16 +185,15 @@ export default function CourseAddScreen() {
     ) {
       return;
     }
-    const placeNames = selectedPlaceIds.flatMap(id => {
-      const place = places.find(item => item.place_id === id);
-      return place === undefined ? [] : [place.place_name];
-    });
+    const selectedNames = selectedPlaceIds.flatMap(id =>
+      placeNames[id] === undefined ? [] : [placeNames[id]],
+    );
     addCoursePlaces(
       {
         courseId: course.course_id,
         placeIds: selectedPlaceIds,
         day: course.day,
-        placeNames,
+        placeNames: selectedNames,
       },
       {
         // 이 화면에 있을 때만 돌아갑니다. 이미 떠났으면 불리지 않아 다른 화면을 닫지 않습니다.
@@ -151,10 +203,18 @@ export default function CourseAddScreen() {
     );
   }
 
+  function handlePressMarker(markerId: string) {
+    // 코스 마커는 보여 주기만 합니다. 검색 결과 마커만 장소 상세로 이동합니다.
+    if (markerId.startsWith(COURSE_MARKER_PREFIX)) return;
+    handlePressPlace(markerId);
+  }
+
   function handlePressPlace(placeId: string) {
     // 담는 중에는 상세로 가지 않습니다. 상세의 [선택하기]가 보내는 중인 목록을 바꾸고,
     // 성공 후 router.back()이 이 화면 대신 상세를 닫게 되기 때문입니다.
     if (isAdding) return;
+    // 상세의 [선택하기]로 고른 장소도 이름을 알 수 있게, 열기 전에 보관합니다.
+    rememberPlaceName(Number(placeId));
     router.push({
       pathname: '/places/[placeId]',
       // 일차로 들어왔으면 장소 상세에 [선택하기]가, 아니면(북마크만 하는 화면) 추가 버튼이 없습니다.
@@ -174,17 +234,17 @@ export default function CourseAddScreen() {
       <View style={styles.mapArea}>
         <PlaceMap
           places={mapPlaces}
+          routePlaces={routePlaces}
+          // 위쪽은 검색창·칩이, 아래쪽은 펼친 바텀시트가 덮으므로 마커가 그 밑에 깔리지 않게 띄웁니다.
+          topInset={SEARCH_AREA_HEIGHT}
+          bottomInset={sheetHeight}
           // 고른 장소의 마커는 노란색으로 보입니다.
           selectedIds={selectedPlaceIds.map(String)}
-          onMarkerPress={handlePressPlace}
+          onMarkerPress={handlePressMarker}
         />
         <View style={styles.searchOverlay} pointerEvents="box-none">
           <View style={styles.searchRow}>
             <View style={styles.searchBox}>
-              <View style={styles.region}>
-                <AppText style={styles.regionLabel}>정선</AppText>
-                <ChevronDown size={FontSize.title} color={Colors.black} />
-              </View>
               <TextInput
                 accessibilityLabel="장소 검색어"
                 style={styles.searchInput}
@@ -206,25 +266,49 @@ export default function CourseAddScreen() {
               </View>
             </Pressable>
           </View>
-          <PlaceFilterChips selected={filter} onSelect={setFilter} />
+          <PlaceCategoryChips selected={filter} onSelect={setFilter} />
         </View>
       </View>
 
-      <SafeAreaView style={styles.panel} edges={['bottom']}>
+      <PlaceSearchSheet
+        expandedHeight={sheetHeight}
+        bottomInset={insets.bottom}
+        isExpanded={isSheetExpanded}
+        onExpandedChange={setIsSheetExpanded}
+        header={
+          <View style={styles.sheetHeader}>
+            <AppText accessibilityRole="header" style={styles.panelTitle}>
+              장소
+            </AppText>
+          </View>
+        }
+      >
         <FlatList
-          data={visiblePlaces}
+          style={styles.list}
+          data={places}
           keyExtractor={place => String(place.place_id)}
           keyboardShouldPersistTaps="handled"
           // 고른 장소·담긴 일차는 data 밖의 값이라 바뀌면 다시 그리도록 알려 줍니다.
           extraData={[selectedPlaceIds, courses]}
           contentContainerStyle={styles.listContent}
-          ListHeaderComponent={
-            <AppText accessibilityRole="header" style={styles.panelTitle}>
-              장소
-            </AppText>
-          }
           ListEmptyComponent={
-            <AppText style={styles.empty}>검색 결과가 없어요.</AppText>
+            isPlacesPending && !hasPlacesError ? (
+              <ActivityIndicator color={Colors.blue} />
+            ) : hasPlacesError ? (
+              <View style={styles.errorBox}>
+                <AppText style={styles.empty}>
+                  장소를 불러오지 못했어요.
+                </AppText>
+                <Button
+                  title={isFetchingPlaces ? '다시 불러오는 중…' : '다시 시도'}
+                  variant="secondary"
+                  disabled={isFetchingPlaces}
+                  onPress={() => void refetchPlaces()}
+                />
+              </View>
+            ) : (
+              <AppText style={styles.empty}>검색 결과가 없어요.</AppText>
+            )
           }
           renderItem={({ item }) => (
             <AddPlaceItem
@@ -242,7 +326,12 @@ export default function CourseAddScreen() {
               isDisabled={isAdding}
               onPress={() => handlePressPlace(String(item.place_id))}
               onToggleSelect={() => handleToggleSelect(item.place_id)}
-              onToggleBookmark={() => toggleBookmark(item.place_id)}
+              onToggleBookmark={() =>
+                toggleBookmark({
+                  placeId: item.place_id,
+                  isBookmarked: item.is_bookmarked,
+                })
+              }
             />
           )}
         />
@@ -305,7 +394,7 @@ export default function CourseAddScreen() {
             )}
           </View>
         )}
-      </SafeAreaView>
+      </PlaceSearchSheet>
     </View>
   );
 }
@@ -332,15 +421,16 @@ function getOverLimitMessage(
   return `${day}일차에는 ${addableCount}곳만 더 담을 수 있어요. ${overCount}곳을 빼 주세요.`;
 }
 
-function matchesFilter(place: Place, filter: PlaceFilter) {
-  if (filter === 'ALL') return true;
-  if (filter === 'BOOKMARK') return place.is_bookmarked;
-  return place.category_code === filter;
+/** 카테고리 칩은 서버에 category_id 로 보냅니다. 전체(null)는 카테고리 조건이 없습니다. */
+function getCategoryId(filter: PlaceCategoryFilter) {
+  return (
+    PLACE_CATEGORIES.find(category => category.code === filter)?.id ?? null
+  );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Colors.surface },
-  mapArea: { height: '43%' },
+  mapArea: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
   searchOverlay: {
     position: 'absolute',
     top: Spacing.md,
@@ -366,8 +456,6 @@ const styles = StyleSheet.create({
     borderRadius: Radius.pill,
     backgroundColor: Colors.surface,
   },
-  region: { flexDirection: 'row', alignItems: 'center', gap: Spacing.xs },
-  regionLabel: { fontSize: FontSize.body, color: Colors.black },
   searchInput: {
     flex: 1,
     minWidth: 0,
@@ -384,12 +472,11 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.surface,
     boxShadow: Shadow.card,
   },
-  panel: {
-    flex: 1,
-    marginTop: -Radius.lg,
-    borderTopLeftRadius: Radius.lg,
-    borderTopRightRadius: Radius.lg,
-    backgroundColor: Colors.surface,
+  list: { flex: 1 },
+  sheetHeader: {
+    paddingHorizontal: Spacing.md,
+    paddingTop: Spacing.sm,
+    paddingBottom: Spacing.md,
   },
   listContent: { padding: Spacing.md, gap: Spacing.md },
   footer: {
@@ -407,8 +494,8 @@ const styles = StyleSheet.create({
     fontSize: FontSize.lg,
     fontWeight: '700',
     color: Colors.black,
-    marginBottom: Spacing.sm,
   },
+  errorBox: { gap: Spacing.sm },
   empty: {
     fontSize: FontSize.md,
     color: Colors.textSecondary,

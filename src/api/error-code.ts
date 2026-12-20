@@ -9,9 +9,13 @@ export const ErrorCode = {
   UNAUTHORIZED: 40101,
   /** 장소가 없음 */
   PLACE_NOT_FOUND: 40405,
+  /** 북마크가 없음(이미 해제됐거나 다른 여행의 북마크) */
+  BOOKMARK_NOT_FOUND: 40406,
   /** 코스 장소가 없음(이미 삭제됐거나 다른 일차·여행의 장소) */
   COURSE_PLACE_NOT_FOUND: 40407,
   /** 일차가 없음(없거나 다른 여행의 일차) */
   COURSE_NOT_FOUND: 40409,
   DUPLICATE_EMAIL: 40901,
+  /** 이미 북마크한 장소 */
+  ALREADY_BOOKMARKED_PLACE: 40903,
 } as const;

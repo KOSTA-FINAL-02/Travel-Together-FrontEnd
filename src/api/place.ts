@@ -1,13 +1,20 @@
 import { request } from '@/api/client';
 import type {
+  CreateBookmarkRequest,
+  GetBookmarksResponse,
   GetPlaceResponse,
   GetPlacesParams,
   GetPlacesResponse,
+  GetTripPlacesParams,
+  GetTripPlacesResponse,
   GetRegionResponse,
 } from '@/types/place';
 
 /** 서버의 기본 한 번에 받는 수는 1개라, 항상 개수를 함께 보냅니다. */
 const SEARCH_PLACE_COUNT = 20;
+
+/** 일정 추가 화면이 한 번에 받는 장소 수 */
+const TRIP_PLACE_COUNT = 50;
 
 export function getRegions(signal?: AbortSignal) {
   return request<GetRegionResponse[]>('/regions', { signal });
@@ -27,4 +34,42 @@ export function getPlaces(
 /** 장소 하나의 기본 정보와 실시간 정보(place_detail)를 받습니다. */
 export function getPlace(placeId: number, signal?: AbortSignal) {
   return request<GetPlaceResponse>(`/places/${placeId}`, { signal });
+}
+
+/** 여행 안에서 장소를 찾습니다. 이 여행의 북마크 여부(is_bookmarked)가 함께 옵니다. */
+export function getTripPlaces(
+  tripId: number,
+  { keyword, categoryId }: GetTripPlacesParams,
+  signal?: AbortSignal,
+) {
+  const query = new URLSearchParams({ size: String(TRIP_PLACE_COUNT) });
+  if (keyword !== '') query.set('keyword', keyword);
+  if (categoryId !== null) query.set('category_id', String(categoryId));
+  return request<GetTripPlacesResponse>(
+    `/places/trips/${tripId}?${query.toString()}`,
+    { signal },
+  );
+}
+
+/** 이 여행에서 북마크한 장소들을 최근에 한 것부터 받습니다. */
+export function getBookmarks(tripId: number, signal?: AbortSignal) {
+  return request<GetBookmarksResponse>(`/trips/${tripId}/bookmarks`, {
+    signal,
+  });
+}
+
+/** 이 여행에 장소를 북마크합니다. 만들어진 북마크 id 를 돌려줍니다. */
+export function createBookmark(tripId: number, placeId: number) {
+  const body: CreateBookmarkRequest = { place_id: placeId };
+  return request<number>(`/trips/${tripId}/bookmarks`, {
+    method: 'POST',
+    body,
+  });
+}
+
+/** 이 여행의 북마크를 해제합니다. */
+export function deleteBookmark(tripId: number, placeId: number) {
+  return request<null>(`/trips/${tripId}/bookmarks/${placeId}`, {
+    method: 'DELETE',
+  });
 }

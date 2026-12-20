@@ -25,7 +25,11 @@ import {
   DayChipList,
 } from '@/components/course/day-chip-list';
 import { DayPickerSheet } from '@/components/day-picker-sheet';
-import { type MapPlace, PlaceMap } from '@/components/place-map';
+import {
+  type MapPlace,
+  PlaceMap,
+  type RoutePlace,
+} from '@/components/place-map';
 import { getCategoryLabel } from '@/constants/category';
 import { MAX_PLACES_PER_DAY } from '@/constants/course';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
@@ -44,9 +48,9 @@ import {
   useIsUpdatingCourse,
   useMoveCoursePlace,
 } from '@/hooks/use-course';
-import { usePlaces } from '@/hooks/use-place';
+import { useBookmarks, useToggleBookmark } from '@/hooks/use-place';
 import type { Course, CoursePlace, CourseSection } from '@/types/course';
-import type { Place } from '@/types/place';
+import type { TripPlaceSummary } from '@/types/place';
 
 /** 구간 이름. 장소가 없어도 세 구간을 모두 보여 줍니다. */
 const SECTION_TITLES: Record<CourseSection, string> = {
@@ -74,13 +78,21 @@ export default function CourseScreen() {
   const [pressedPlaceKey, setPressedPlaceKey] = useState<string | null>(null);
   // 휴지통을 한 번 눌러 [삭제] 버튼이 나온 카드. 한 번에 하나만 둡니다.
   const [deleteReadyKey, setDeleteReadyKey] = useState<string | null>(null);
-  // 북마크는 장소 도메인 값입니다. (API 가 생기기 전까지 usePlaces 는 목 데이터)
-  const { places: allPlaces, toggleBookmark } = usePlaces();
+  // 북마크는 장소 도메인 값입니다. 서버의 이 여행 북마크 목록을 씁니다.
+  const {
+    data: bookmarks,
+    isLoading: isBookmarksLoading,
+    isError: hasBookmarksError,
+    refetch: refetchBookmarks,
+  } = useBookmarks(Number(tripId));
+  const { mutate: toggleBookmark } = useToggleBookmark(Number(tripId));
   // 북마크 칩을 보는 동안 핀을 눌러 북마크를 푼 장소. 실수로 눌러도 다시 누를 수 있게
-  // 줄을 남겨 두고, 다른 칩으로 옮겨 가면 비웁니다.
-  const [unpinnedPlaceIds, setUnpinnedPlaceIds] = useState<number[]>([]);
+  // 줄을 남겨 두고, 다른 칩으로 옮겨 가면 비웁니다. (서버 목록에서는 빠지므로 장소를 들고 있습니다)
+  const [unpinnedPlaces, setUnpinnedPlaces] = useState<TripPlaceSummary[]>([]);
   // 북마크 줄의 [일정 추가]를 눌러 담을 일차를 고르는 중인 장소
-  const [pickingPlace, setPickingPlace] = useState<Place | null>(null);
+  const [pickingPlace, setPickingPlace] = useState<TripPlaceSummary | null>(
+    null,
+  );
   const { mutate: addCoursePlaces } = useAddCoursePlaces(Number(tripId));
   const deleteMutation = useDeleteCoursePlace(Number(tripId));
   const moveMutation = useMoveCoursePlace(Number(tripId));
@@ -144,31 +156,33 @@ export default function CourseScreen() {
   const rows = toCourseRows(places);
   const lastPlaceKey =
     places.length === 0 ? null : getCoursePlaceKey(places[places.length - 1]);
-  const bookmarkRows: BookmarkRow[] = allPlaces
-    .filter(
-      place => place.is_bookmarked || unpinnedPlaceIds.includes(place.place_id),
-    )
-    .map(place => ({ place, days: getCourseDays(courses, place.place_id) }));
-  // 지도는 일차 장소를 번호 순으로 그립니다.
-  // 북마크 칩이면 북마크 장소를 번호·경로 없이 그립니다.
-  const mapPlaces: MapPlace[] =
-    selectedTab === 'BOOKMARK'
-      ? bookmarkRows.map(({ place }, index) => ({
-          id: String(place.place_id),
-          order: index + 1,
-          name: place.place_name,
-          latitude: place.y,
-          longitude: place.x,
-          // 북마크를 푼 장소는 줄처럼 마커도 남기되 회색으로 구분합니다.
-          isMuted: !place.is_bookmarked,
-        }))
-      : places.map((place, index) => ({
-          id: getCoursePlaceKey(place),
-          order: index + 1,
-          name: place.place.place_name,
-          latitude: place.place.y,
-          longitude: place.place.x,
-        }));
+  const bookmarkedPlaces: TripPlaceSummary[] = (bookmarks ?? []).map(
+    bookmark => ({ ...bookmark, is_bookmarked: true }),
+  );
+  const bookmarkRows: BookmarkRow[] = [
+    ...bookmarkedPlaces,
+    ...unpinnedPlaces
+      .filter(
+        place =>
+          !bookmarkedPlaces.some(item => item.place_id === place.place_id),
+      )
+      .map(place => ({ ...place, is_bookmarked: false })),
+  ].map(place => ({ place, days: getCourseDays(courses, place.place_id) }));
+  // 일차 탭의 지도는 장소를 번호 순서대로 경로 선으로 잇습니다.
+  const courseMapPlaces: RoutePlace[] = places.map((place, index) => ({
+    id: getCoursePlaceKey(place),
+    order: index + 1,
+    latitude: place.place.y,
+    longitude: place.place.x,
+  }));
+  // 북마크 탭의 지도는 북마크 장소를 번호·경로 없이 마커만 그립니다.
+  const bookmarkMapPlaces: MapPlace[] = bookmarkRows.map(({ place }) => ({
+    id: String(place.place_id),
+    latitude: place.y,
+    longitude: place.x,
+    // 북마크를 푼 장소는 줄처럼 마커도 남기되 회색으로 구분합니다.
+    isMuted: !place.is_bookmarked,
+  }));
 
   /** 고른 일차의 장소들. 그 일차에 보낸 삭제·옮기기를 기다리는 중이면 그 결과를 미리 반영합니다. */
   function getShownPlaces(course: Course): CoursePlace[] {
@@ -189,7 +203,7 @@ export default function CourseScreen() {
     setPressedPlaceKey(null);
     setDeleteReadyKey(null);
     // 북마크를 푼 장소는 다음에 북마크 칩을 고를 때 목록에서 빠집니다.
-    setUnpinnedPlaceIds([]);
+    setUnpinnedPlaces([]);
   }
 
   function handleMarkerPress(key: string) {
@@ -198,11 +212,18 @@ export default function CourseScreen() {
   }
 
   function handleToggleBookmark(placeId: number) {
-    const place = allPlaces.find(item => item.place_id === placeId);
-    if (place?.is_bookmarked) {
-      setUnpinnedPlaceIds(current => [...current, placeId]);
+    const place = bookmarkRows.find(
+      row => row.place.place_id === placeId,
+    )?.place;
+    if (place === undefined) return;
+    if (place.is_bookmarked) {
+      // 해제→재등록→해제를 되풀이해도 같은 장소는 한 번만 보관합니다.
+      setUnpinnedPlaces(current => [
+        ...current.filter(item => item.place_id !== placeId),
+        place,
+      ]);
     }
-    toggleBookmark(placeId);
+    toggleBookmark({ placeId, isBookmarked: place.is_bookmarked });
   }
 
   /**
@@ -214,7 +235,7 @@ export default function CourseScreen() {
   }
 
   /** 일차 고르기 창의 [담기]: 그 일차 저녁 맨 끝에 추가합니다. */
-  function handlePickDay(place: Place, day: number) {
+  function handlePickDay(place: TripPlaceSummary, day: number) {
     setPickingPlace(null);
     const course = courses?.find(item => item.day === day);
     // 다른 동작을 처리하는 중이면 담지 않습니다. (두 번 담기·옛 목록 기준 동작 방지)
@@ -230,7 +251,7 @@ export default function CourseScreen() {
   }
 
   /** 북마크 줄의 [일정 추가]: 일차 고르기 창을 열고, 최신 일정을 받아 "가득" 표시를 맞춥니다. */
-  function handleOpenDayPicker(place: Place) {
+  function handleOpenDayPicker(place: TripPlaceSummary) {
     setPickingPlace(place);
     // 실패하면 안내합니다("가득"이 옛 값일 수 있음을 알 수 있게).
     void refetchCoursesOrAlert(refetch);
@@ -349,8 +370,9 @@ export default function CourseScreen() {
     <View style={styles.screen}>
       <View style={styles.mapArea}>
         <PlaceMap
-          places={mapPlaces}
-          showRoute={selectedTab !== 'BOOKMARK'}
+          // 일차 탭은 번호·경로 선으로, 북마크 탭은 선 없이 마커만 그립니다.
+          routePlaces={selectedTab === 'BOOKMARK' ? undefined : courseMapPlaces}
+          places={selectedTab === 'BOOKMARK' ? bookmarkMapPlaces : undefined}
           // 칩 줄이 지도 위쪽을 덮으므로, 마커가 그 밑에 깔려 눌리지 않는 일이 없게 띄웁니다.
           topInset={CHIP_ROW_HEIGHT + Spacing.lg}
           // 누른 마커는 노란색으로, 목록의 그 카드는 하늘색으로 강조합니다.
@@ -371,6 +393,9 @@ export default function CourseScreen() {
         {selectedCourse === null ? (
           <BookmarkPanel
             rows={bookmarkRows}
+            isLoading={isBookmarksLoading}
+            hasError={hasBookmarksError}
+            onRetry={() => void refetchBookmarks()}
             // 북마크 칩의 지도 마커 id 는 place_id 입니다.
             highlightedPlaceId={
               pressedPlaceKey === null ? null : Number(pressedPlaceKey)
