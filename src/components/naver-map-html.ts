@@ -2,6 +2,8 @@ import { Colors, FontSize } from '@/constants/theme';
 
 /** 번호 마커 동그라미의 지름(px). 테두리 2px 포함 */
 const MARKER_SIZE = 28;
+/** 장소가 하나일 때 지도를 여는 확대 정도 (fitBounds 의 maxZoom 과 같습니다) */
+const SINGLE_PLACE_ZOOM = 16;
 /** 내 위치 점의 지름(px). 테두리 3px 포함 */
 const MY_LOCATION_SIZE = 18;
 /** 내 위치로 옮길 때의 지도 확대 단계 */
@@ -13,8 +15,8 @@ const FOCUS_MIN_ZOOM = 16;
  * WebView 안에서 열리는 네이버 지도 페이지(HTML 문자열)를 만듭니다.
  * 이 문자열 안의 코드는 RN이 아니라 WebView(작은 브라우저)에서 도는 일반 웹 JS입니다.
  *
- * - RN → 지도: injectJavaScript 로 `window.drawPlaces(places, options)` 를 호출합니다.
- *   options.showRoute 가 false 면 번호와 경로 선 없이 마커만 그립니다.
+ * - RN → 지도: injectJavaScript 로 `window.drawPlaces(places, routePlaces, options)` 를 호출합니다.
+ *   routePlaces 는 번호 마커와 순서대로 잇는 경로 선으로, places 는 잇지 않는 일반 마커로 그립니다.
  *   options.fit 이 false 면 장소를 모두 보이게 맞추지 않고 지도 위치·확대를 그대로 둡니다.
  *   options.padding 은 장소를 모두 보이게 맞출 때 가장자리에서 띄우는 거리입니다.
  * - RN → 지도: `window.selectPlaces(placeId 배열)` 로 고른 마커들만 노란색으로 바꿉니다.
@@ -85,11 +87,11 @@ export function createNaverMapHtml(clientId: string): string {
   // { marker, place } 목록. 고른 마커를 바꿀 때 장소 값이 필요해 함께 둡니다.
   var markers = [];
   var line = null;
-  var showRoute = true;
   var selectedIds = [];
 
   // 마커 모양(HTML). 고른 장소는 selected, 흐린 장소는 muted 를 붙입니다.
-  function markerIcon(place) {
+  // 경로 마커(isRoute)만 번호를 적습니다.
+  function markerIcon(place, isRoute) {
     var className = 'marker';
     if (isSelected(place)) {
       className += ' selected';
@@ -99,7 +101,7 @@ export function createNaverMapHtml(clientId: string): string {
     return {
       content:
         '<div class="' + className + '">' +
-        (showRoute ? place.order : '') +
+        (isRoute ? place.order : '') +
         '</div>',
       size: new naver.maps.Size(${MARKER_SIZE}, ${MARKER_SIZE}),
       anchor: new naver.maps.Point(${MARKER_SIZE / 2}, ${MARKER_SIZE / 2}),
@@ -126,8 +128,7 @@ export function createNaverMapHtml(clientId: string): string {
   }
 
   // RN 이 injectJavaScript 로 호출합니다. 이전 마커와 선을 지우고 다시 그립니다.
-  window.drawPlaces = function (places, options) {
-    showRoute = options.showRoute;
+  window.drawPlaces = function (places, routePlaces, options) {
     if (!map) return;
     markers.forEach(function (item) { item.marker.setMap(null); });
     markers = [];
@@ -135,30 +136,38 @@ export function createNaverMapHtml(clientId: string): string {
       line.setMap(null);
       line = null;
     }
-    if (places.length === 0) return;
 
-    var path = places.map(function (place) {
+    // 번호가 적힌 동그라미 마커(경로 층) 또는 빈 동그라미(일반 층).
+    // anchor 를 가운데로 맞춰 좌표 위에 놓습니다.
+    function addMarker(place, isRoute) {
       var position = new naver.maps.LatLng(place.latitude, place.longitude);
-
-      // 번호가 적힌 동그라미 마커(경로가 없으면 빈 동그라미). anchor 를 가운데로 맞춰 좌표 위에 놓습니다.
       var marker = new naver.maps.Marker({
         position: position,
         map: map,
-        icon: markerIcon(place),
+        icon: markerIcon(place, isRoute),
         zIndex: markerZIndex(place),
       });
       naver.maps.Event.addListener(marker, 'click', function () {
         send({ type: 'MARKER_PRESS', placeId: place.id });
       });
-      markers.push({ marker: marker, place: place });
+      markers.push({ marker: marker, place: place, isRoute: isRoute });
       return position;
-    });
+    }
 
-    // 순서대로 잇는 경로 선 (직선)
-    if (showRoute) {
+    var routePath = routePlaces.map(function (place) {
+      return addMarker(place, true);
+    });
+    var pinPath = places.map(function (place) {
+      return addMarker(place, false);
+    });
+    var path = routePath.concat(pinPath);
+    if (path.length === 0) return;
+
+    // 경로 층만 순서대로 잇는 선(직선). 일반 마커는 잇지 않습니다.
+    if (routePath.length > 1) {
       line = new naver.maps.Polyline({
         map: map,
-        path: path,
+        path: routePath,
         strokeWeight: 3,
         strokeColor: '${Colors.main}',
         strokeOpacity: 0.9,
@@ -167,6 +176,20 @@ export function createNaverMapHtml(clientId: string): string {
 
     // 지도 위치를 그대로 두라고 했으면 맞추지 않습니다.
     if (!options.fit) return;
+
+    // 장소가 하나면 영역이 점이라 fitBounds 가 지도를 옮기지 못합니다. 그 위치를 가운데로 엽니다.
+    if (path.length === 1) {
+      map.setCenter(path[0]);
+      map.setZoom(${SINGLE_PLACE_ZOOM});
+      // 위·아래를 다른 요소가 덮고 있으면 남은 영역의 가운데로 옮깁니다.
+      map.panBy(
+        new naver.maps.Point(
+          (options.padding.right - options.padding.left) / 2,
+          (options.padding.bottom - options.padding.top) / 2
+        )
+      );
+      return;
+    }
 
     // 모든 장소가 보이게 맞춥니다. 장소가 하나일 때 너무 확대되지 않게 maxZoom 을 둡니다.
     map.fitBounds(path, {
@@ -235,7 +258,7 @@ export function createNaverMapHtml(clientId: string): string {
   window.selectPlaces = function (placeIds) {
     selectedIds = placeIds;
     markers.forEach(function (item) {
-      item.marker.setIcon(markerIcon(item.place));
+      item.marker.setIcon(markerIcon(item.place, item.isRoute));
       item.marker.setZIndex(markerZIndex(item.place));
     });
   };

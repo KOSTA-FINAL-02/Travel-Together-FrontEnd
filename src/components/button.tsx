@@ -9,8 +9,12 @@ type ButtonProps = Omit<PressableProps, 'children' | 'style'> & {
   variant?: 'primary' | 'secondary' | 'outline' | 'muted' | 'kakao' | 'navy';
   /** 글자 앞에 붙는 아이콘 */
   icon?: ReactNode;
-  /** 높이 50, 굵은 16 글자 (로그인·회원가입 프레임) */
-  size?: 'md' | 'lg';
+  /**
+   * md: 높이 48(기본)
+   * lg: 높이 50, 굵은 16 글자 (로그인·회원가입 프레임)
+   * sm: 높이 40, 좁은 좌우 여백. 목록 위 제목 줄처럼 아래 내용을 더 보여야 하는 곳
+   */
+  size?: 'sm' | 'md' | 'lg';
 };
 
 export function Button({
@@ -30,6 +34,7 @@ export function Button({
             styles.base,
             styles[variant],
             size === 'lg' && styles.large,
+            size === 'sm' && styles.small,
             (pressed || disabled) && styles.dimmed,
           ]}
         >
@@ -79,6 +84,7 @@ const styles = StyleSheet.create({
   navy: { backgroundColor: Colors.navy },
   dimmed: { opacity: 0.6 },
   large: { minHeight: 50 },
+  small: { minHeight: 40, paddingHorizontal: Spacing.sm + Spacing.xs },
   largeLabel: { fontSize: FontSize.title, fontWeight: '700' },
   onKakao: { color: Colors.kakaoText },
   label: { fontSize: FontSize.md, fontWeight: '600', color: Colors.text },

@@ -18,6 +18,27 @@ export type Review = {
   created_at: string;
 };
 
+/** 카테고리마다 다른 추가 정보 한 줄 (대표 메뉴, 행사 기간 등). 그대로 그리면 됩니다. */
+export type PlaceDetailExtra = {
+  label: string;
+  value: string;
+};
+
+/**
+ * 장소 상세의 실시간 정보(TourAPI). 값이 없는 항목은 null 입니다.
+ * VWORLD 장소이거나 서버가 TourAPI 에서 받지 못하면 place_detail 자체가 null 입니다.
+ */
+export type PlaceDetail = {
+  /** 소개글. 줄바꿈이 들어 있을 수 있습니다. */
+  overview: string | null;
+  /** 영업·운영 시간 */
+  open_time: string | null;
+  /** 휴무일 */
+  rest_date: string | null;
+  /** 값이 있는 것만 옵니다. 없으면 빈 배열 */
+  extras: PlaceDetailExtra[];
+};
+
 export type Place = {
   place_id: number;
   place_name: string;
@@ -30,9 +51,7 @@ export type Place = {
   /** 위도 */
   y: number;
   image_url: string | null;
-  /** 요일별 운영 시간 한 줄씩. 정보가 없으면 빈 배열 */
-  opening_hours: string[];
-  is_bookmarked: boolean;
+  place_detail: PlaceDetail | null;
   reviews: Review[];
 };
 
@@ -59,9 +78,39 @@ export type PlaceSummary = {
 
 export type GetPlacesResponse = PlaceSummary[];
 
+/** 여행 안에서 본 장소 한 줄. 이 여행에서 북마크했는지가 더해집니다. */
+export type TripPlaceSummary = PlaceSummary & {
+  is_bookmarked: boolean;
+};
+
+export type GetTripPlacesResponse = TripPlaceSummary[];
+
+/** 장소 상세 조회 응답. 기본 정보는 항상 오고, 실시간 정보는 place_detail 에 옵니다. */
+export type GetPlaceResponse = PlaceSummary & {
+  place_detail: PlaceDetail | null;
+};
+
 export type GetPlacesParams = {
   /** 빈 문자열이면 이름 조건 없이 찾습니다. */
   keyword: string;
   /** null 이면 모든 카테고리 */
   categoryId: number | null;
+};
+
+export type GetTripPlacesParams = {
+  /** 빈 문자열이면 이름 조건 없이 찾습니다. */
+  keyword: string;
+  /** null 이면 모든 카테고리 */
+  categoryId: number | null;
+};
+
+/** 이 여행에서 북마크한 장소 한 줄 */
+export type GetBookmarkResponse = PlaceSummary & {
+  bookmark_id: number;
+};
+
+export type GetBookmarksResponse = GetBookmarkResponse[];
+
+export type CreateBookmarkRequest = {
+  place_id: number;
 };

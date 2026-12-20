@@ -1,7 +1,14 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { ChevronLeft, Pin } from 'lucide-react-native';
 import { useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
@@ -12,26 +19,56 @@ import { PlaceVoteSheet } from '@/components/place/place-vote-sheet';
 import { ReviewItem } from '@/components/place/review-item';
 import { ReviewSheet } from '@/components/place/review-sheet';
 import { PlaceMap } from '@/components/place-map';
+import { getCategoryLabel } from '@/constants/category';
+import { PLACE_CATEGORIES } from '@/constants/place-category';
 import { Colors, FontSize, Radius, Shadow, Spacing } from '@/constants/theme';
+import { MAX_PLACES_PER_ADD } from '@/constants/course';
 import {
+  alertSelectionLimit,
+  getAddablePlaceCount,
   getCourseDays,
+  getFullDays,
+  isCourseFull,
+  refetchCoursesOrAlert,
   useAddCoursePlaces,
   useIsAddingCoursePlaces,
+  useIsUpdatingCourse,
   useCourses,
 } from '@/hooks/use-course';
-import { usePlaces } from '@/hooks/use-place';
+import {
+  useBookmarks,
+  usePlaceDetail,
+  usePlaces,
+  useToggleBookmark,
+} from '@/hooks/use-place';
 import { getSelection, useCourseAddStore } from '@/stores/course-add-store';
-import type { CategoryCode, Review } from '@/types/place';
+import type { GetPlaceResponse, Place, Review } from '@/types/place';
 
-const CATEGORY_LABELS: Record<CategoryCode, string> = {
-  LODGING: '숙박',
-  FESTIVAL: '축제',
-  TOUR: '관광지',
-  FOOD: '음식점',
-  LEISURE: '레저',
-  SHOP: '쇼핑',
-  CAFE: '카페',
-};
+/**
+ * 서버에서 받은 장소 정보와 앱이 들고 있는 값(북마크·리뷰)을 합칩니다.
+ * 북마크·리뷰 API 가 생기기 전까지 그 둘은 앱 값(목 데이터)을 씁니다.
+ */
+function mergePlace(
+  stored: Place | undefined,
+  fetched: GetPlaceResponse | undefined,
+): Place | undefined {
+  if (fetched === undefined) return stored;
+  const category = PLACE_CATEGORIES.find(
+    item => item.id === fetched.category_id,
+  );
+  return {
+    place_id: fetched.place_id,
+    place_name: fetched.place_name,
+    category_code: category?.code ?? stored?.category_code ?? 'TOUR',
+    detail: fetched.detail,
+    address: fetched.address,
+    x: fetched.x,
+    y: fetched.y,
+    image_url: fetched.image_url,
+    place_detail: fetched.place_detail,
+    reviews: stored?.reviews ?? [],
+  };
+}
 
 export default function PlaceScreen() {
   // tripId 가 있으면 여행 안에서 들어온 것입니다. 없으면(마이페이지·지도 탭 등) 정보와 리뷰만 보여 줍니다.
@@ -40,13 +77,23 @@ export default function PlaceScreen() {
   //  - 'add'(일정 추가 화면, 일차로 들어옴): [선택하기] → 그 화면(selectionId 칸)의 체크와 같은 목록.
   //    칸이 없으면(일정 추가 화면이 닫혔거나 주소로 바로 열림) 고를 곳이 없으므로 버튼을 숨깁니다.
   //  - 없음(코스 일차 탭 등): 담는 버튼 없음
-  const { placeId, tripId, from, selectionId } = useLocalSearchParams<{
+  //  day: 'add' 일 때 일정 추가 화면의 일차. [선택하기]도 그 화면과 같은 상한(그 일차 기준)을 따릅니다.
+  const { placeId, tripId, from, selectionId, day } = useLocalSearchParams<{
     placeId: string;
     tripId?: string;
     from?: 'bookmark' | 'add';
     selectionId?: string;
+    day?: string;
   }>();
-  const { places, toggleBookmark } = usePlaces();
+  const { places } = usePlaces();
+  // 북마크는 이 여행(tripId)의 서버 값입니다. 여행 밖에서 열면 조회하지 않고 버튼도 없습니다.
+  const {
+    data: bookmarks,
+    isError: hasBookmarksError,
+    isFetching: isFetchingBookmarks,
+    refetch: refetchBookmarks,
+  } = useBookmarks(Number(tripId));
+  const { mutate: toggleBookmark } = useToggleBookmark(Number(tripId));
   // 담긴 일차와 담을 일차는 코스 데이터에서 가져옵니다. (tripId 가 없으면 조회하지 않습니다)
   const {
     data: courses,
@@ -56,8 +103,10 @@ export default function PlaceScreen() {
     refetch: refetchCourses,
   } = useCourses(Number(tripId));
   const { mutate: addCoursePlaces } = useAddCoursePlaces(Number(tripId));
-  // 북마크 탭 등 다른 화면에서 담는 중이어도 막습니다.
+  // 담는 중이면 '담는 중…'으로 보여 줍니다.
   const isAdding = useIsAddingCoursePlaces(Number(tripId));
+  // 이 여행의 코스를 바꾸는 중(다른 화면의 담기·삭제·옮기기 포함)이면 담기를 막습니다.
+  const isUpdating = useIsUpdatingCourse(Number(tripId));
   // 칸이 없으면 undefined 입니다.
   const selectedPlaceIds = useCourseAddStore(state =>
     selectionId === undefined
@@ -65,7 +114,20 @@ export default function PlaceScreen() {
       : getSelection(state.selections, selectionId),
   );
   const toggleSelected = useCourseAddStore(state => state.toggleSelected);
-  const place = places.find(item => item.place_id === Number(placeId));
+  // [선택하기]의 상한: 일정 추가 화면과 같은 계산(코스를 아직 모르면 한 번 상한만)
+  const selectingCourse = courses?.find(item => item.day === Number(day));
+  const addableCount =
+    selectingCourse === undefined
+      ? MAX_PLACES_PER_ADD
+      : getAddablePlaceCount(selectingCourse);
+  const {
+    data: fetchedPlace,
+    isLoading: isPlaceLoading,
+    isError: isPlaceError,
+    refetch: refetchPlace,
+  } = usePlaceDetail(Number(placeId));
+  const storedPlace = places.find(item => item.place_id === Number(placeId));
+  const place = mergePlace(storedPlace, fetchedPlace);
   const [addedReviews, setAddedReviews] = useState<Review[]>([]);
   const [openSheet, setOpenSheet] = useState<'REVIEW' | 'VOTE' | 'DAY' | null>(
     null,
@@ -74,30 +136,65 @@ export default function PlaceScreen() {
   if (place === undefined) {
     return (
       <View style={styles.center}>
-        <AppText style={styles.empty}>장소를 찾을 수 없어요.</AppText>
-        <Button title="뒤로 가기" onPress={() => router.back()} />
+        {isPlaceLoading ? (
+          <ActivityIndicator color={Colors.blue} />
+        ) : (
+          <>
+            <AppText style={styles.empty}>
+              {isPlaceError
+                ? '장소를 불러오지 못했어요.'
+                : '장소를 찾을 수 없어요.'}
+            </AppText>
+            {isPlaceError && (
+              <Button
+                title="다시 불러오기"
+                variant="outline"
+                onPress={() => void refetchPlace()}
+              />
+            )}
+            <Button title="뒤로 가기" onPress={() => router.back()} />
+          </>
+        )}
       </View>
     );
   }
 
   const reviews = [...addedReviews, ...place.reviews];
-  const { place_id, is_bookmarked: isBookmarked } = place;
+  const { place_id, place_name: placeName } = place;
+  // 북마크 목록을 받기 전(또는 받지 못함)에는 '북마크 안 함'과 구분합니다.
+  // 모르는 채로 누르면 이미 북마크한 장소에 추가 요청을 보내기 때문에, 받은 뒤에만 켜고 끕니다.
+  const isBookmarkLoaded = bookmarks !== undefined;
+  const isBookmarked =
+    bookmarks?.some(bookmark => bookmark.place_id === place_id) ?? false;
+  // 목록을 처음 받는 데 실패했으면 버튼이 다시 불러오기가 됩니다.
+  const isBookmarkRetry = !isBookmarkLoaded && hasBookmarksError;
   const days = courses === undefined ? [] : getCourseDays(courses, place_id);
   const isSelected = selectedPlaceIds?.includes(place_id) ?? false;
+  const categoryLabel = getCategoryLabel(place.category_code);
+  const placeDetail = place.place_detail;
+  // 값이 있는 항목만 '이름 : 값' 한 줄씩 보여 줍니다.
+  const infoRows = [
+    { label: '운영 시간', value: placeDetail?.open_time ?? null },
+    { label: '휴무일', value: placeDetail?.rest_date ?? null },
+    ...(placeDetail?.extras ?? []),
+  ].filter(row => row.value !== null && row.value !== '');
+  // 앱에 저장된 장소는 기본 정보를 그대로 보여 주므로, 서버 상세를 못 받았을 때는 따로 알립니다.
+  const isDetailFailed = fetchedPlace === undefined && isPlaceError;
 
   /** 일차 고르기 창의 [담기]: 그 일차 저녁 끝에 바로 담습니다. */
   function handlePickDay(day: number) {
     setOpenSheet(null);
     const course = courses?.find(item => item.day === day);
     // 담는 중에 한 번 더 눌려도 두 번 담기지 않게 합니다.
-    if (course === undefined || isAdding) return;
-    addCoursePlaces(
-      { courseId: course.course_id, placeIds: [place_id] },
-      {
-        onError: () =>
-          Alert.alert('일정에 담지 못했어요', '잠시 후 다시 시도해 주세요.'),
-      },
-    );
+    // 꽉 찬 일차는 창에서 고를 수 없지만, 창을 연 사이 꽉 찼을 수 있어 한 번 더 확인합니다.
+    if (course === undefined || isUpdating || isCourseFull(course)) return;
+    // 실패 안내는 훅이 띄웁니다(화면을 떠나도 뜨도록).
+    addCoursePlaces({
+      courseId: course.course_id,
+      placeIds: [place_id],
+      day,
+      placeNames: [placeName],
+    });
   }
 
   function handleSubmitReview(content: string, chips: string[]) {
@@ -122,8 +219,6 @@ export default function PlaceScreen() {
             places={[
               {
                 id: String(place.place_id),
-                order: 1,
-                name: place.place_name,
                 latitude: place.y,
                 longitude: place.x,
               },
@@ -134,7 +229,7 @@ export default function PlaceScreen() {
         <View style={styles.body}>
           <View style={styles.summary}>
             <View style={styles.tags}>
-              <CategoryTag label={CATEGORY_LABELS[place.category_code]} />
+              {categoryLabel !== null && <CategoryTag label={categoryLabel} />}
               {tripId !== undefined &&
                 days.map(item => (
                   <CategoryTag key={item} label={`${item}일차에 담김`} />
@@ -149,19 +244,45 @@ export default function PlaceScreen() {
               )}
             </View>
             <AppText style={styles.info}>{place.address}</AppText>
-            {place.opening_hours.length > 0 && (
-              <View style={styles.hours}>
-                <AppText style={styles.info}>운영 시간</AppText>
-                <AppText style={styles.info}>
-                  {place.opening_hours.join('\n')}
+            {isDetailFailed && (
+              <View style={styles.errorRow}>
+                <AppText style={styles.errorText}>
+                  상세 정보를 불러오지 못했어요.
+                </AppText>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => void refetchPlace()}
+                >
+                  <AppText style={styles.retryLabel}>다시 불러오기</AppText>
+                </Pressable>
+              </View>
+            )}
+            {infoRows.map(row => (
+              <View key={row.label} style={styles.infoRow}>
+                <AppText style={[styles.info, styles.infoLabel]}>
+                  {row.label}
+                </AppText>
+                <AppText style={[styles.info, styles.infoValue]}>
+                  {row.value}
                 </AppText>
               </View>
+            ))}
+            {placeDetail?.overview != null && (
+              <AppText style={styles.overview}>{placeDetail.overview}</AppText>
             )}
           </View>
 
-          <View style={styles.photo}>
-            <AppText style={styles.photoLabel}>사진</AppText>
-          </View>
+          {place.image_url !== null ? (
+            <Image
+              accessibilityLabel={`${place.place_name} 사진`}
+              source={{ uri: place.image_url }}
+              style={styles.photo}
+            />
+          ) : (
+            <View style={[styles.photo, styles.photoEmpty]}>
+              <AppText style={styles.photoLabel}>사진</AppText>
+            </View>
+          )}
 
           <View>
             <View style={styles.reviewHeader}>
@@ -193,11 +314,32 @@ export default function PlaceScreen() {
           <View style={styles.footerRow}>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={isBookmarked ? '북마크 해제' : '북마크'}
-              accessibilityState={{ selected: isBookmarked }}
-              onPress={() => toggleBookmark(place_id)}
+              accessibilityLabel={
+                isBookmarkRetry
+                  ? '북마크 다시 불러오기'
+                  : isBookmarked
+                    ? '북마크 해제'
+                    : '북마크'
+              }
+              accessibilityState={{
+                selected: isBookmarked,
+                disabled: !isBookmarkLoaded && !isBookmarkRetry,
+              }}
+              disabled={
+                isBookmarkRetry ? isFetchingBookmarks : !isBookmarkLoaded
+              }
+              onPress={() =>
+                isBookmarkRetry
+                  ? void refetchBookmarks()
+                  : toggleBookmark({ placeId: place_id, isBookmarked })
+              }
             >
-              <View style={styles.bookmarkButton}>
+              <View
+                style={[
+                  styles.bookmarkButton,
+                  !isBookmarkLoaded && styles.bookmarkButtonUnknown,
+                ]}
+              >
                 <Pin
                   size={FontSize.lg}
                   color={Colors.blue}
@@ -234,8 +376,13 @@ export default function PlaceScreen() {
                       title={isAdding ? '담는 중…' : '일정 추가'}
                       size="lg"
                       // 코스를 받기 전에는 고를 일차를 모릅니다.
-                      disabled={courses === undefined || isAdding}
-                      onPress={() => setOpenSheet('DAY')}
+                      disabled={courses === undefined || isUpdating}
+                      onPress={() => {
+                        setOpenSheet('DAY');
+                        // 고르는 순간 최신 일정이 필요합니다. 받아 오면 "가득" 표시가 열린 창에서 바뀝니다.
+                        // 실패하면 안내합니다("가득"이 옛 값일 수 있음을 알 수 있게).
+                        void refetchCoursesOrAlert(refetchCourses);
+                      }}
                     />
                   )}
                 </View>
@@ -250,7 +397,15 @@ export default function PlaceScreen() {
                       variant={isSelected ? 'muted' : 'primary'}
                       size="lg"
                       accessibilityState={{ selected: isSelected }}
-                      onPress={() => toggleSelected(selectionId, place_id)}
+                      onPress={() => {
+                        if (
+                          !toggleSelected(selectionId, place_id, addableCount)
+                        ) {
+                          alertSelectionLimit(selectingCourse, () => {
+                            void refetchCoursesOrAlert(refetchCourses);
+                          });
+                        }
+                      }}
                     />
                   </View>
                 )}
@@ -290,6 +445,7 @@ export default function PlaceScreen() {
           placeName={place.place_name}
           days={courses.map(course => course.day)}
           addedDays={days}
+          fullDays={getFullDays(courses)}
           onSubmit={handlePickDay}
           onClose={() => setOpenSheet(null)}
         />
@@ -332,14 +488,28 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
   },
   info: { fontSize: FontSize.xs, fontWeight: '500', color: Colors.black },
-  hours: { flexDirection: 'row', gap: Spacing.md },
+  infoRow: { flexDirection: 'row', gap: Spacing.md },
+  infoLabel: { width: 64, color: Colors.textSecondary },
+  infoValue: { flex: 1 },
+  errorRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.md,
+  },
+  errorText: { flex: 1, fontSize: FontSize.xs, color: Colors.textSecondary },
+  retryLabel: { fontSize: FontSize.xs, fontWeight: '700', color: Colors.blue },
+  overview: {
+    fontSize: FontSize.sm,
+    lineHeight: FontSize.sm * 1.5,
+    color: Colors.black,
+  },
   photo: {
     aspectRatio: 16 / 9,
-    alignItems: 'center',
-    justifyContent: 'center',
     borderRadius: Radius.card,
     backgroundColor: Colors.imagePlaceholder,
   },
+  photoEmpty: { alignItems: 'center', justifyContent: 'center' },
   photoLabel: { fontSize: FontSize.body, color: Colors.black },
   reviewHeader: {
     flexDirection: 'row',
@@ -376,6 +546,8 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
     padding: Spacing.md,
   },
+  // 북마크 여부를 아직 모를 때(받는 중·실패) 흐리게 보입니다.
+  bookmarkButtonUnknown: { opacity: 0.4 },
   bookmarkButton: {
     width: 48,
     height: 48,
