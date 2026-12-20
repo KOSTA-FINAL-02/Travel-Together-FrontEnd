@@ -1,6 +1,7 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   FlatList,
   Keyboard,
   KeyboardAvoidingView,
@@ -11,22 +12,39 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { MOCK_MESSAGES } from '@/api/chat.mock';
 import { AppText } from '@/components/app-text';
+import { Button } from '@/components/button';
 import { MessageInput } from '@/components/chat/message-input';
 import { MessageItem } from '@/components/chat/message-item';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
+import { useMessages } from '@/hooks/use-chat';
+import { useAuthStore } from '@/stores/auth-store';
 import type { ChatMessage } from '@/types/chat';
 
-/** 같은 사람이 같은 시각에 보낸 메시지는 한 묶음으로 보여 줍니다. */
+/** 같은 사람이 같은 분(分)에 보낸 메시지는 한 묶음으로 보여 줍니다. */
 function isSameGroup(a: ChatMessage | undefined, b: ChatMessage | undefined) {
-  return a?.senderId === b?.senderId && a?.sentAt === b?.sentAt;
+  return (
+    a?.member_id === b?.member_id &&
+    a?.created_at.slice(0, 16) === b?.created_at.slice(0, 16)
+  );
 }
 
 export default function ChatScreen() {
   const { tripId } = useLocalSearchParams<{ tripId: string }>();
-  // TODO: 채팅 API 가 연결되면 임시 값 대신 서버의 메시지를 보여 줍니다.
-  const [messages, setMessages] = useState(MOCK_MESSAGES);
+  const memberId = useAuthStore(state => state.memberId);
+  const {
+    data,
+    isPending,
+    refetch,
+    hasNextPage,
+    isFetchingNextPage,
+    isFetchNextPageError,
+    fetchNextPage,
+  } = useMessages(Number(tripId));
+  // SYSTEM 메시지는 보여 줄 모양이 정해지기 전까지 건너뜁니다.
+  const messages = (data ?? []).filter(
+    message => message.message_type === 'TEXT',
+  );
   const listRef = useRef<FlatListInstance>(null);
   const screenRef = useRef<ViewInstance>(null);
   // 처음 들어왔을 때와 내가 보냈을 때만 맨 아래로 내립니다.
@@ -56,21 +74,81 @@ export default function ChatScreen() {
     scrollToEnd();
   };
 
-  const handleSubmit = (text: string) => {
-    shouldScrollRef.current = true;
-    const sentAt = new Date().toTimeString().slice(0, 5);
-    setMessages(current => [
-      ...current,
-      {
-        id: Date.now(),
-        type: 'TEXT',
-        senderId: 1,
-        senderName: '나',
-        isMine: true,
-        sentAt,
-        text,
-      },
-    ]);
+  // 맨 위에 닿으면 더 오래된 메시지를 불러옵니다.
+  // 처음 맨 아래로 내리기 전에는 목록이 맨 위에서 시작하므로 부르지 않습니다.
+  const handleStartReached = () => {
+    if (shouldScrollRef.current || !hasNextPage || isFetchingNextPage) return;
+    void fetchNextPage();
+  };
+
+  // TODO: 실시간 보내기(#44)에서 STOMP 로 보냅니다. 그 전에는 아무 일도 하지 않습니다.
+  const handleSubmit = () => {};
+
+  const renderListHeader = () => {
+    if (isFetchingNextPage) {
+      return <ActivityIndicator style={styles.header} color={Colors.main} />;
+    }
+    if (isFetchNextPageError) {
+      return (
+        <View style={styles.header}>
+          <AppText style={styles.message}>
+            이전 메시지를 불러오지 못했어요.
+          </AppText>
+          <Button
+            title="다시 시도"
+            variant="outline"
+            onPress={() => void fetchNextPage()}
+          />
+        </View>
+      );
+    }
+    return undefined;
+  };
+
+  // 처음 불러오기에 실패해 보여 줄 메시지가 없을 때만 에러 화면을 띄웁니다.
+  const renderMessages = () => {
+    if (isPending) {
+      return (
+        <View style={styles.center}>
+          <ActivityIndicator color={Colors.main} />
+        </View>
+      );
+    }
+    if (data === undefined) {
+      return (
+        <View style={styles.center}>
+          <AppText style={styles.message}>메시지를 불러오지 못했어요.</AppText>
+          <Button title="다시 시도" onPress={() => void refetch()} />
+        </View>
+      );
+    }
+    return (
+      <FlatList
+        ref={listRef}
+        style={styles.screen}
+        contentContainerStyle={styles.messages}
+        data={messages}
+        keyExtractor={message => String(message.message_id)}
+        renderItem={({ item, index }) => (
+          <MessageItem
+            message={item}
+            isMine={item.member_id === memberId}
+            isFirst={!isSameGroup(messages[index - 1], item)}
+            isLast={!isSameGroup(item, messages[index + 1])}
+          />
+        )}
+        ListHeaderComponent={renderListHeader()}
+        ListEmptyComponent={
+          <AppText style={styles.empty}>첫 메시지를 보내 보세요.</AppText>
+        }
+        keyboardShouldPersistTaps="handled"
+        // 위에 이전 메시지가 붙어도 읽던 위치를 그대로 둡니다.
+        maintainVisibleContentPosition={{ minIndexForVisible: 0 }}
+        onStartReached={handleStartReached}
+        onContentSizeChange={handleContentSizeChange}
+        onLayout={scrollToEnd}
+      />
+    );
   };
 
   return (
@@ -81,27 +159,7 @@ export default function ChatScreen() {
           behavior="padding"
           keyboardVerticalOffset={topOffset}
         >
-          <FlatList
-            ref={listRef}
-            style={styles.screen}
-            contentContainerStyle={styles.messages}
-            data={messages}
-            keyExtractor={message => String(message.id)}
-            renderItem={({ item, index }) => (
-              <MessageItem
-                tripId={tripId}
-                message={item}
-                isFirst={!isSameGroup(messages[index - 1], item)}
-                isLast={!isSameGroup(item, messages[index + 1])}
-              />
-            )}
-            ListEmptyComponent={
-              <AppText style={styles.empty}>첫 메시지를 보내 보세요.</AppText>
-            }
-            keyboardShouldPersistTaps="handled"
-            onContentSizeChange={handleContentSizeChange}
-            onLayout={scrollToEnd}
-          />
+          {renderMessages()}
           <View style={styles.inputArea}>
             <MessageInput onSubmit={handleSubmit} />
           </View>
@@ -114,6 +172,14 @@ export default function ChatScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Colors.background },
   messages: { paddingHorizontal: Spacing.md, paddingBottom: Spacing.md },
+  center: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.md,
+  },
+  header: { alignItems: 'center', gap: Spacing.sm, paddingTop: Spacing.md },
+  message: { fontSize: FontSize.body, color: Colors.textSecondary },
   empty: {
     marginTop: Spacing.xl,
     textAlign: 'center',

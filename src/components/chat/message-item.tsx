@@ -2,7 +2,6 @@ import { Image } from 'expo-image';
 import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
-import { SharedVoteCard } from '@/components/chat/shared-vote-card';
 import { ChatBubble } from '@/components/chat-bubble';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 import type { ChatMessage } from '@/types/chat';
@@ -11,8 +10,9 @@ const AVATAR = require('@/assets/images/home/member-avatar.png');
 const AVATAR_SIZE = 35;
 
 type MessageItemProps = {
-  tripId: string;
+  /** 글 메시지(TEXT)만 받습니다. */
   message: ChatMessage;
+  isMine: boolean;
   /** 이어 보낸 묶음의 첫 메시지. 프로필과 이름을 보여 줍니다. */
   isFirst: boolean;
   /** 이어 보낸 묶음의 마지막 메시지. 시각을 보여 줍니다. */
@@ -20,14 +20,14 @@ type MessageItemProps = {
 };
 
 export function MessageItem({
-  tripId,
   message,
+  isMine,
   isFirst,
   isLast,
 }: MessageItemProps) {
-  const { isMine } = message;
+  // 서버 시각을 그대로 씁니다. 예: 2026-12-20T12:33:00 → 12:33
   const time = isLast ? (
-    <AppText style={styles.time}>{message.sentAt}</AppText>
+    <AppText style={styles.time}>{message.created_at.slice(11, 16)}</AppText>
   ) : null;
 
   return (
@@ -43,25 +43,16 @@ export function MessageItem({
       )}
       <View style={[styles.body, isMine && styles.mineBody]}>
         {!isMine && isFirst && (
-          <AppText style={styles.name}>{message.senderName}</AppText>
+          <AppText style={styles.name}>{message.nickname}</AppText>
         )}
         <View style={styles.content}>
           {isMine && time}
-          {message.type === 'TEXT' ? (
-            <ChatBubble
-              text={message.text}
-              isMine={isMine}
-              isFollowUp={!isFirst}
-              style={styles.bubble}
-            />
-          ) : (
-            <SharedVoteCard
-              tripId={tripId}
-              voteTitle={message.voteTitle}
-              placeName={message.placeName}
-              placeCategory={message.placeCategory}
-            />
-          )}
+          <ChatBubble
+            text={message.content}
+            isMine={isMine}
+            isFollowUp={!isFirst}
+            style={styles.bubble}
+          />
           {!isMine && time}
         </View>
       </View>
