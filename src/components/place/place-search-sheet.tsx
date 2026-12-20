@@ -98,6 +98,18 @@ export function PlaceSearchSheet({
     }).start();
   }, [isExpanded, collapsedOffset, translateY]);
 
+  /** 끌기가 끝나면(놓거나 취소되면) 가까운 쪽에 붙이고 부모 상태를 맞춥니다. */
+  function finishDrag(velocityY: number) {
+    const shouldExpand = tracker.shouldExpand(velocityY);
+    // 상태가 그대로여도 제자리로 돌아가도록 직접 움직입니다.
+    Animated.spring(translateY, {
+      toValue: shouldExpand ? 0 : tracker.collapsedOffset,
+      useNativeDriver: true,
+      bounciness: 0,
+    }).start();
+    tracker.notify(shouldExpand);
+  }
+
   const [panResponder] = useState(() =>
     PanResponder.create({
       onMoveShouldSetPanResponder: (_, gesture) =>
@@ -106,16 +118,9 @@ export function PlaceSearchSheet({
       onPanResponderGrant: () => tracker.startDrag(),
       onPanResponderMove: (_, gesture) =>
         translateY.setValue(tracker.clamp(gesture.dy)),
-      onPanResponderRelease: (_, gesture) => {
-        const shouldExpand = tracker.shouldExpand(gesture.vy);
-        // 상태가 그대로여도 제자리로 돌아가도록 직접 움직입니다.
-        Animated.spring(translateY, {
-          toValue: shouldExpand ? 0 : tracker.collapsedOffset,
-          useNativeDriver: true,
-          bounciness: 0,
-        }).start();
-        tracker.notify(shouldExpand);
-      },
+      onPanResponderRelease: (_, gesture) => finishDrag(gesture.vy),
+      // 전화가 오거나 다른 화면이 제스처를 가져가 끌기가 취소돼도 중간에 멈춰 있지 않게 합니다.
+      onPanResponderTerminate: (_, gesture) => finishDrag(gesture.vy),
     }),
   );
 
