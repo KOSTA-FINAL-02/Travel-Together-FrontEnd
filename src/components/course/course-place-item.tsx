@@ -44,8 +44,6 @@ type CoursePlaceItemProps = {
   onPress: () => void;
   /** 길게 누르기: 장소 상세 열기 */
   onLongPress: () => void;
-  /** 손잡이를 잡아 끌기 시작할 때 */
-  onDragStart: () => void;
   /** 휴지통: [삭제] 버튼으로 바꾸기 */
   onPressTrash: () => void;
   /** [삭제]: 바로 삭제 */
@@ -67,7 +65,6 @@ export function CoursePlaceItem({
   hasConnector,
   onPress,
   onLongPress,
-  onDragStart,
   onPressTrash,
   onConfirmDelete,
 }: CoursePlaceItemProps) {
@@ -115,10 +112,9 @@ export function CoursePlaceItem({
               accessibilityLabel="순서 바꾸기"
               hitSlop={Spacing.sm}
               disabled={isDisabled}
-              onPressIn={() => {
-                onDragStart();
-                drag();
-              }}
+              // 끌기 시작 기록은 목록의 onDragStart 가 합니다. 라이브러리가 끌기를 받아들였을 때만
+              // 불리므로, 직전 카드가 제자리로 돌아가는 중(새 끌기를 무시하는 동안)에는 기록하지 않습니다.
+              onPressIn={drag}
             >
               <GripVertical
                 size={ICON_SIZE}

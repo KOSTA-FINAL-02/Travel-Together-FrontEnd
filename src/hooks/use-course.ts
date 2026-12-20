@@ -177,6 +177,8 @@ export function useDeleteCoursePlace(tripId: number) {
       void queryClient.invalidateQueries({
         queryKey: getCoursesQueryKey(tripId),
       });
+      // 삭제가 지출·정산 내역을 바꿀 수 있어 실패해도 다시 받습니다.
+      // 정산 화면이 다시 받는 동안 링크·완료 버튼을 막는 것은 지출 화면 몫입니다(인수인계 문서 1-5).
       void queryClient.invalidateQueries({ queryKey: ['expense'] });
     },
   });

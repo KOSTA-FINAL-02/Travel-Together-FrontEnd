@@ -9,6 +9,7 @@ import { useCallback, useReducer, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, StyleSheet, View } from 'react-native';
 import ReorderableList from 'react-native-reorderable-list';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { scheduleOnRN } from 'react-native-worklets';
 
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
@@ -258,10 +259,14 @@ export default function CourseScreen() {
     );
   }
 
-  /** 드래그로 놓았을 때: 놓은 자리(구간·순번)로 바로 옮기기를 보냅니다. 제자리면 보내지 않습니다. */
-  /** 손잡이를 잡았을 때: 끌기를 시작한 일차와 목록을 기억하고 [삭제] 버튼을 접습니다. */
-  function handleDragStart(course: Course) {
-    dragStartRef.current = { courseId: course.course_id, places };
+  /**
+   * 끌기가 시작됐을 때(라이브러리가 받아들인 때만): 지금 보는 일차와 목록을 기억하고 [삭제] 버튼을 접습니다.
+   * 제자리에 놓으면 onReorder 가 불리지 않아 기록이 남지만, 다음 onReorder 는 반드시
+   * 받아들여진 새 끌기 뒤에만 오고 그때 기록을 덮어쓰므로 남은 기록이 쓰이지 않습니다.
+   */
+  function handleDragStart() {
+    if (selectedCourse === null) return;
+    dragStartRef.current = { courseId: selectedCourse.course_id, places };
     setDeleteReadyKey(null);
   }
 
@@ -318,7 +323,6 @@ export default function CourseScreen() {
           setDeleteReadyKey(null);
           openPlace(place.place.place_id, false);
         }}
-        onDragStart={() => handleDragStart(course)}
         onPressTrash={() => handlePressTrash(row.key)}
         onConfirmDelete={() => handleConfirmDelete(course, place)}
       />
@@ -387,6 +391,12 @@ export default function CourseScreen() {
                 // 바뀌면 줄을 다시 그립니다(보낼 것이 없는 드롭 뒤 원래 자리로 되돌리기).
                 extraData={dropResetCount}
                 onReorder={({ from, to }) => handleReorder(from, to)}
+                // 라이브러리가 끌기를 받아들였을 때만 불립니다(화면 스레드의 worklet).
+                // 직전 카드가 제자리로 돌아가는 동안 손잡이를 눌러도 불리지 않습니다.
+                onDragStart={() => {
+                  'worklet';
+                  scheduleOnRN(handleDragStart);
+                }}
                 dragEnabled={!isUpdating}
                 // 끌고 있는 카드를 알려 줘야 그 카드의 점선을 숨길 수 있습니다(useIsActive).
                 shouldUpdateActiveItem

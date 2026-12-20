@@ -78,6 +78,11 @@ export function addCoursePlaces(
  * 일차에서 장소 한 줄을 뺍니다.
  * COURSE_REQUEST_TIMEOUT_MS 안에 응답이 없으면 요청을 취소하고 ApiError(0)으로 실패합니다.
  * (이때 서버가 지웠는지는 알 수 없으므로, 훅이 코스를 다시 받아 확인합니다)
+ *
+ * 버전 조건 없이 장소 행(course_place_id)을 지정해 지웁니다. 의도한 설계입니다.
+ * 다른 멤버가 그 행을 방금 옮겼어도 "이 장소를 뺀다"는 뜻은 같으므로 그대로 지웁니다.
+ * 일차 전체를 덮어쓰지 않으므로 다른 장소에는 영향이 없습니다.
+ * 지출이 연결된 장소를 지울 때의 처리(막기·확인·연쇄 삭제)는 서버 정책입니다(인수인계 문서 1-5).
  */
 export function deleteCoursePlace(
   tripId: number,
