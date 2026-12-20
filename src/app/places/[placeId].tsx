@@ -14,8 +14,13 @@ import { ReviewSheet } from '@/components/place/review-sheet';
 import { PlaceMap } from '@/components/place-map';
 import { getCategoryLabel } from '@/constants/category';
 import { Colors, FontSize, Radius, Shadow, Spacing } from '@/constants/theme';
+import { MAX_PLACES_PER_ADD } from '@/constants/course';
 import {
+  alertSelectionLimit,
+  getAddablePlaceCount,
   getCourseDays,
+  getFullDays,
+  isCourseFull,
   useAddCoursePlaces,
   useIsAddingCoursePlaces,
   useIsUpdatingCourse,
@@ -32,11 +37,13 @@ export default function PlaceScreen() {
   //  - 'add'(일정 추가 화면, 일차로 들어옴): [선택하기] → 그 화면(selectionId 칸)의 체크와 같은 목록.
   //    칸이 없으면(일정 추가 화면이 닫혔거나 주소로 바로 열림) 고를 곳이 없으므로 버튼을 숨깁니다.
   //  - 없음(코스 일차 탭 등): 담는 버튼 없음
-  const { placeId, tripId, from, selectionId } = useLocalSearchParams<{
+  //  day: 'add' 일 때 일정 추가 화면의 일차. [선택하기]도 그 화면과 같은 상한(그 일차 기준)을 따릅니다.
+  const { placeId, tripId, from, selectionId, day } = useLocalSearchParams<{
     placeId: string;
     tripId?: string;
     from?: 'bookmark' | 'add';
     selectionId?: string;
+    day?: string;
   }>();
   const { places, toggleBookmark } = usePlaces();
   // 담긴 일차와 담을 일차는 코스 데이터에서 가져옵니다. (tripId 가 없으면 조회하지 않습니다)
@@ -59,6 +66,12 @@ export default function PlaceScreen() {
       : getSelection(state.selections, selectionId),
   );
   const toggleSelected = useCourseAddStore(state => state.toggleSelected);
+  // [선택하기]의 상한: 일정 추가 화면과 같은 계산(코스를 아직 모르면 한 번 상한만)
+  const selectingCourse = courses?.find(item => item.day === Number(day));
+  const addableCount =
+    selectingCourse === undefined
+      ? MAX_PLACES_PER_ADD
+      : getAddablePlaceCount(selectingCourse);
   const place = places.find(item => item.place_id === Number(placeId));
   const [addedReviews, setAddedReviews] = useState<Review[]>([]);
   const [openSheet, setOpenSheet] = useState<'REVIEW' | 'VOTE' | 'DAY' | null>(
@@ -89,7 +102,8 @@ export default function PlaceScreen() {
     setOpenSheet(null);
     const course = courses?.find(item => item.day === day);
     // 담는 중에 한 번 더 눌려도 두 번 담기지 않게 합니다.
-    if (course === undefined || isUpdating) return;
+    // 꽉 찬 일차는 창에서 고를 수 없지만, 창을 연 사이 꽉 찼을 수 있어 한 번 더 확인합니다.
+    if (course === undefined || isUpdating || isCourseFull(course)) return;
     // 실패 안내는 훅이 띄웁니다(화면을 떠나도 뜨도록).
     addCoursePlaces({
       courseId: course.course_id,
@@ -249,7 +263,13 @@ export default function PlaceScreen() {
                       variant={isSelected ? 'muted' : 'primary'}
                       size="lg"
                       accessibilityState={{ selected: isSelected }}
-                      onPress={() => toggleSelected(selectionId, place_id)}
+                      onPress={() => {
+                        if (
+                          !toggleSelected(selectionId, place_id, addableCount)
+                        ) {
+                          alertSelectionLimit(selectingCourse);
+                        }
+                      }}
                     />
                   </View>
                 )}
@@ -289,6 +309,7 @@ export default function PlaceScreen() {
           placeName={place.place_name}
           days={courses.map(course => course.day)}
           addedDays={days}
+          fullDays={getFullDays(courses)}
           onSubmit={handlePickDay}
           onClose={() => setOpenSheet(null)}
         />

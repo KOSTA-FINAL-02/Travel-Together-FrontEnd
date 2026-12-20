@@ -16,6 +16,7 @@ import {
   moveCoursePlace,
 } from '@/api/course';
 import { ErrorCode } from '@/api/error-code';
+import { MAX_PLACES_PER_ADD, MAX_PLACES_PER_DAY } from '@/constants/course';
 import type {
   Course,
   CoursePlace,
@@ -144,12 +145,21 @@ export function useAddCoursePlaces(tripId: number) {
     mutationFn: ({ courseId, placeIds }: AddCoursePlacesVariables) =>
       addCoursePlaces(tripId, courseId, { place_ids: placeIds }),
     onSuccess: added => putCourseByVersion(queryClient, tripId, added),
-    onError: (error, { day, placeNames }) =>
-      alertCourseWriteFailed(
-        error,
-        '일정에 담지 못했어요',
-        getCourseWriteTarget(day, placeNames),
-      ),
+    onError: (error, { day, placeNames }) => {
+      const target = getCourseWriteTarget(day, placeNames);
+      // 화면은 상한을 미리 막지만, 다른 멤버가 같은 일차에 먼저 담으면 서버가 거절합니다.
+      if (
+        error instanceof ApiError &&
+        error.code === ErrorCode.COURSE_PLACE_LIMIT_EXCEEDED
+      ) {
+        Alert.alert(
+          '일정이 가득 찼어요',
+          `${target}\n하루에 ${MAX_PLACES_PER_DAY}곳까지 담을 수 있어요.`,
+        );
+        return;
+      }
+      alertCourseWriteFailed(error, '일정에 담지 못했어요', target);
+    },
     // 성공이면 다른 일차의 변경까지, 실패면 서버에 실제로 담겼는지(응답만 잃었을 수 있음)
     // 다시 받아 옵니다. 시작만 하고 기다리지 않습니다. (잠금은 요청 동안만)
     onSettled: () => {
@@ -278,6 +288,46 @@ export function useMoveCoursePlace(tripId: number) {
       });
     },
   });
+}
+
+/** 일차가 꽉 찼는지(하루 상한만큼 담겼는지) 확인합니다. */
+export function isCourseFull(course: Course) {
+  return course.places.length >= MAX_PLACES_PER_DAY;
+}
+
+/** 이 일차에 한 번에 더 담을 수 있는 장소 수: min(한 번 상한, 하루 상한 − 담긴 수). 꽉 찼으면 0 */
+export function getAddablePlaceCount(course: Course) {
+  return Math.max(
+    0,
+    Math.min(MAX_PLACES_PER_ADD, MAX_PLACES_PER_DAY - course.places.length),
+  );
+}
+
+/** 꽉 찬 일차 번호들 (일차 고르기 창에서 고르지 못하게 표시) */
+export function getFullDays(courses: Course[]) {
+  return courses.filter(isCourseFull).map(course => course.day);
+}
+
+/**
+ * 고를 수 있는 수를 넘겨 고르려 할 때의 안내.
+ * 하루 상한 때문에 줄었으면 일차 기준으로, 아니면 한 번 상한 기준으로 알립니다.
+ */
+export function alertSelectionLimit(course: Course | undefined) {
+  const addable =
+    course === undefined ? MAX_PLACES_PER_ADD : getAddablePlaceCount(course);
+  if (course === undefined || addable === MAX_PLACES_PER_ADD) {
+    Alert.alert(
+      '더 고를 수 없어요',
+      `한 번에 ${MAX_PLACES_PER_ADD}곳까지 고를 수 있어요.`,
+    );
+    return;
+  }
+  Alert.alert(
+    '더 고를 수 없어요',
+    addable === 0
+      ? `${course.day}일차는 하루 ${MAX_PLACES_PER_DAY}곳이 다 찼어요.`
+      : `${course.day}일차에는 ${addable}곳만 더 담을 수 있어요. (하루 ${MAX_PLACES_PER_DAY}곳)`,
+  );
 }
 
 /** 이미 지워졌거나 다른 일차·여행의 코스 장소라서 거절된 에러인지 확인합니다. */

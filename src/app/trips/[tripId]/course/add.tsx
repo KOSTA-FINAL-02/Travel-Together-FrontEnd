@@ -21,12 +21,15 @@ import {
   Spacing,
 } from '@/constants/theme';
 import {
+  alertSelectionLimit,
+  getAddablePlaceCount,
   getCourseDays,
   useAddCoursePlaces,
   useIsAddingCoursePlaces,
   useIsUpdatingCourse,
   useCourses,
 } from '@/hooks/use-course';
+import { MAX_PLACES_PER_ADD } from '@/constants/course';
 import { usePlaces } from '@/hooks/use-place';
 import {
   createSelectionId,
@@ -55,6 +58,10 @@ export default function CourseAddScreen() {
     refetch: refetchCourses,
   } = useCourses(Number(tripId));
   const course = courses?.find(item => item.day === Number(day));
+  // 이 일차에 한 번에 더 담을 수 있는 수: min(10, 20 − 담긴 수). 코스를 아직 모르면 한 번 상한만 적용합니다.
+  // (서버가 하루 상한을 다시 확인합니다)
+  const addableCount =
+    course === undefined ? MAX_PLACES_PER_ADD : getAddablePlaceCount(course);
   const { mutate: addCoursePlaces } = useAddCoursePlaces(Number(tripId));
   // 담는 중('담는 중…' 글자, 장소 줄 막기)
   const isAdding = useIsAddingCoursePlaces(Number(tripId));
@@ -93,6 +100,17 @@ export default function CourseAddScreen() {
     longitude: place.x,
   }));
 
+  // 고르는 사이 다른 멤버가 같은 일차에 담아 상한이 줄었으면 넘친 수만큼 빼야 보낼 수 있습니다.
+  // 고른 목록은 지우지 않습니다(무엇을 뺄지는 사용자가 정함).
+  const overCount = selectedPlaceIds.length - addableCount;
+
+  /** 체크박스: 고를 수 있는 수를 넘으면 고르지 않고 안내합니다. */
+  function handleToggleSelect(placeId: number) {
+    if (!toggleSelected(selectionId, placeId, addableCount)) {
+      alertSelectionLimit(course);
+    }
+  }
+
   function handleSearch() {
     setSearchedKeyword(keyword.trim());
   }
@@ -100,7 +118,12 @@ export default function CourseAddScreen() {
   /** 고른 장소들을 그 일차 저녁 끝에 한 번에 담고, 성공하면 코스 화면으로 돌아갑니다. */
   function handleSubmit() {
     // 담는 중에 한 번 더 눌려도 두 번 담기지 않게 합니다.
-    if (course === undefined || selectedPlaceIds.length === 0 || isUpdating) {
+    if (
+      course === undefined ||
+      selectedPlaceIds.length === 0 ||
+      overCount > 0 ||
+      isUpdating
+    ) {
       return;
     }
     const placeNames = selectedPlaceIds.flatMap(id => {
@@ -133,7 +156,8 @@ export default function CourseAddScreen() {
       params: {
         placeId,
         tripId,
-        ...(isSelectable && { from: 'add', selectionId }),
+        // day 는 장소 상세의 [선택하기]가 같은 상한(그 일차 기준)을 계산하는 데 씁니다.
+        ...(isSelectable && { from: 'add', selectionId, day }),
       },
     });
   }
@@ -211,7 +235,7 @@ export default function CourseAddScreen() {
               isBookmarked={item.is_bookmarked}
               isDisabled={isAdding}
               onPress={() => handlePressPlace(String(item.place_id))}
-              onToggleSelect={() => toggleSelected(selectionId, item.place_id)}
+              onToggleSelect={() => handleToggleSelect(item.place_id)}
               onToggleBookmark={() => toggleBookmark(item.place_id)}
             />
           )}
@@ -240,11 +264,25 @@ export default function CourseAddScreen() {
                 {day}일차를 찾을 수 없어요.
               </AppText>
             ) : (
-              <Button
-                title={getSubmitTitle(day, selectedPlaceIds.length, isAdding)}
-                disabled={selectedPlaceIds.length === 0 || isUpdating}
-                onPress={handleSubmit}
-              />
+              <>
+                {(addableCount === 0 || overCount > 0) && (
+                  <AppText style={styles.footerMessage}>
+                    {getOverLimitMessage(day, addableCount, overCount)}
+                  </AppText>
+                )}
+                <Button
+                  title={getSubmitTitle(
+                    day,
+                    selectedPlaceIds.length,
+                    addableCount,
+                    isAdding,
+                  )}
+                  disabled={
+                    selectedPlaceIds.length === 0 || overCount > 0 || isUpdating
+                  }
+                  onPress={handleSubmit}
+                />
+              </>
             )}
           </View>
         )}
@@ -253,11 +291,26 @@ export default function CourseAddScreen() {
   );
 }
 
-/** 아래 버튼 글자: 고른 수와 담는 중인지에 따라 바뀝니다. */
-function getSubmitTitle(day: string, count: number, isAdding: boolean) {
+/** 아래 버튼 글자: 고른 수, 고를 수 있는 수, 담는 중인지에 따라 바뀝니다. */
+function getSubmitTitle(
+  day: string,
+  count: number,
+  addableCount: number,
+  isAdding: boolean,
+) {
   if (isAdding) return '담는 중…';
   if (count === 0) return '추가할 장소를 골라 주세요';
-  return `${day}일차에 ${count}곳 추가`;
+  return `${day}일차에 ${count}곳 추가 (최대 ${addableCount}곳)`;
+}
+
+/** 고른 수가 고를 수 있는 수보다 많을 때(고르는 사이 상한이 줄어듦) 안내 */
+function getOverLimitMessage(
+  day: string,
+  addableCount: number,
+  overCount: number,
+) {
+  if (addableCount === 0) return `${day}일차가 가득 찼어요.`;
+  return `${day}일차에는 ${addableCount}곳만 더 담을 수 있어요. ${overCount}곳을 빼 주세요.`;
 }
 
 function matchesFilter(place: Place, filter: PlaceFilter) {

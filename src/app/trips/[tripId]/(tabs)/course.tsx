@@ -27,12 +27,15 @@ import {
 import { DayPickerSheet } from '@/components/day-picker-sheet';
 import { type MapPlace, PlaceMap } from '@/components/place-map';
 import { getCategoryLabel } from '@/constants/category';
+import { MAX_PLACES_PER_DAY } from '@/constants/course';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 import {
   type CourseRow,
   getCourseDays,
   getCoursePlaceKey,
+  getFullDays,
   getMoveTarget,
+  isCourseFull,
   toCourseRows,
   useAddCoursePlaces,
   useCourses,
@@ -209,7 +212,8 @@ export default function CourseScreen() {
     setPickingPlace(null);
     const course = courses?.find(item => item.day === day);
     // 다른 동작을 처리하는 중이면 담지 않습니다. (두 번 담기·옛 목록 기준 동작 방지)
-    if (course === undefined || isUpdating) return;
+    // 꽉 찬 일차는 창에서 고를 수 없지만, 창을 연 사이 꽉 찼을 수 있어 한 번 더 확인합니다.
+    if (course === undefined || isUpdating || isCourseFull(course)) return;
     // 실패 안내는 훅이 띄웁니다(화면을 떠나도 뜨도록).
     addCoursePlaces({
       courseId: course.course_id,
@@ -368,16 +372,26 @@ export default function CourseScreen() {
           // 제목 줄은 고정, 구간 제목까지 한 줄로 펼친 드래그 목록만 스크롤
           <>
             <PanelHeader title={`${selectedCourse.day}일차`}>
-              <Link
-                href={{
-                  pathname: '/trips/[tripId]/course/add',
-                  params: { tripId, day: String(selectedCourse.day) },
-                }}
-                asChild
-              >
-                <Button title="일정 추가" size="sm" />
-              </Link>
+              {/* 꽉 찬 일차는 더 담을 수 없어 버튼을 막고, 아래에 이유를 적습니다. */}
+              {isCourseFull(selectedCourse) ? (
+                <Button title="일정 추가" size="sm" disabled />
+              ) : (
+                <Link
+                  href={{
+                    pathname: '/trips/[tripId]/course/add',
+                    params: { tripId, day: String(selectedCourse.day) },
+                  }}
+                  asChild
+                >
+                  <Button title="일정 추가" size="sm" />
+                </Link>
+              )}
             </PanelHeader>
+            {isCourseFull(selectedCourse) && (
+              <AppText style={styles.limitHint}>
+                하루에 {MAX_PLACES_PER_DAY}곳까지 담을 수 있어요.
+              </AppText>
+            )}
             {places.length === 0 ? (
               <View style={styles.panelBody}>
                 <AppText style={styles.message}>추가된 장소가 없어요.</AppText>
@@ -421,6 +435,7 @@ export default function CourseScreen() {
           placeName={pickingPlace.place_name}
           days={courses.map(course => course.day)}
           addedDays={getCourseDays(courses, pickingPlace.place_id)}
+          fullDays={getFullDays(courses)}
           onSubmit={day => handlePickDay(pickingPlace, day)}
           onClose={() => setPickingPlace(null)}
         />
@@ -489,6 +504,12 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
     textAlign: 'center',
     paddingTop: Spacing.md,
+  },
+  limitHint: {
+    fontSize: FontSize.sm,
+    color: Colors.textSecondary,
+    paddingHorizontal: Spacing.md,
+    paddingBottom: Spacing.xs,
   },
   emptySection: {
     fontSize: FontSize.sm,
