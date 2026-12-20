@@ -1,10 +1,11 @@
-import { Link, type Href } from 'expo-router';
+import type { Href } from 'expo-router';
 import { BellDot, ChevronDown, ChevronRight } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { Colors, FontSize, Radius, Shadow, Spacing } from '@/constants/theme';
+import { useLoginGuard } from '@/hooks/use-login-guard';
 
 type Notice = {
   id: string;
@@ -20,6 +21,7 @@ type NoticeSectionProps = {
 /** 홈의 알림 목록. 제목 줄을 누르면 접고 펼칩니다. */
 export function NoticeSection({ notices }: NoticeSectionProps) {
   const [isExpanded, setIsExpanded] = useState(true);
+  const pushWithLogin = useLoginGuard();
   const Chevron = isExpanded ? ChevronDown : ChevronRight;
 
   return (
@@ -40,18 +42,20 @@ export function NoticeSection({ notices }: NoticeSectionProps) {
 
       {isExpanded &&
         notices.map(notice => (
-          <Link key={notice.id} href={notice.href} asChild>
-            <Pressable accessibilityRole="link">
-              {({ pressed }) => (
-                <View style={[styles.card, pressed && styles.pressed]}>
-                  <AppText style={styles.message}>
-                    <AppText style={styles.strong}>{notice.title}</AppText>
-                    {notice.description}
-                  </AppText>
-                </View>
-              )}
-            </Pressable>
-          </Link>
+          <Pressable
+            key={notice.id}
+            accessibilityRole="link"
+            onPress={() => pushWithLogin(notice.href)}
+          >
+            {({ pressed }) => (
+              <View style={[styles.card, pressed && styles.pressed]}>
+                <AppText style={styles.message}>
+                  <AppText style={styles.strong}>{notice.title}</AppText>
+                  {notice.description}
+                </AppText>
+              </View>
+            )}
+          </Pressable>
         ))}
     </View>
   );

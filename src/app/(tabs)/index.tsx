@@ -2,6 +2,8 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/app-text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { useAuthStore } from '@/stores/auth-store';
+import { EmptyTripCard } from '@/components/trip/empty-trip-card';
 import { NewTripCard } from '@/components/trip/new-trip-card';
 import { NoticeSection } from '@/components/trip/notice-section';
 import { UpcomingTripCard } from '@/components/trip/upcoming-trip-card';
@@ -9,7 +11,6 @@ import { Colors, FontSize, Spacing } from '@/constants/theme';
 
 // TODO: 홈 API 가 생기면 useQuery 로 바꾸고, 여행이 없는 화면도 함께 만듭니다.
 const SAMPLE_HOME = {
-  memberName: '민준',
   destination: '제주',
   daysLeft: 16,
   trip: {
@@ -34,7 +35,9 @@ const SAMPLE_HOME = {
 } as const;
 
 export default function HomeScreen() {
-  const { memberName, destination, daysLeft, trip, notices } = SAMPLE_HOME;
+  const isLoggedIn = useAuthStore(state => state.accessToken !== null);
+  const nickname = useAuthStore(state => state.nickname);
+  const { destination, daysLeft, trip, notices } = SAMPLE_HOME;
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
@@ -42,13 +45,24 @@ export default function HomeScreen() {
         <AppText style={styles.brand}>Travel Together</AppText>
       </View>
       <ScrollView contentContainerStyle={styles.content}>
-        <AppText accessibilityRole="header" style={styles.greeting}>
-          {memberName}님, {destination}까지{'\n'}
-          {daysLeft}일 남았어요
-        </AppText>
-        <UpcomingTripCard {...trip} />
-        <NoticeSection notices={[...notices]} />
-        <NewTripCard />
+        {isLoggedIn ? (
+          <>
+            <AppText accessibilityRole="header" style={styles.greeting}>
+              {nickname}님, {destination}까지{'\n'}
+              {daysLeft}일 남았어요
+            </AppText>
+            <UpcomingTripCard {...trip} />
+            <NoticeSection notices={[...notices]} />
+            <NewTripCard />
+          </>
+        ) : (
+          <>
+            <AppText accessibilityRole="header" style={styles.greeting}>
+              새로운 여행을{'\n'}시작해보세요
+            </AppText>
+            <EmptyTripCard />
+          </>
+        )}
       </ScrollView>
     </SafeAreaView>
   );
