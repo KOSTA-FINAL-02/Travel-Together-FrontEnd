@@ -65,7 +65,12 @@ export async function request<T>(
     const error = json as ErrorResponse | null;
     const code = error?.code ?? response.status * 100;
     // 토큰이 만료됐거나 잘못된 경우 로그아웃합니다. (쿼리 캐시는 query-client.ts 가 비웁니다)
-    if (accessToken && code === ErrorCode.UNAUTHORIZED) {
+    // 요청을 보낸 뒤 다시 로그인했다면 새 세션은 지우지 않습니다.
+    if (
+      accessToken &&
+      code === ErrorCode.UNAUTHORIZED &&
+      useAuthStore.getState().accessToken === accessToken
+    ) {
       void useAuthStore.getState().clearAuth();
     }
     throw new ApiError(code, error?.message ?? '요청을 처리하지 못했습니다.');
