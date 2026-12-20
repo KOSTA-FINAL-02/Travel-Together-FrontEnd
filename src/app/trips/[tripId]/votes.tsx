@@ -1,57 +1,65 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
-import { SectionList, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, SectionList, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { MOCK_VOTES } from '@/api/vote.mock';
 import { AppText } from '@/components/app-text';
-import { SuggestionCard } from '@/components/vote/suggestion-card';
+import { Button } from '@/components/button';
 import { VoteCard } from '@/components/vote/vote-card';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 import { useTrip } from '@/hooks/use-trip';
-import type { VoteChoice } from '@/types/vote';
+import { useCreateVoteChoice, useVotes } from '@/hooks/use-vote';
+import type { Vote } from '@/types/vote';
 
 export default function VotesScreen() {
   const { tripId } = useLocalSearchParams<{ tripId: string }>();
   const { data: trip } = useTrip(tripId);
   const insets = useSafeAreaInsets();
-  // TODO: 투표 API 가 연결되면 임시 값 대신 서버의 투표를 보여 줍니다.
-  const [votes, setVotes] = useState(MOCK_VOTES);
+  const { data, isPending, refetch } = useVotes(Number(tripId));
+  const { mutate: createVoteChoice } = useCreateVoteChoice(Number(tripId));
+  // 찬반 투표만 그립니다. 장소 여러 개(PLACE)·자유 항목(FREE) 투표는 화면이 정해지면 보여 줍니다.
+  const votes = (data ?? []).filter(vote => vote.vote_type === 'PROS_CONS');
 
   const sections = [
     {
       title: '진행중인 투표',
       emptyMessage: '진행 중인 투표가 없어요.',
-      data: votes.filter(vote => !vote.isClosed),
+      data: votes.filter(vote => !vote.is_ended),
     },
     {
       title: '완료된 투표',
       emptyMessage: '완료된 투표가 없어요.',
-      data: votes.filter(vote => vote.isClosed),
+      data: votes.filter(vote => vote.is_ended),
     },
   ];
 
-  const handleSelect = (voteId: number, choice: VoteChoice) => {
-    setVotes(current =>
-      current.map(vote =>
-        vote.id === voteId
-          ? {
-              ...vote,
-              myChoice: choice,
-              // 처음 고를 때만 투표한 사람이 늘어납니다.
-              votedCount: vote.votedCount + (vote.myChoice === null ? 1 : 0),
-            }
-          : vote,
-      ),
+  // 이미 고른 항목을 다시 누르면 보내지 않습니다. (서버는 선택을 빈 목록으로 바꿀 수 없습니다)
+  const handleSelect = (vote: Vote, optionId: number) => {
+    if (vote.is_ended) return;
+    const isSelected = vote.options.some(
+      option => option.vote_option_id === optionId && option.is_selected,
     );
+    if (isSelected) return;
+    createVoteChoice({ voteId: vote.vote_id, optionIds: [optionId] });
   };
 
-  // TODO: 제안을 일정에 넣는 API 가 생기면 연결합니다.
-  const handleApply = () => {};
-
-  return (
-    <>
-      <Stack.Screen options={{ title: trip?.trip_name ?? '모임명' }} />
+  // 처음 불러오기에 실패해 보여 줄 투표가 없을 때만 에러 화면을 띄웁니다.
+  const renderVotes = () => {
+    if (isPending) {
+      return (
+        <View style={styles.center}>
+          <ActivityIndicator color={Colors.main} />
+        </View>
+      );
+    }
+    if (data === undefined) {
+      return (
+        <View style={styles.center}>
+          <AppText style={styles.message}>투표를 불러오지 못했어요.</AppText>
+          <Button title="다시 시도" onPress={() => void refetch()} />
+        </View>
+      );
+    }
+    return (
       <SectionList
         style={styles.screen}
         contentContainerStyle={[
@@ -59,7 +67,7 @@ export default function VotesScreen() {
           { paddingBottom: insets.bottom + Spacing.md },
         ]}
         sections={sections}
-        keyExtractor={vote => String(vote.id)}
+        keyExtractor={vote => String(vote.vote_id)}
         stickySectionHeadersEnabled={false}
         renderSectionHeader={({ section }) => (
           <AppText accessibilityRole="header" style={styles.sectionTitle}>
@@ -70,11 +78,8 @@ export default function VotesScreen() {
           <View style={styles.item}>
             <VoteCard
               vote={item}
-              onSelect={choice => handleSelect(item.id, choice)}
+              onSelect={optionId => handleSelect(item, optionId)}
             />
-            {item.suggestion !== null && (
-              <SuggestionCard message={item.suggestion} onApply={handleApply} />
-            )}
           </View>
         )}
         renderSectionFooter={({ section }) =>
@@ -83,6 +88,13 @@ export default function VotesScreen() {
           ) : null
         }
       />
+    );
+  };
+
+  return (
+    <>
+      <Stack.Screen options={{ title: trip?.trip_name ?? '모임명' }} />
+      {renderVotes()}
     </>
   );
 }
@@ -97,6 +109,14 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: Colors.black,
   },
+  center: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.md,
+    backgroundColor: Colors.background,
+  },
+  message: { fontSize: FontSize.body, color: Colors.textSecondary },
   item: { gap: Spacing.sm, marginTop: Spacing.sm },
   empty: {
     paddingVertical: Spacing.lg,
