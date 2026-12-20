@@ -1,4 +1,4 @@
-import { LocateFixed, X } from 'lucide-react-native';
+import { LocateFixed } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -96,12 +96,6 @@ export default function MapScreen() {
       setCategory(next);
       setIsSheetExpanded(true);
     });
-  }
-
-  function handleCloseSheet() {
-    setCategory(null);
-    setSearchedKeyword('');
-    setHighlightedId(null);
   }
 
   /** 목록에서 장소를 고르면 시트를 접어 지도에서 위치를 보여줍니다. */
@@ -212,14 +206,6 @@ export default function MapScreen() {
               >
                 {getSheetTitle(searchedKeyword, categoryLabel)}
               </AppText>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="검색 결과 닫기"
-                hitSlop={Spacing.sm}
-                onPress={handleCloseSheet}
-              >
-                <X size={FontSize.title} color={Colors.textSecondary} />
-              </Pressable>
             </View>
           }
         >
