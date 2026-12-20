@@ -106,9 +106,9 @@ export default function TripDetailScreen() {
         style: 'destructive',
         onPress: () =>
           leaveTrip(undefined, {
-            // 이 여행 화면은 더 볼 수 없으므로 내 여행 목록으로 돌아갑니다.
+            // 이 여행 화면은 더 볼 수 없으므로 내 여행 목록이 있는 홈으로 돌아갑니다.
             onSuccess: () => {
-              router.replace('/trips');
+              router.replace('/');
               // 화면을 벗어난 뒤에 이 여행의 상세·가능한 날짜 캐시를 지웁니다.
               clearTripCache();
             },
