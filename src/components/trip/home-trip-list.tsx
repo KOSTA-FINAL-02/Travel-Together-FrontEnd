@@ -98,7 +98,7 @@ export function HomeTripList() {
         <UpcomingTripCard
           tripId={String(item.trip_id)}
           tripName={item.trip_name}
-          memberCount={item.trip_members.length}
+          members={item.trip_members}
           {...getTripSchedule(item.start_date, item.end_date)}
         />
       )}

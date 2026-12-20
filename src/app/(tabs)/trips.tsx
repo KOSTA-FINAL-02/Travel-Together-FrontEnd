@@ -1,17 +1,162 @@
-import { PlaceholderScreen } from '@/components/placeholder-screen';
+import { router } from 'expo-router';
+import {
+  ActivityIndicator,
+  RefreshControl,
+  SectionList,
+  StyleSheet,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { AppText } from '@/components/app-text';
+import { Button } from '@/components/button';
+import { EmptyTripCard } from '@/components/trip/empty-trip-card';
+import { JoinTripCard } from '@/components/trip/join-trip-card';
+import { NewTripCard } from '@/components/trip/new-trip-card';
+import {
+  getCompletedTrips,
+  getTripSchedule,
+  getUpcomingTrips,
+} from '@/components/trip/trip-schedule';
+import { UpcomingTripCard } from '@/components/trip/upcoming-trip-card';
+import { Colors, FontSize, Spacing } from '@/constants/theme';
+import { useTrips } from '@/hooks/use-trip';
+import { useAuthStore } from '@/stores/auth-store';
 
 export default function TripsScreen() {
+  const isLoggedIn = useAuthStore(state => state.accessToken !== null);
+
   return (
-    <PlaceholderScreen
-      safeTop
-      title="여행"
-      description="다가오는 여행과 종료된 여행 목록 (담당: 홈·모임)"
-      links={[
-        {
-          label: '코스 보기 (예시)',
-          href: { pathname: '/trips/[tripId]/course', params: { tripId: '1' } },
-        },
-      ]}
+    <SafeAreaView style={styles.safeArea} edges={['top']}>
+      <View style={styles.header}>
+        <AppText accessibilityRole="header" style={styles.title}>
+          여행
+        </AppText>
+      </View>
+      {isLoggedIn ? (
+        <TripSections />
+      ) : (
+        <View style={styles.center}>
+          <AppText style={styles.guide}>로그인이 필요해요</AppText>
+          <Button title="로그인" onPress={() => router.push('/login')} />
+        </View>
+      )}
+    </SafeAreaView>
+  );
+}
+
+/** 내 여행 전체. 다가오는 여행과 다녀온 여행을 나눠 보여줍니다. */
+function TripSections() {
+  const { data, isPending, isError, error, refetch, isRefetching } = useTrips();
+
+  if (isPending) {
+    return (
+      <View style={styles.center}>
+        <ActivityIndicator color={Colors.main} />
+      </View>
+    );
+  }
+
+  // 받아 둔 목록이 없을 때만 오류 화면이 목록을 대신합니다.
+  if (isError && data === undefined) {
+    return (
+      <View style={styles.center}>
+        <AppText accessibilityRole="alert" style={styles.error}>
+          {error.message}
+        </AppText>
+        <Button
+          title="다시 불러오기"
+          variant="secondary"
+          onPress={() => void refetch()}
+        />
+      </View>
+    );
+  }
+
+  const trips = data ?? [];
+  const sections = [
+    { title: '다가오는 여행', data: getUpcomingTrips(trips) },
+    { title: '다녀온 여행', data: getCompletedTrips(trips) },
+  ].filter(section => section.data.length > 0);
+
+  return (
+    <SectionList
+      sections={sections}
+      keyExtractor={trip => String(trip.trip_id)}
+      contentContainerStyle={styles.content}
+      stickySectionHeadersEnabled={false}
+      refreshControl={
+        <RefreshControl
+          refreshing={isRefetching}
+          onRefresh={() => void refetch()}
+        />
+      }
+      ListHeaderComponent={
+        isError ? (
+          <View style={styles.refreshError}>
+            <AppText accessibilityRole="alert" style={styles.error}>
+              목록을 새로 불러오지 못했어요. {error.message}
+            </AppText>
+          </View>
+        ) : undefined
+      }
+      renderSectionHeader={({ section }) => (
+        <AppText accessibilityRole="header" style={styles.sectionTitle}>
+          {section.title}
+        </AppText>
+      )}
+      renderItem={({ item }) => (
+        <View style={styles.item}>
+          <UpcomingTripCard
+            tripId={String(item.trip_id)}
+            tripName={item.trip_name}
+            members={item.trip_members}
+            {...getTripSchedule(item.start_date, item.end_date)}
+          />
+        </View>
+      )}
+      ListFooterComponent={
+        <View style={styles.footer}>
+          {trips.length > 0 ? <NewTripCard /> : <EmptyTripCard />}
+          <JoinTripCard />
+        </View>
+      }
     />
   );
 }
+
+const styles = StyleSheet.create({
+  safeArea: { flex: 1, backgroundColor: Colors.background },
+  header: {
+    height: 50,
+    justifyContent: 'center',
+    paddingHorizontal: Spacing.md,
+  },
+  title: { fontSize: FontSize.lg, fontWeight: '700', color: Colors.text },
+  center: {
+    flex: 1,
+    justifyContent: 'center',
+    padding: Spacing.md,
+    gap: Spacing.md,
+  },
+  guide: {
+    textAlign: 'center',
+    fontSize: FontSize.body,
+    color: Colors.textSecondary,
+  },
+  error: {
+    fontSize: FontSize.body,
+    color: Colors.errorText,
+    textAlign: 'center',
+  },
+  refreshError: { paddingBottom: Spacing.md },
+  content: { padding: Spacing.md },
+  sectionTitle: {
+    paddingVertical: Spacing.sm,
+    fontSize: FontSize.title,
+    fontWeight: '700',
+    color: Colors.text,
+  },
+  item: { paddingBottom: Spacing.md },
+  footer: { gap: Spacing.md, paddingTop: Spacing.sm },
+});
