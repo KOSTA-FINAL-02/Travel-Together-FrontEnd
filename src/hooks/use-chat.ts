@@ -1,4 +1,5 @@
 import {
+  hashKey,
   useInfiniteQuery,
   useQueryClient,
   type InfiniteData,
@@ -47,35 +48,69 @@ export function useMessages(tripId: number) {
 /**
  * 화면이 열려 있는 동안 새 메시지를 받아 useMessages 목록 맨 끝(최신)에 붙입니다.
  * 내가 보낸 메시지도 이 구독으로 돌아옵니다. 이미 있는 메시지는 다시 붙이지 않습니다.
- * 연결이 끊겼다가 다시 이어지면 그 사이에 놓친 메시지를 채우려고 목록을 다시 불러옵니다.
+ *
+ * 목록을 조회하는 중에 온 메시지는 붙여도 조회 결과가 덮어쓰므로, 잠시 보관했다가 조회가 끝나면 합칩니다.
+ * 구독이 걸리기 전에 저장된 메시지는 받지 못하므로, 연결될 때마다(처음 포함) 목록을 다시 받습니다.
  */
 export function useMessageSubscription(tripId: number) {
   const queryClient = useQueryClient();
   const status = useSocketStore(state => state.status);
-  const hasConnectedRef = useRef(false);
+  // 조회 중이거나 아직 목록이 없을 때 받은 메시지
+  const pendingMessagesRef = useRef<ChatMessage[]>([]);
 
   useSocketSubscription<ChatMessage>(getMessageTopic(tripId), message => {
-    queryClient.setQueryData<MessagesData>(getMessagesKey(tripId), data => {
-      // 아직 목록을 받기 전이면 붙이지 않습니다. 곧 받을 목록에 들어 있습니다.
-      if (!data) return data;
-      const hasMessage = data.pages.some(page =>
-        page.some(({ message_id }) => message_id === message.message_id),
-      );
-      if (hasMessage) return data;
-      // pages[0] 이 가장 최근 페이지이고, 페이지 안은 오래된 순이라 끝에 붙입니다.
-      const [latestPage = [], ...olderPages] = data.pages;
-      return { ...data, pages: [[...latestPage, message], ...olderPages] };
-    });
+    const queryKey = getMessagesKey(tripId);
+    const state = queryClient.getQueryState<MessagesData>(queryKey);
+    if (state?.fetchStatus === 'fetching' || state?.data === undefined) {
+      pendingMessagesRef.current.push(message);
+      return;
+    }
+    queryClient.setQueryData<MessagesData>(queryKey, data =>
+      data ? addMessages(data, [message]) : data,
+    );
   });
+
+  // 조회가 성공하면 그동안 보관한 메시지를 합칩니다. 실패하면 다음 조회 성공까지 들고 있습니다.
+  useEffect(() => {
+    const queryHash = hashKey(getMessagesKey(tripId));
+    return queryClient.getQueryCache().subscribe(event => {
+      if (event.query.queryHash !== queryHash || event.type !== 'updated') {
+        return;
+      }
+      if (event.action.type !== 'success') return;
+      const messages = pendingMessagesRef.current;
+      if (messages.length === 0) return;
+      pendingMessagesRef.current = [];
+      queryClient.setQueryData<MessagesData>(getMessagesKey(tripId), data =>
+        data ? addMessages(data, messages) : data,
+      );
+    });
+  }, [queryClient, tripId]);
 
   useEffect(() => {
     if (status !== 'CONNECTED') return;
-    // 처음 연결될 때는 방금 불러온 목록이 있으므로 다시 부르지 않습니다.
-    if (hasConnectedRef.current) {
-      void queryClient.invalidateQueries({ queryKey: getMessagesKey(tripId) });
-    }
-    hasConnectedRef.current = true;
+    void queryClient.invalidateQueries({ queryKey: getMessagesKey(tripId) });
   }, [status, queryClient, tripId]);
+}
+
+/**
+ * 목록에 없는 메시지만 가장 최근 페이지(pages[0])에 넣습니다.
+ * 페이지 안은 서버와 같이 오래된 순(message_id 오름차순)으로 맞춥니다.
+ */
+function addMessages(data: MessagesData, messages: ChatMessage[]) {
+  const ids = new Set(data.pages.flat().map(message => message.message_id));
+  const newMessages: ChatMessage[] = [];
+  for (const message of messages) {
+    if (ids.has(message.message_id)) continue;
+    ids.add(message.message_id);
+    newMessages.push(message);
+  }
+  if (newMessages.length === 0) return data;
+  const [latestPage = [], ...olderPages] = data.pages;
+  const mergedPage = [...latestPage, ...newMessages].sort(
+    (a, b) => a.message_id - b.message_id,
+  );
+  return { ...data, pages: [mergedPage, ...olderPages] };
 }
 
 /**
