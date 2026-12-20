@@ -1,4 +1,5 @@
 import {
+  ActivationState,
   Client,
   ReconnectionTimeMode,
   type IMessage,
@@ -19,6 +20,8 @@ import { useSocketStore } from '@/stores/socket-store';
  */
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL;
+/** true 면 채팅도 목 데이터를 쓰므로 실제 서버에 연결하지 않습니다. (api/chat.ts 와 같은 값) */
+const USE_MOCK_API = process.env.EXPO_PUBLIC_USE_MOCK_API === 'true';
 /** 나에게만 오는 에러. 보내기 실패, 여행에서 나가기·강퇴(40304) 알림이 옵니다. */
 const ERROR_QUEUE = '/user/queue/errors';
 const RECONNECT_DELAY_MS = 1000;
@@ -47,6 +50,8 @@ type SocketErrorListener = (
 
 const errorListeners = new Set<SocketErrorListener>();
 let holdCount = 0;
+/** 지금 연결에 쓴 토큰. 서버가 40101로 거절했을 때 그 사이 다시 로그인했는지 가립니다. */
+let connectionToken: string | null = null;
 let isAppActive = AppState.currentState !== 'background';
 
 const client = new Client({
@@ -67,6 +72,7 @@ client.beforeConnect = async () => {
     await stopClient();
     return;
   }
+  connectionToken = accessToken;
   client.connectHeaders = { Authorization: `Bearer ${accessToken}` };
   useSocketStore.getState().setStatus('CONNECTING');
 };
@@ -96,8 +102,11 @@ client.onStompError = frame => {
   const code = Number(frame.headers.code);
   const { accessToken } = useAuthStore.getState();
   // 토큰이 만료됐거나 잘못됐으면 REST(api/client.ts)와 같이 로그아웃합니다.
-  if (code === ErrorCode.UNAUTHORIZED && accessToken) {
-    void useAuthStore.getState().clearAuth();
+  // 그 연결을 연 뒤 다시 로그인했다면 새 세션은 지우지 않습니다.
+  if (code === ErrorCode.UNAUTHORIZED) {
+    if (accessToken && accessToken === connectionToken) {
+      void useAuthStore.getState().clearAuth();
+    }
     return;
   }
   const error = {
@@ -111,15 +120,19 @@ client.onStompError = frame => {
 /** 연결해야 하는 상태면 연결하고, 아니면 끊습니다. */
 function syncConnection() {
   const isLoggedIn = useAuthStore.getState().accessToken !== null;
-  if (holdCount > 0 && isAppActive && isLoggedIn && API_URL) {
+  if (holdCount > 0 && isAppActive && isLoggedIn && API_URL && !USE_MOCK_API) {
     client.activate();
-  } else if (client.active) {
+  } else if (client.state !== ActivationState.INACTIVE) {
+    // 끊는 중(DEACTIVATING)에는 client.active 가 false 지만, 그 사이 activate() 가
+    // "끊고 나서 다시 연결"을 예약했을 수 있으므로 여기서도 다시 끊어 예약을 취소합니다.
     void stopClient();
   }
 }
 
 async function stopClient() {
-  await client.deactivate();
+  // 서버 답(RECEIPT)을 기다리지 않고 바로 끊습니다.
+  // 네트워크가 죽어 있으면 답이 오지 않아 끊기가 끝나지 않을 수 있습니다.
+  await client.deactivate({ force: true });
   useSocketStore.getState().setStatus('DISCONNECTED');
 }
 
