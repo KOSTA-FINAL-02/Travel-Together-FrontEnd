@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { AppState } from 'react-native';
 
 import { useAuthStore } from '@/stores/auth-store';
 import { useLoginPreferenceStore } from '@/stores/login-preference-store';
@@ -11,12 +12,21 @@ import { useLoginPreferenceStore } from '@/stores/login-preference-store';
 export function useStoresHydrated() {
   const hydrateAuth = useAuthStore(state => state.hydrate);
   const isAuthHydrated = useAuthStore(state => state.isHydrated);
+  const retryPendingErase = useAuthStore(state => state.retryPendingErase);
   const hydratePreference = useLoginPreferenceStore(state => state.hydrate);
 
   useEffect(() => {
     void hydrateAuth();
     void hydratePreference();
   }, [hydrateAuth, hydratePreference]);
+
+  // 로그아웃 때 지우지 못한 기록은 앱이 다시 앞으로 올 때마다 지워 봅니다.
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', status => {
+      if (status === 'active') void retryPendingErase();
+    });
+    return () => subscription.remove();
+  }, [retryPendingErase]);
 
   return isAuthHydrated;
 }

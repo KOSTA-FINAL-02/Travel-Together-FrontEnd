@@ -15,6 +15,12 @@ export default function MyScreen() {
 
   const logout = useLogout();
 
+  function handleOpenLogin() {
+    // 자동 이동과 같이, 돌아왔을 때 다시 로그인 화면으로 보내지 않게 표시합니다.
+    isFromLogin.current = true;
+    router.push('/login');
+  }
+
   async function handleLogout() {
     const isErased = await logout();
     if (!isErased) {
@@ -47,7 +53,7 @@ export default function MyScreen() {
       <SafeAreaView style={styles.safeArea} edges={['top']}>
         <View style={styles.content}>
           <AppText style={styles.title}>로그인이 필요해요</AppText>
-          <Button title="로그인" onPress={() => router.push('/login')} />
+          <Button title="로그인" onPress={handleOpenLogin} />
         </View>
       </SafeAreaView>
     );

@@ -32,8 +32,13 @@ type AuthState = {
    * 자동 로그인 저장에 실패하면 이번 실행만 로그인되고 isSaved 가 false 입니다.
    */
   setAuth: (auth: Auth) => Promise<{ isSaved: boolean }>;
-  /** 로그아웃. 기기의 기록까지 지웠으면 true 를 돌려줍니다. */
+  /**
+   * 로그아웃. 기기의 기록까지 지웠으면 true 를 돌려줍니다.
+   * 지우지 못하면 false 를 돌려주고, retryPendingErase() 가 나중에 다시 지웁니다.
+   */
   clearAuth: () => Promise<boolean>;
+  /** 로그아웃 때 지우지 못한 기기의 기록이 있으면 다시 지웁니다. */
+  retryPendingErase: () => Promise<void>;
 };
 
 const EMPTY_AUTH = {
@@ -84,6 +89,8 @@ function parseStored(raw: string | null): Auth | null {
 }
 
 let hydration: Promise<void> | null = null;
+// 로그아웃 때 기기의 기록을 지우지 못했는지. 앱이 켜져 있는 동안 다시 시도합니다.
+let isErasePending = false;
 
 /**
  * 로그인 상태. 자동 로그인을 켠 경우에만 기기에 저장합니다.
@@ -146,6 +153,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
         );
       }
     }
+    isErasePending = false;
     set({ ...auth });
     return { isSaved };
   },
@@ -155,9 +163,22 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
     set({ ...EMPTY_AUTH });
     try {
       await enqueue(eraseStored);
+      isErasePending = false;
       return true;
     } catch {
+      isErasePending = true;
       return false;
+    }
+  },
+
+  retryPendingErase: async () => {
+    // 그 사이 다시 로그인했다면 지우면 안 됩니다.
+    if (!isErasePending || get().accessToken !== null) return;
+    try {
+      await enqueue(eraseStored);
+      isErasePending = false;
+    } catch {
+      // 다음에 앱이 앞으로 올 때 다시 시도합니다.
     }
   },
 }));
