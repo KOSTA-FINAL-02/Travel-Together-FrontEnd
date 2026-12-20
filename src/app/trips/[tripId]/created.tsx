@@ -56,13 +56,15 @@ export default function TripCreatedScreen() {
   const { trip_name: tripName, invitation_code: inviteCode } = trip;
 
   const handleCopy = async () => {
+    // 웹에서는 실패해도 예외 없이 false 를 돌려줄 수 있습니다.
+    let isSuccess = false;
     try {
-      await Clipboard.setStringAsync(inviteCode);
-      setIsCopied(true);
-      setErrorMessage('');
+      isSuccess = await Clipboard.setStringAsync(inviteCode);
     } catch {
-      setErrorMessage('코드를 복사하지 못했어요.');
+      isSuccess = false;
     }
+    setIsCopied(isSuccess);
+    setErrorMessage(isSuccess ? '' : '코드를 복사하지 못했어요.');
   };
 
   // TODO: 카카오 연동 방식이 정해지면 카카오톡 공유로 바꿉니다.
