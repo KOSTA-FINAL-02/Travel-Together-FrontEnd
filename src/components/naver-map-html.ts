@@ -2,6 +2,8 @@ import { Colors, FontSize } from '@/constants/theme';
 
 /** 번호 마커 동그라미의 지름(px). 테두리 2px 포함 */
 const MARKER_SIZE = 28;
+/** 장소가 하나일 때 지도를 여는 확대 정도 (fitBounds 의 maxZoom 과 같습니다) */
+const SINGLE_PLACE_ZOOM = 16;
 /** 내 위치 점의 지름(px). 테두리 3px 포함 */
 const MY_LOCATION_SIZE = 18;
 /** 내 위치로 옮길 때의 지도 확대 단계 */
@@ -167,6 +169,20 @@ export function createNaverMapHtml(clientId: string): string {
 
     // 지도 위치를 그대로 두라고 했으면 맞추지 않습니다.
     if (!options.fit) return;
+
+    // 장소가 하나면 영역이 점이라 fitBounds 가 지도를 옮기지 못합니다. 그 위치를 가운데로 엽니다.
+    if (path.length === 1) {
+      map.setCenter(path[0]);
+      map.setZoom(${SINGLE_PLACE_ZOOM});
+      // 위·아래를 다른 요소가 덮고 있으면 남은 영역의 가운데로 옮깁니다.
+      map.panBy(
+        new naver.maps.Point(
+          (options.padding.right - options.padding.left) / 2,
+          (options.padding.bottom - options.padding.top) / 2
+        )
+      );
+      return;
+    }
 
     // 모든 장소가 보이게 맞춥니다. 장소가 하나일 때 너무 확대되지 않게 maxZoom 을 둡니다.
     map.fitBounds(path, {

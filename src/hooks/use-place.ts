@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { getPlaces, getRegions } from '@/api/place';
+import { getPlace, getPlaces, getRegions } from '@/api/place';
 import { MOCK_PLACES } from '@/api/place.mock';
 import { useAuthStore } from '@/stores/auth-store';
 import type { GetPlacesParams, Place } from '@/types/place';
@@ -15,6 +15,18 @@ export function useSearchPlaces({ keyword, categoryId }: GetPlacesParams) {
     queryKey: ['place', 'search', keyword, categoryId],
     queryFn: ({ signal }) => getPlaces({ keyword, categoryId }, signal),
     enabled: isLoggedIn && (keyword !== '' || categoryId !== null),
+  });
+}
+
+/** 장소 상세. 소개·운영 시간 같은 실시간 정보는 서버가 TourAPI 에서 받아 place_detail 로 줍니다. */
+export function usePlaceDetail(placeId: number) {
+  const isLoggedIn = useAuthStore(state => state.accessToken !== null);
+  return useQuery({
+    queryKey: ['place', 'detail', placeId],
+    queryFn: ({ signal }) => getPlace(placeId, signal),
+    enabled: isLoggedIn && Number.isInteger(placeId),
+    // 서버가 하루 동안 같은 값을 쓰므로 자주 다시 받지 않습니다.
+    staleTime: 5 * 60 * 1000,
   });
 }
 

@@ -1,7 +1,14 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { ChevronLeft, Pin } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
@@ -13,6 +20,7 @@ import { ReviewItem } from '@/components/place/review-item';
 import { ReviewSheet } from '@/components/place/review-sheet';
 import { PlaceMap } from '@/components/place-map';
 import { getCategoryLabel } from '@/constants/category';
+import { PLACE_CATEGORIES } from '@/constants/place-category';
 import { Colors, FontSize, Radius, Shadow, Spacing } from '@/constants/theme';
 import {
   getCourseDays,
@@ -21,9 +29,36 @@ import {
   useIsUpdatingCourse,
   useCourses,
 } from '@/hooks/use-course';
-import { usePlaces } from '@/hooks/use-place';
+import { usePlaceDetail, usePlaces } from '@/hooks/use-place';
 import { getSelection, useCourseAddStore } from '@/stores/course-add-store';
-import type { Review } from '@/types/place';
+import type { GetPlaceResponse, Place, Review } from '@/types/place';
+
+/**
+ * 서버에서 받은 장소 정보와 앱이 들고 있는 값(북마크·리뷰)을 합칩니다.
+ * 북마크·리뷰 API 가 생기기 전까지 그 둘은 앱 값(목 데이터)을 씁니다.
+ */
+function mergePlace(
+  stored: Place | undefined,
+  fetched: GetPlaceResponse | undefined,
+): Place | undefined {
+  if (fetched === undefined) return stored;
+  const category = PLACE_CATEGORIES.find(
+    item => item.id === fetched.category_id,
+  );
+  return {
+    place_id: fetched.place_id,
+    place_name: fetched.place_name,
+    category_code: category?.code ?? stored?.category_code ?? 'TOUR',
+    detail: fetched.detail,
+    address: fetched.address,
+    x: fetched.x,
+    y: fetched.y,
+    image_url: fetched.image_url,
+    place_detail: fetched.place_detail,
+    is_bookmarked: stored?.is_bookmarked ?? false,
+    reviews: stored?.reviews ?? [],
+  };
+}
 
 export default function PlaceScreen() {
   // tripId 가 있으면 여행 안에서 들어온 것입니다. 없으면(마이페이지·지도 탭 등) 정보와 리뷰만 보여 줍니다.
@@ -59,7 +94,14 @@ export default function PlaceScreen() {
       : getSelection(state.selections, selectionId),
   );
   const toggleSelected = useCourseAddStore(state => state.toggleSelected);
-  const place = places.find(item => item.place_id === Number(placeId));
+  const {
+    data: fetchedPlace,
+    isLoading: isPlaceLoading,
+    isError: isPlaceError,
+    refetch: refetchPlace,
+  } = usePlaceDetail(Number(placeId));
+  const storedPlace = places.find(item => item.place_id === Number(placeId));
+  const place = mergePlace(storedPlace, fetchedPlace);
   const [addedReviews, setAddedReviews] = useState<Review[]>([]);
   const [openSheet, setOpenSheet] = useState<'REVIEW' | 'VOTE' | 'DAY' | null>(
     null,
@@ -68,8 +110,25 @@ export default function PlaceScreen() {
   if (place === undefined) {
     return (
       <View style={styles.center}>
-        <AppText style={styles.empty}>장소를 찾을 수 없어요.</AppText>
-        <Button title="뒤로 가기" onPress={() => router.back()} />
+        {isPlaceLoading ? (
+          <ActivityIndicator color={Colors.blue} />
+        ) : (
+          <>
+            <AppText style={styles.empty}>
+              {isPlaceError
+                ? '장소를 불러오지 못했어요.'
+                : '장소를 찾을 수 없어요.'}
+            </AppText>
+            {isPlaceError && (
+              <Button
+                title="다시 불러오기"
+                variant="outline"
+                onPress={() => void refetchPlace()}
+              />
+            )}
+            <Button title="뒤로 가기" onPress={() => router.back()} />
+          </>
+        )}
       </View>
     );
   }
@@ -83,6 +142,15 @@ export default function PlaceScreen() {
   const days = courses === undefined ? [] : getCourseDays(courses, place_id);
   const isSelected = selectedPlaceIds?.includes(place_id) ?? false;
   const categoryLabel = getCategoryLabel(place.category_code);
+  const placeDetail = place.place_detail;
+  // 값이 있는 항목만 '이름 : 값' 한 줄씩 보여 줍니다.
+  const infoRows = [
+    { label: '운영 시간', value: placeDetail?.open_time ?? null },
+    { label: '휴무일', value: placeDetail?.rest_date ?? null },
+    ...(placeDetail?.extras ?? []),
+  ].filter(row => row.value !== null && row.value !== '');
+  // 앱에 저장된 장소는 기본 정보를 그대로 보여 주므로, 서버 상세를 못 받았을 때는 따로 알립니다.
+  const isDetailFailed = fetchedPlace === undefined && isPlaceError;
 
   /** 일차 고르기 창의 [담기]: 그 일차 저녁 끝에 바로 담습니다. */
   function handlePickDay(day: number) {
@@ -118,6 +186,7 @@ export default function PlaceScreen() {
       <ScrollView>
         <View style={styles.mapArea}>
           <PlaceMap
+            showRoute={false}
             places={[
               {
                 id: String(place.place_id),
@@ -148,19 +217,45 @@ export default function PlaceScreen() {
               )}
             </View>
             <AppText style={styles.info}>{place.address}</AppText>
-            {place.opening_hours.length > 0 && (
-              <View style={styles.hours}>
-                <AppText style={styles.info}>운영 시간</AppText>
-                <AppText style={styles.info}>
-                  {place.opening_hours.join('\n')}
+            {isDetailFailed && (
+              <View style={styles.errorRow}>
+                <AppText style={styles.errorText}>
+                  상세 정보를 불러오지 못했어요.
+                </AppText>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => void refetchPlace()}
+                >
+                  <AppText style={styles.retryLabel}>다시 불러오기</AppText>
+                </Pressable>
+              </View>
+            )}
+            {infoRows.map(row => (
+              <View key={row.label} style={styles.infoRow}>
+                <AppText style={[styles.info, styles.infoLabel]}>
+                  {row.label}
+                </AppText>
+                <AppText style={[styles.info, styles.infoValue]}>
+                  {row.value}
                 </AppText>
               </View>
+            ))}
+            {placeDetail?.overview != null && (
+              <AppText style={styles.overview}>{placeDetail.overview}</AppText>
             )}
           </View>
 
-          <View style={styles.photo}>
-            <AppText style={styles.photoLabel}>사진</AppText>
-          </View>
+          {place.image_url !== null ? (
+            <Image
+              accessibilityLabel={`${place.place_name} 사진`}
+              source={{ uri: place.image_url }}
+              style={styles.photo}
+            />
+          ) : (
+            <View style={[styles.photo, styles.photoEmpty]}>
+              <AppText style={styles.photoLabel}>사진</AppText>
+            </View>
+          )}
 
           <View>
             <View style={styles.reviewHeader}>
@@ -331,14 +426,28 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
   },
   info: { fontSize: FontSize.xs, fontWeight: '500', color: Colors.black },
-  hours: { flexDirection: 'row', gap: Spacing.md },
+  infoRow: { flexDirection: 'row', gap: Spacing.md },
+  infoLabel: { width: 64, color: Colors.textSecondary },
+  infoValue: { flex: 1 },
+  errorRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.md,
+  },
+  errorText: { flex: 1, fontSize: FontSize.xs, color: Colors.textSecondary },
+  retryLabel: { fontSize: FontSize.xs, fontWeight: '700', color: Colors.blue },
+  overview: {
+    fontSize: FontSize.sm,
+    lineHeight: FontSize.sm * 1.5,
+    color: Colors.black,
+  },
   photo: {
     aspectRatio: 16 / 9,
-    alignItems: 'center',
-    justifyContent: 'center',
     borderRadius: Radius.card,
     backgroundColor: Colors.imagePlaceholder,
   },
+  photoEmpty: { alignItems: 'center', justifyContent: 'center' },
   photoLabel: { fontSize: FontSize.body, color: Colors.black },
   reviewHeader: {
     flexDirection: 'row',
