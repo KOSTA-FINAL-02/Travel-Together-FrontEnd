@@ -1,12 +1,16 @@
 import { request } from '@/api/client';
 import type {
   CreateMemberRequest,
+  CreateMemberResponse,
   LoginMemberRequest,
   LoginMemberResponse,
 } from '@/types/member';
 
 export function createMember(body: CreateMemberRequest) {
-  return request<null>('/members/sign-up', { method: 'POST', body });
+  return request<CreateMemberResponse>('/members/sign-up', {
+    method: 'POST',
+    body,
+  });
 }
 
 export function createLogin(body: LoginMemberRequest) {

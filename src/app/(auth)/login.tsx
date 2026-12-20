@@ -3,6 +3,7 @@ import { Link, router, useLocalSearchParams } from 'expo-router';
 import { MessageCircle } from 'lucide-react-native';
 import { useState } from 'react';
 import {
+  Alert,
   KeyboardAvoidingView,
   ScrollView,
   StyleSheet,
@@ -16,16 +17,24 @@ import { Input } from '@/components/input';
 import { Checkbox } from '@/components/member/checkbox';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 import { useLogin } from '@/hooks/use-member';
+import { isSecureStorageAvailable } from '@/stores/secure-storage';
+import { useLoginPreferenceStore } from '@/stores/login-preference-store';
 
 const HERO_ROUTE = require('@/assets/images/auth/login-route.svg');
 
 export default function LoginScreen() {
   const { signedUp } = useLocalSearchParams<{ signedUp?: string }>();
-  const [email, setEmail] = useState('');
+  const savedEmail = useLoginPreferenceStore(state => state.savedEmail);
+  const setSavedEmail = useLoginPreferenceStore(state => state.setSavedEmail);
+  // 저장된 이메일은 앱을 켠 뒤 늦게 읽힐 수 있어, 사용자가 건드리기 전까지만 따라갑니다.
+  const [typedEmail, setTypedEmail] = useState<string | null>(null);
+  const [emailSavedChoice, setEmailSavedChoice] = useState<boolean | null>(
+    null,
+  );
+  const email = typedEmail ?? savedEmail ?? '';
+  const isEmailSaved = emailSavedChoice ?? savedEmail !== null;
   const [password, setPassword] = useState('');
-  // ponytail: 체크 상태만 있습니다. 토큰·이메일 저장 방식을 정하면 연결합니다.
   const [isAutoLogin, setIsAutoLogin] = useState(false);
-  const [isEmailSaved, setIsEmailSaved] = useState(false);
   const [notice, setNotice] = useState('');
   const login = useLogin();
 
@@ -37,9 +46,22 @@ export default function LoginScreen() {
       return;
     }
     setNotice('');
+    const trimmedEmail = email.trim();
     login.mutate(
-      { email: email.trim(), password },
-      { onSuccess: () => router.replace('/') },
+      { email: trimmedEmail, password, isAutoLogin },
+      {
+        onSuccess: ({ isSaved }) => {
+          void setSavedEmail(isEmailSaved ? trimmedEmail : null);
+          // 로그인 화면을 닫고 홈으로 돌아갑니다. (replace 는 홈이 두 번 쌓입니다)
+          router.dismissTo('/');
+          if (!isSaved) {
+            Alert.alert(
+              '자동 로그인을 저장하지 못했어요',
+              '이번에는 로그인되지만, 앱을 다시 열면 다시 로그인해야 해요.',
+            );
+          }
+        },
+      },
     );
   }
 
@@ -92,7 +114,7 @@ export default function LoginScreen() {
                   label="이메일"
                   placeholder="name@example.com"
                   value={email}
-                  onChangeText={setEmail}
+                  onChangeText={setTypedEmail}
                   autoCapitalize="none"
                   autoComplete="email"
                   keyboardType="email-address"
@@ -108,18 +130,21 @@ export default function LoginScreen() {
                   secureTextEntry
                 />
               </View>
-              <View style={styles.options}>
-                <Checkbox
-                  label="자동 로그인"
-                  isChecked={isAutoLogin}
-                  onChange={setIsAutoLogin}
-                />
-                <Checkbox
-                  label="이메일 기억하기"
-                  isChecked={isEmailSaved}
-                  onChange={setIsEmailSaved}
-                />
-              </View>
+              {/* 웹에는 안전한 저장소가 없어 자동 로그인·이메일 저장을 지원하지 않습니다. */}
+              {isSecureStorageAvailable ? (
+                <View style={styles.options}>
+                  <Checkbox
+                    label="자동 로그인"
+                    isChecked={isAutoLogin}
+                    onChange={setIsAutoLogin}
+                  />
+                  <Checkbox
+                    label="이메일 기억하기"
+                    isChecked={isEmailSaved}
+                    onChange={setEmailSavedChoice}
+                  />
+                </View>
+              ) : null}
             </View>
 
             {notice ? <AppText style={styles.notice}>{notice}</AppText> : null}

@@ -50,6 +50,18 @@ export const Colors = {
   mapSelected: '#F7C85C',
 } as const;
 
+/** 프로필 이미지가 없을 때 아바타 배경색. 회원마다 하나로 정해집니다. */
+export const AvatarColors = [
+  '#6BA8FF',
+  '#F28B82',
+  '#F4B942',
+  '#5DBB8A',
+  '#9B8AE6',
+  '#E58AB6',
+  '#4DB6C4',
+  '#E5906B',
+] as const;
+
 export const Spacing = {
   xs: 4,
   sm: 8,

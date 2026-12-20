@@ -15,6 +15,8 @@ type AvailabilityCalendarProps = {
   /** 모임원들의 가능 여부. 날짜(YYYY-MM-DD)별 */
   availability: Record<string, Availability>;
   onToggle: (date: string) => void;
+  /** 저장 중처럼 날짜를 고를 수 없을 때 */
+  isDisabled?: boolean;
 };
 
 function toDateKey(date: Date) {
@@ -27,6 +29,7 @@ export function AvailabilityCalendar({
   selectedDates,
   availability,
   onToggle,
+  isDisabled = false,
 }: AvailabilityCalendarProps) {
   const [today] = useState(() => new Date());
   /** 이번 달에서 몇 달 뒤를 보고 있는지 */
@@ -95,9 +98,9 @@ export function AvailabilityCalendar({
                 accessibilityLabel={`${firstDay.getMonth() + 1}월 ${index + 1}일`}
                 accessibilityState={{
                   selected: isSelected,
-                  disabled: isPast,
+                  disabled: isPast || isDisabled,
                 }}
-                disabled={isPast}
+                disabled={isPast || isDisabled}
                 onPress={() => onToggle(dateKey)}
                 style={[
                   styles.day,

@@ -14,7 +14,8 @@ export type TripForm = {
   companion: TripCompanion;
   /** 여행 일수. 당일치기는 1 */
   duration: number;
-  destination: Destination;
+  /** 지금은 받지 않습니다. */
+  destination?: Destination;
   /** 1인 예산(만원). 정하지 않았으면 null */
   budget: number | null;
 };
@@ -22,23 +23,10 @@ export type TripForm = {
 export type CreateTripRequest = {
   trip_name: string;
   duration: number;
-  region_id: number;
 };
 
-export type CreateTripResponse = {
-  trip_id: number;
-  trip_name: string;
-  duration: number;
-  /** 날짜를 정하기 전에는 null */
-  start_date: string | null;
-  end_date: string | null;
-  region_id: number;
-  region_name: string;
-  invitation_code: string;
-};
-
-/** 상세 조회 응답은 지금 생성 응답과 항목이 같습니다. */
-export type GetTripResponse = CreateTripResponse;
+/** 만든 여행의 id. 정보는 이 id 로 다시 조회합니다. */
+export type CreateTripResponse = number;
 
 export type UpdateTripRequest = {
   trip_name: string;
@@ -48,3 +36,54 @@ export type UpdateTripResponse = Pick<
   GetTripResponse,
   'trip_id' | 'trip_name' | 'start_date' | 'end_date'
 >;
+
+export type TripStatus = 'UPCOMING' | 'COMPLETED';
+
+export type TripRole = 'HOST' | 'GUEST';
+
+export type TripMemberSummary = {
+  member_id: number;
+  nickname: string;
+  role: TripRole;
+};
+
+/** 내 여행 목록의 한 항목 */
+export type TripListItem = {
+  trip_id: number;
+  trip_name: string;
+  duration: number;
+  /** 날짜를 정하기 전에는 null */
+  start_date: string | null;
+  end_date: string | null;
+  /** 지역을 정하지 않았으면 null */
+  region_id: number | null;
+  region_name: string | null;
+  status: TripStatus;
+  trip_members: TripMemberSummary[];
+};
+
+export type GetTripsResponse = TripListItem[];
+
+/** 여행 단건 조회 응답 */
+export type GetTripResponse = TripListItem & {
+  /** 방장에게만 내려옵니다. */
+  invitation_code: string | null;
+};
+
+/** 내가 갈 수 있는 날짜 전체. 기존에 저장한 날짜를 이 값으로 바꿉니다. */
+export type UpdateAvailableDatesRequest = {
+  /** YYYY-MM-DD */
+  dates: string[];
+};
+
+/** 구성원 한 명이 갈 수 있다고 고른 날짜 */
+export type MemberAvailableDates = {
+  trip_member_id: number;
+  member_id: number;
+  nickname: string;
+  /** YYYY-MM-DD, 빠른 날부터 */
+  dates: string[];
+};
+
+/** 여행 구성원 전원의 가능한 날짜 */
+export type GetAvailableDatesResponse = MemberAvailableDates[];

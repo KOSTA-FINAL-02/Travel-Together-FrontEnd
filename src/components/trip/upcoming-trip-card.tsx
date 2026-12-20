@@ -1,10 +1,10 @@
 import { Image } from 'expo-image';
-import { Link } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { TripSummaryCard } from '@/components/trip/trip-summary-card';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
+import { useLoginGuard } from '@/hooks/use-login-guard';
 
 const AVATAR = require('@/assets/images/home/member-avatar.png');
 
@@ -13,9 +13,10 @@ type TripDate = { date: string; weekday: string };
 type UpcomingTripCardProps = {
   tripId: string;
   tripName: string;
-  dDay: number;
-  start: TripDate;
-  end: TripDate;
+  /** 날짜를 정하기 전에는 비워 둡니다. */
+  dDay?: number;
+  start?: TripDate;
+  end?: TripDate;
   memberCount: number;
 };
 
@@ -24,37 +25,42 @@ export function UpcomingTripCard({
   memberCount,
   ...summary
 }: UpcomingTripCardProps) {
+  const pushWithLogin = useLoginGuard();
+
   // 카드 어디를 눌러도 해당 여행으로 갑니다.
   return (
-    <Link
-      href={{ pathname: '/trips/[tripId]/course', params: { tripId } }}
-      asChild
+    <Pressable
+      accessibilityRole="link"
+      onPress={() =>
+        pushWithLogin({
+          pathname: '/trips/[tripId]/course',
+          params: { tripId },
+        })
+      }
     >
-      <Pressable accessibilityRole="link">
-        {({ pressed }) => (
-          <View style={pressed && styles.pressed}>
-            <TripSummaryCard {...summary}>
-              <View style={styles.footer}>
-                <View
-                  style={styles.members}
-                  accessible
-                  accessibilityLabel={`참여 인원 ${memberCount}명`}
-                >
-                  {Array.from({ length: memberCount }, (_, index) => (
-                    <Image
-                      key={index}
-                      source={AVATAR}
-                      style={[styles.avatar, index > 0 && styles.overlapped]}
-                    />
-                  ))}
-                </View>
-                <AppText style={styles.link}>코스 보기</AppText>
+      {({ pressed }) => (
+        <View style={pressed && styles.pressed}>
+          <TripSummaryCard {...summary}>
+            <View style={styles.footer}>
+              <View
+                style={styles.members}
+                accessible
+                accessibilityLabel={`참여 인원 ${memberCount}명`}
+              >
+                {Array.from({ length: memberCount }, (_, index) => (
+                  <Image
+                    key={index}
+                    source={AVATAR}
+                    style={[styles.avatar, index > 0 && styles.overlapped]}
+                  />
+                ))}
               </View>
-            </TripSummaryCard>
-          </View>
-        )}
-      </Pressable>
-    </Link>
+              <AppText style={styles.link}>코스 보기</AppText>
+            </View>
+          </TripSummaryCard>
+        </View>
+      )}
+    </Pressable>
   );
 }
 
