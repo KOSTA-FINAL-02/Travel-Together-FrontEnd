@@ -25,21 +25,8 @@ export type CreateTripRequest = {
   duration: number;
 };
 
-export type CreateTripResponse = {
-  trip_id: number;
-  trip_name: string;
-  duration: number;
-  /** 날짜를 정하기 전에는 null */
-  start_date: string | null;
-  end_date: string | null;
-  /** 지역을 정하지 않았으면 null */
-  region_id: number | null;
-  region_name: string | null;
-  invitation_code: string;
-};
-
-/** 상세 조회 응답은 지금 생성 응답과 항목이 같습니다. */
-export type GetTripResponse = CreateTripResponse;
+/** 만든 여행의 id. 정보는 이 id 로 다시 조회합니다. */
+export type CreateTripResponse = number;
 
 export type UpdateTripRequest = {
   trip_name: string;
@@ -76,3 +63,9 @@ export type TripListItem = {
 };
 
 export type GetTripsResponse = TripListItem[];
+
+/** 여행 단건 조회 응답 */
+export type GetTripResponse = TripListItem & {
+  /** 방장에게만 내려옵니다. */
+  invitation_code: string | null;
+};

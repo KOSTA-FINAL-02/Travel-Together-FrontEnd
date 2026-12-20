@@ -20,7 +20,7 @@ import { useTrip } from '@/hooks/use-trip';
 
 export default function TripCreatedScreen() {
   const { tripId } = useLocalSearchParams<{ tripId: string }>();
-  const { data: trip, isPending } = useTrip(tripId);
+  const { data: trip, isPending, refetch } = useTrip(tripId);
   const [isCopied, setIsCopied] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
@@ -34,13 +34,19 @@ export default function TripCreatedScreen() {
     );
   }
 
-  if (!trip) {
+  // 방장만 초대 코드를 받습니다. 방금 만든 여행이면 항상 있어야 합니다.
+  if (!trip?.invitation_code) {
     return (
       <SafeAreaView style={styles.safeArea} edges={['bottom']}>
         <View style={styles.content}>
           <AppText style={styles.heading}>
             여행 정보를 불러올 수 없어요.
           </AppText>
+          <Button
+            title="다시 불러오기"
+            variant="secondary"
+            onPress={() => void refetch()}
+          />
           <Button title="홈으로 돌아가기" onPress={goHome} />
         </View>
       </SafeAreaView>

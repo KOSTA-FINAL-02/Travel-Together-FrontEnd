@@ -51,14 +51,16 @@ export default function TripDetailScreen() {
   }
 
   // TODO: 카카오 연동 방식이 정해지면 카카오톡 공유로 바꿉니다.
+  const inviteCode = trip.invitation_code;
   const handleInvite = async () => {
+    if (!inviteCode) return;
     try {
       await Share.share({
-        message: `'${trip.trip_name}'에 초대해요. 초대 코드: ${trip.invitation_code}`,
+        message: `'${trip.trip_name}'에 초대해요. 초대 코드: ${inviteCode}`,
       });
       setErrorMessage('');
     } catch {
-      setErrorMessage(`공유하지 못했어요. 초대 코드: ${trip.invitation_code}`);
+      setErrorMessage(`공유하지 못했어요. 초대 코드: ${inviteCode}`);
     }
   };
 
@@ -82,16 +84,19 @@ export default function TripDetailScreen() {
             </View>
           )}
         </Pressable>
-        <Pressable accessibilityRole="button" onPress={handleInvite}>
-          {({ pressed }) => (
-            <View style={[styles.invite, pressed && styles.pressed]}>
-              <View style={styles.inviteIcon}>
-                <Plus size={16} color={Colors.main} />
+        {/* 초대 코드는 방장에게만 내려오므로 방장만 초대할 수 있습니다. */}
+        {inviteCode ? (
+          <Pressable accessibilityRole="button" onPress={handleInvite}>
+            {({ pressed }) => (
+              <View style={[styles.invite, pressed && styles.pressed]}>
+                <View style={styles.inviteIcon}>
+                  <Plus size={16} color={Colors.main} />
+                </View>
+                <AppText style={styles.label}>초대하기</AppText>
               </View>
-              <AppText style={styles.label}>초대하기</AppText>
-            </View>
-          )}
-        </Pressable>
+            )}
+          </Pressable>
+        ) : null}
         {errorMessage ? (
           <AppText style={styles.error}>{errorMessage}</AppText>
         ) : null}

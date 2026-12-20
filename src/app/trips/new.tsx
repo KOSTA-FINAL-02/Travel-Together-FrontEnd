@@ -91,10 +91,10 @@ export default function NewTripScreen() {
     mutate(
       { trip_name: tripName, duration },
       {
-        onSuccess: trip =>
+        onSuccess: tripId =>
           router.replace({
             pathname: '/trips/[tripId]/created',
-            params: { tripId: String(trip.trip_id) },
+            params: { tripId: String(tripId) },
           }),
       },
     );
