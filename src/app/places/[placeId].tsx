@@ -149,6 +149,8 @@ export default function PlaceScreen() {
     { label: '휴무일', value: placeDetail?.rest_date ?? null },
     ...(placeDetail?.extras ?? []),
   ].filter(row => row.value !== null && row.value !== '');
+  // 앱에 저장된 장소는 기본 정보를 그대로 보여 주므로, 서버 상세를 못 받았을 때는 따로 알립니다.
+  const isDetailFailed = fetchedPlace === undefined && isPlaceError;
 
   /** 일차 고르기 창의 [담기]: 그 일차 저녁 끝에 바로 담습니다. */
   function handlePickDay(day: number) {
@@ -215,6 +217,19 @@ export default function PlaceScreen() {
               )}
             </View>
             <AppText style={styles.info}>{place.address}</AppText>
+            {isDetailFailed && (
+              <View style={styles.errorRow}>
+                <AppText style={styles.errorText}>
+                  상세 정보를 불러오지 못했어요.
+                </AppText>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => void refetchPlace()}
+                >
+                  <AppText style={styles.retryLabel}>다시 불러오기</AppText>
+                </Pressable>
+              </View>
+            )}
             {infoRows.map(row => (
               <View key={row.label} style={styles.infoRow}>
                 <AppText style={[styles.info, styles.infoLabel]}>
@@ -414,6 +429,14 @@ const styles = StyleSheet.create({
   infoRow: { flexDirection: 'row', gap: Spacing.md },
   infoLabel: { width: 64, color: Colors.textSecondary },
   infoValue: { flex: 1 },
+  errorRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.md,
+  },
+  errorText: { flex: 1, fontSize: FontSize.xs, color: Colors.textSecondary },
+  retryLabel: { fontSize: FontSize.xs, fontWeight: '700', color: Colors.blue },
   overview: {
     fontSize: FontSize.sm,
     lineHeight: FontSize.sm * 1.5,
