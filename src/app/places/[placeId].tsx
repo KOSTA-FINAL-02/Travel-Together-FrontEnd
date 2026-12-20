@@ -209,7 +209,6 @@ export default function PlaceScreen() {
             places={[
               {
                 id: String(place.place_id),
-                name: place.place_name,
                 latitude: place.y,
                 longitude: place.x,
               },

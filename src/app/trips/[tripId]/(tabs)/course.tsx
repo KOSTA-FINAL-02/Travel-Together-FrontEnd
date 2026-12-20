@@ -172,14 +172,12 @@ export default function CourseScreen() {
   const courseMapPlaces: RoutePlace[] = places.map((place, index) => ({
     id: getCoursePlaceKey(place),
     order: index + 1,
-    name: place.place.place_name,
     latitude: place.place.y,
     longitude: place.place.x,
   }));
   // 북마크 탭의 지도는 북마크 장소를 번호·경로 없이 마커만 그립니다.
   const bookmarkMapPlaces: MapPlace[] = bookmarkRows.map(({ place }) => ({
     id: String(place.place_id),
-    name: place.place_name,
     latitude: place.y,
     longitude: place.x,
     // 북마크를 푼 장소는 줄처럼 마커도 남기되 회색으로 구분합니다.

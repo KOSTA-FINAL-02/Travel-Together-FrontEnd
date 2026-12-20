@@ -35,7 +35,6 @@ export type MapLocation = {
 export type MapPlace = {
   /** 마커를 눌렀을 때 돌려받는 값. 새로 추가한 장소도 겹치지 않게 문자열입니다. (두 층을 통틀어 겹치면 안 됩니다) */
   id: string;
-  name: string;
   latitude: number;
   longitude: number;
   /** true면 회색 마커로 흐리게 그립니다. (예: 북마크를 푼 장소) */
@@ -117,7 +116,7 @@ export function PlaceMap({
       },
     };
     webViewRef.current?.injectJavaScript(
-      `window.drawPlaces(${JSON.stringify(places)}, ${JSON.stringify(routePlaces)}, ${JSON.stringify(options)}); true;`,
+      `window.drawPlaces(${JSON.stringify(places.map(pickMarkerFields))}, ${JSON.stringify(routePlaces.map(pickMarkerFields))}, ${JSON.stringify(options)}); true;`,
     );
   }, [isReady, places, routePlaces, fitToPlaces, topInset, bottomInset]);
 
@@ -191,6 +190,20 @@ export function PlaceMap({
       onMessage={handleMessage}
     />
   );
+}
+
+/**
+ * 지도(WebView)로 넘길 값을 마커를 그리는 데 필요한 것만 남깁니다.
+ * WebView 는 외부 지도 스크립트를 불러오는 환경이라, 이름 같은 나머지 값은 넘기지 않습니다.
+ */
+function pickMarkerFields(place: MapPlace | RoutePlace) {
+  return {
+    id: place.id,
+    latitude: place.latitude,
+    longitude: place.longitude,
+    isMuted: place.isMuted,
+    order: 'order' in place ? place.order : undefined,
+  };
 }
 
 /** 문자열 메시지를 MapMessage로 바꿉니다. 모양이 다르면 null을 돌려줍니다. */

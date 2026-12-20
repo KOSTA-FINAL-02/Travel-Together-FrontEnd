@@ -129,7 +129,6 @@ export default function CourseAddScreen() {
 
   const mapPlaces: MapPlace[] = places.map(place => ({
     id: String(place.place_id),
-    name: place.place_name,
     latitude: place.y,
     longitude: place.x,
   }));
@@ -140,7 +139,6 @@ export default function CourseAddScreen() {
     course?.places.map((coursePlace, index) => ({
       id: `${COURSE_MARKER_PREFIX}${coursePlace.course_place_id}`,
       order: index + 1,
-      name: coursePlace.place.place_name,
       latitude: coursePlace.place.y,
       longitude: coursePlace.place.x,
     })) ?? [];

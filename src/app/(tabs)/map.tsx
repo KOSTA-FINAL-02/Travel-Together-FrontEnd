@@ -71,7 +71,6 @@ export default function MapScreen() {
   const mapPlaces: MapPlace[] = isSheetOpen
     ? (data ?? []).map(place => ({
         id: String(place.place_id),
-        name: place.place_name,
         latitude: place.y,
         longitude: place.x,
       }))
