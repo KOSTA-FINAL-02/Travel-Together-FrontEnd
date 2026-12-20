@@ -1,12 +1,11 @@
-import { Image } from 'expo-image';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
+import { MemberAvatar } from '@/components/member/member-avatar';
 import { TripSummaryCard } from '@/components/trip/trip-summary-card';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 import { useLoginGuard } from '@/hooks/use-login-guard';
-
-const AVATAR = require('@/assets/images/home/member-avatar.png');
+import type { TripMemberSummary } from '@/types/trip';
 
 type TripDate = { date: string; weekday: string };
 
@@ -17,12 +16,13 @@ type UpcomingTripCardProps = {
   dDay?: number;
   start?: TripDate;
   end?: TripDate;
-  memberCount: number;
+  /** 참여 중인 구성원. 닉네임 첫 글자로 아바타를 그립니다. */
+  members: TripMemberSummary[];
 };
 
 export function UpcomingTripCard({
   tripId,
-  memberCount,
+  members,
   ...summary
 }: UpcomingTripCardProps) {
   const pushWithLogin = useLoginGuard();
@@ -45,14 +45,19 @@ export function UpcomingTripCard({
               <View
                 style={styles.members}
                 accessible
-                accessibilityLabel={`참여 인원 ${memberCount}명`}
+                accessibilityLabel={`참여 인원 ${members.length}명`}
               >
-                {Array.from({ length: memberCount }, (_, index) => (
-                  <Image
-                    key={index}
-                    source={AVATAR}
-                    style={[styles.avatar, index > 0 && styles.overlapped]}
-                  />
+                {members.map((member, index) => (
+                  <View
+                    key={member.member_id}
+                    style={index > 0 && styles.overlapped}
+                  >
+                    <MemberAvatar
+                      memberId={member.member_id}
+                      nickname={member.nickname}
+                      size={35}
+                    />
+                  </View>
                 ))}
               </View>
               <AppText style={styles.link}>코스 보기</AppText>
@@ -73,7 +78,6 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
   },
   members: { flexDirection: 'row' },
-  avatar: { width: 35, height: 35 },
   overlapped: { marginLeft: -10 },
   link: { fontSize: FontSize.body, color: Colors.brand },
 });

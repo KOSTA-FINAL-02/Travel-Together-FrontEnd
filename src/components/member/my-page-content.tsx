@@ -1,0 +1,116 @@
+import { LogOut } from 'lucide-react-native';
+import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
+
+import { AppText } from '@/components/app-text';
+import { Button } from '@/components/button';
+import { MyMenuItem } from '@/components/member/my-menu-item';
+import { MyProfileCard } from '@/components/member/my-profile-card';
+import { MyReviewCard } from '@/components/place/my-review-card';
+import { Colors, FontSize, Radius, Shadow, Spacing } from '@/constants/theme';
+import { useMyReviews } from '@/hooks/use-place';
+import { useTrips } from '@/hooks/use-trip';
+
+type MyPageContentProps = {
+  memberId: number;
+  nickname: string;
+  onLogout: () => void;
+};
+
+/** 로그인한 사람의 마이페이지 본문: 프로필, 내가 쓴 후기 목록, 로그아웃 */
+export function MyPageContent({
+  memberId,
+  nickname,
+  onLogout,
+}: MyPageContentProps) {
+  const {
+    data: reviews,
+    isPending,
+    isError,
+    error,
+    refetch,
+    isRefetching,
+  } = useMyReviews();
+  // 여행 수는 부가 정보라, 받는 중이거나 실패하면 '-'로 둡니다. (화면은 그대로 보입니다)
+  const { data: trips } = useTrips();
+
+  return (
+    <FlatList
+      style={styles.list}
+      data={reviews ?? []}
+      keyExtractor={review => String(review.review_id)}
+      contentContainerStyle={styles.content}
+      ListHeaderComponent={
+        <View style={styles.header}>
+          <MyProfileCard
+            memberId={memberId}
+            nickname={nickname}
+            upcomingCount={
+              trips?.filter(trip => trip.status === 'UPCOMING').length ?? null
+            }
+            completedCount={
+              trips?.filter(trip => trip.status === 'COMPLETED').length ?? null
+            }
+          />
+          <AppText accessibilityRole="header" style={styles.sectionTitle}>
+            내가 쓴 후기{reviews ? ` ${reviews.length}` : ''}
+          </AppText>
+        </View>
+      }
+      renderItem={({ item }) => <MyReviewCard review={item} />}
+      ListEmptyComponent={
+        isPending ? (
+          <ActivityIndicator color={Colors.main} />
+        ) : isError ? (
+          <View style={styles.message}>
+            <AppText accessibilityRole="alert" style={styles.error}>
+              {error.message}
+            </AppText>
+            <Button
+              title={isRefetching ? '다시 불러오는 중...' : '다시 불러오기'}
+              variant="secondary"
+              disabled={isRefetching}
+              onPress={() => void refetch()}
+            />
+          </View>
+        ) : (
+          <AppText style={styles.empty}>아직 쓴 후기가 없어요.</AppText>
+        )
+      }
+      ListFooterComponent={
+        <View style={styles.menu}>
+          <MyMenuItem
+            label="로그아웃"
+            icon={<LogOut size={20} color={Colors.danger} />}
+            isDanger
+            onPress={onLogout}
+          />
+        </View>
+      }
+    />
+  );
+}
+
+const styles = StyleSheet.create({
+  list: { flex: 1, backgroundColor: Colors.background },
+  content: { padding: Spacing.md, gap: Spacing.md },
+  header: { gap: Spacing.md },
+  sectionTitle: {
+    fontSize: FontSize.title,
+    fontWeight: '700',
+    color: Colors.text,
+  },
+  menu: {
+    marginTop: Spacing.sm,
+    borderRadius: Radius.card,
+    backgroundColor: Colors.surface,
+    boxShadow: Shadow.card,
+  },
+  message: { alignItems: 'center', gap: Spacing.sm, padding: Spacing.md },
+  error: { fontSize: FontSize.body, color: Colors.errorText },
+  empty: {
+    textAlign: 'center',
+    padding: Spacing.lg,
+    fontSize: FontSize.body,
+    color: Colors.textSecondary,
+  },
+});
