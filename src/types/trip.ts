@@ -29,6 +29,14 @@ export type CreateTripRequest = {
 export type CreateTripResponse = number;
 
 /** 바꿀 값만 보냅니다. 날짜는 시작일과 종료일을 함께 보내고, 일수가 여행 일수와 같아야 합니다. */
+/** 초대 코드로 여행에 참여하는 요청 */
+export type JoinTripRequest = {
+  invitation_code: string;
+};
+
+/** 참여한 여행의 id */
+export type JoinTripResponse = number;
+
 export type UpdateTripRequest = {
   trip_name?: string;
   /** YYYY-MM-DD */

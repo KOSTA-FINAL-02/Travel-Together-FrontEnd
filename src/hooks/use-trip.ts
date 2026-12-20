@@ -5,6 +5,7 @@ import {
   getAvailableDates,
   getTrip,
   getTrips,
+  joinTrip,
   kickTripMember,
   leaveTrip,
   updateAvailableDates,
@@ -31,6 +32,16 @@ export function useCreateTrip() {
   return useMutation({
     mutationFn: createTrip,
     // 응답에는 id 만 있어 캐시에 넣을 정보가 없습니다. 목록만 다시 불러옵니다.
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: TRIP_LIST_KEY }),
+  });
+}
+
+/** 초대 코드로 여행에 참여합니다. 성공하면 내 여행 목록을 다시 받습니다. */
+export function useJoinTrip() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: joinTrip,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: TRIP_LIST_KEY }),
   });
 }

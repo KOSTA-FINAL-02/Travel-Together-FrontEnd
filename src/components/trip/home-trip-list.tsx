@@ -3,6 +3,7 @@ import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { EmptyTripCard } from '@/components/trip/empty-trip-card';
+import { JoinTripCard } from '@/components/trip/join-trip-card';
 import { NewTripCard } from '@/components/trip/new-trip-card';
 import {
   getTripSchedule,
@@ -85,7 +86,10 @@ export function HomeTripList() {
         />
       )}
       ListFooterComponent={
-        trips.length > 0 ? <NewTripCard /> : <EmptyTripCard />
+        <View style={styles.footer}>
+          {trips.length > 0 ? <NewTripCard /> : <EmptyTripCard />}
+          <JoinTripCard />
+        </View>
       }
     />
   );
@@ -104,6 +108,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   content: { padding: Spacing.md, gap: Spacing.lg },
+  footer: { gap: Spacing.md },
   greeting: {
     fontSize: FontSize.xl,
     lineHeight: 32,
