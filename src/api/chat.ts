@@ -18,7 +18,7 @@ export function getMessages(
   signal?: AbortSignal,
 ) {
   if (USE_MOCK_API) return getMockMessages(beforeId, MESSAGE_PAGE_SIZE);
-  // RN 의 URLSearchParams 는 일부 메서드가 없어 직접 만듭니다.
+  // before_id 는 처음 불러올 때 보내지 않습니다. (가장 최근 메시지부터)
   const query =
     beforeId === null
       ? `size=${MESSAGE_PAGE_SIZE}`
