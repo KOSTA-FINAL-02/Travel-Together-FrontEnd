@@ -26,7 +26,12 @@ import { TripSummaryCard } from '@/components/trip/trip-summary-card';
 import { Colors, FontSize, Radius, Shadow, Spacing } from '@/constants/theme';
 import { ErrorCode } from '@/api/error-code';
 import { ApiError } from '@/api/client';
-import { useKickTripMember, useLeaveTrip, useTrip } from '@/hooks/use-trip';
+import {
+  useClearTripCache,
+  useKickTripMember,
+  useLeaveTrip,
+  useTrip,
+} from '@/hooks/use-trip';
 import { useAuthStore } from '@/stores/auth-store';
 
 const MENUS = [
@@ -41,6 +46,7 @@ export default function TripDetailScreen() {
   const [isRenaming, setIsRenaming] = useState(false);
   const memberId = useAuthStore(state => state.memberId);
   const { mutate: leaveTrip, isPending: isLeaving } = useLeaveTrip(tripId);
+  const clearTripCache = useClearTripCache(tripId);
   const { mutate: kickMember, isPending: isKicking } =
     useKickTripMember(tripId);
 
@@ -101,7 +107,11 @@ export default function TripDetailScreen() {
         onPress: () =>
           leaveTrip(undefined, {
             // 이 여행 화면은 더 볼 수 없으므로 내 여행 목록으로 돌아갑니다.
-            onSuccess: () => router.replace('/trips'),
+            onSuccess: () => {
+              router.replace('/trips');
+              // 화면을 벗어난 뒤에 이 여행의 상세·가능한 날짜 캐시를 지웁니다.
+              clearTripCache();
+            },
             onError: error =>
               Alert.alert('나가지 못했어요', getMemberErrorMessage(error)),
           }),
