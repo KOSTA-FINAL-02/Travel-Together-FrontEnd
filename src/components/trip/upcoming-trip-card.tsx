@@ -13,9 +13,10 @@ type TripDate = { date: string; weekday: string };
 type UpcomingTripCardProps = {
   tripId: string;
   tripName: string;
-  dDay: number;
-  start: TripDate;
-  end: TripDate;
+  /** 날짜를 정하기 전에는 비워 둡니다. */
+  dDay?: number;
+  start?: TripDate;
+  end?: TripDate;
   memberCount: number;
 };
 

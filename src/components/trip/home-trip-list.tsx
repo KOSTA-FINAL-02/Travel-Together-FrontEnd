@@ -1,0 +1,113 @@
+import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
+
+import { AppText } from '@/components/app-text';
+import { Button } from '@/components/button';
+import { EmptyTripCard } from '@/components/trip/empty-trip-card';
+import { NewTripCard } from '@/components/trip/new-trip-card';
+import {
+  getTripSchedule,
+  getUpcomingTrips,
+} from '@/components/trip/trip-schedule';
+import { UpcomingTripCard } from '@/components/trip/upcoming-trip-card';
+import { Colors, FontSize, Spacing } from '@/constants/theme';
+import { useTrips } from '@/hooks/use-trip';
+import { useAuthStore } from '@/stores/auth-store';
+import type { TripListItem } from '@/types/trip';
+
+/** 가장 먼저 떠나는 여행을 기준으로 한 인사말 */
+function getGreeting(nickname: string | null, trips: TripListItem[]) {
+  const name = nickname ?? '';
+  const first = trips[0];
+  if (!first) return `${name}님, 새로운 여행을\n시작해보세요`;
+
+  const { dDay, start } = getTripSchedule(first.start_date, first.end_date);
+  // 지역이 있으면 "제주 여행", 없으면 입력한 여행 이름을 그대로 보여줍니다.
+  const { region_name: region, trip_name: tripName } = first;
+  const subject = region ? `${region} 여행을` : `${tripName},`;
+
+  if (dDay === 0) return `${name}님, ${subject}\n오늘 떠나요`;
+  if (dDay !== undefined) {
+    const until = region ? `${region}까지` : `${tripName},`;
+    return `${name}님, ${until}\n${dDay}일 남았어요`;
+  }
+  if (start) return `${name}님, ${subject}\n즐기는 중이에요`;
+  return `${name}님, ${subject}\n준비해볼까요`;
+}
+
+/** 로그인한 사람의 홈. 내 여행 목록을 조회해 다가오는 여행을 보여줍니다. */
+export function HomeTripList() {
+  const nickname = useAuthStore(state => state.nickname);
+  const { data, isPending, isError, error, refetch, isRefetching } = useTrips();
+
+  if (isPending) {
+    return (
+      <View style={styles.center}>
+        <ActivityIndicator color={Colors.main} />
+      </View>
+    );
+  }
+
+  if (isError) {
+    return (
+      <View style={styles.center}>
+        <AppText accessibilityRole="alert" style={styles.error}>
+          {error.message}
+        </AppText>
+        <Button
+          title="다시 불러오기"
+          variant="secondary"
+          onPress={() => void refetch()}
+        />
+      </View>
+    );
+  }
+
+  const trips = getUpcomingTrips(data);
+
+  return (
+    <FlatList
+      data={trips}
+      keyExtractor={trip => String(trip.trip_id)}
+      contentContainerStyle={styles.content}
+      refreshing={isRefetching}
+      onRefresh={() => void refetch()}
+      ListHeaderComponent={
+        <AppText accessibilityRole="header" style={styles.greeting}>
+          {getGreeting(nickname, trips)}
+        </AppText>
+      }
+      renderItem={({ item }) => (
+        <UpcomingTripCard
+          tripId={String(item.trip_id)}
+          tripName={item.trip_name}
+          memberCount={item.trip_members.length}
+          {...getTripSchedule(item.start_date, item.end_date)}
+        />
+      )}
+      ListFooterComponent={
+        trips.length > 0 ? <NewTripCard /> : <EmptyTripCard />
+      }
+    />
+  );
+}
+
+const styles = StyleSheet.create({
+  center: {
+    flex: 1,
+    justifyContent: 'center',
+    padding: Spacing.md,
+    gap: Spacing.md,
+  },
+  error: {
+    fontSize: FontSize.body,
+    color: Colors.errorText,
+    textAlign: 'center',
+  },
+  content: { padding: Spacing.md, gap: Spacing.lg },
+  greeting: {
+    fontSize: FontSize.xl,
+    lineHeight: 32,
+    fontWeight: '700',
+    color: Colors.text,
+  },
+});

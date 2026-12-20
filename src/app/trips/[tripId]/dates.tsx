@@ -1,6 +1,6 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
@@ -10,29 +10,85 @@ import {
   type Availability,
 } from '@/components/trip/availability-calendar';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
+import { useAvailableDates, useUpdateAvailableDates } from '@/hooks/use-trip';
+import { useAuthStore } from '@/stores/auth-store';
+import type { GetAvailableDatesResponse } from '@/types/trip';
 
-// TODO: 가능 날짜 API 가 생기면 useQuery 로 바꿉니다.
-const SAMPLE_AVAILABILITY: Record<string, Availability> = {
-  /* '2026-12-19': 'PARTIAL',
-  '2026-12-20': 'PARTIAL',
-  '2026-12-25': 'ALL',
-  '2026-12-26': 'ALL',
-  '2026-12-27': 'ALL', */
-};
+/** 날짜별로 갈 수 있는 구성원 수를 세어 전원·일부 가능 여부를 구합니다. */
+function getAvailability(
+  members: GetAvailableDatesResponse,
+  memberId: number | null,
+  myDates: string[],
+) {
+  const counts = new Map<string, number>();
+  const count = (date: string) => counts.set(date, (counts.get(date) ?? 0) + 1);
+
+  // 내 날짜는 서버에 저장된 값이 아니라 지금 고른 값을 씁니다.
+  members.forEach(member => {
+    if (member.member_id !== memberId) member.dates.forEach(count);
+  });
+  myDates.forEach(count);
+
+  const availability: Record<string, Availability> = {};
+  counts.forEach((total, date) => {
+    availability[date] = total === members.length ? 'ALL' : 'PARTIAL';
+  });
+  return availability;
+}
 
 export default function DatesScreen() {
-  const [selectedDates, setSelectedDates] = useState<string[]>([]);
+  const { tripId } = useLocalSearchParams<{ tripId: string }>();
+  const memberId = useAuthStore(state => state.memberId);
+  const { data, isPending, isError, error, refetch } =
+    useAvailableDates(tripId);
+  const update = useUpdateAvailableDates(tripId);
+  // 아직 고르지 않았으면 서버에 저장된 내 날짜를 보여줍니다.
+  const [editedDates, setEditedDates] = useState<string[] | null>(null);
+
+  if (isPending) {
+    return (
+      <View style={styles.center}>
+        <ActivityIndicator color={Colors.textSecondary} />
+      </View>
+    );
+  }
+
+  if (isError) {
+    return (
+      <View style={styles.center}>
+        <AppText style={styles.guide}>{error.message}</AppText>
+        <Button
+          title="다시 불러오기"
+          variant="secondary"
+          onPress={() => void refetch()}
+        />
+      </View>
+    );
+  }
+
+  const savedDates =
+    data.find(member => member.member_id === memberId)?.dates ?? [];
+  const selectedDates = editedDates ?? savedDates;
 
   const handleToggle = (date: string) => {
-    setSelectedDates(previous =>
-      previous.includes(date)
-        ? previous.filter(item => item !== date)
-        : [...previous, date],
+    setEditedDates(
+      selectedDates.includes(date)
+        ? selectedDates.filter(item => item !== date)
+        : [...selectedDates, date],
     );
   };
 
-  // TODO: 고른 날짜를 저장하는 API 가 생기면 저장한 뒤 돌아갑니다.
-  const goNext = () => router.back();
+  const handleSubmit = () => {
+    if (update.isPending) return;
+    update.mutate(
+      { dates: [...selectedDates].sort() },
+      { onSuccess: () => router.back() },
+    );
+  };
+
+  // 저장한 날짜가 있으면 모두 지우는 것도 저장할 수 있습니다.
+  const canSubmit =
+    !update.isPending && (selectedDates.length > 0 || savedDates.length > 0);
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['bottom']}>
@@ -42,20 +98,30 @@ export default function DatesScreen() {
         </AppText>
         <AvailabilityCalendar
           selectedDates={selectedDates}
-          availability={SAMPLE_AVAILABILITY}
+          availability={getAvailability(data, memberId, selectedDates)}
           onToggle={handleToggle}
+          isDisabled={update.isPending}
         />
       </ScrollView>
 
+      {update.error ? (
+        <AppText accessibilityRole="alert" style={styles.error}>
+          {update.error.message}
+        </AppText>
+      ) : null}
       <View style={styles.actions}>
         <View style={styles.later}>
-          <Button title="나중에" variant="secondary" onPress={goNext} />
+          <Button
+            title="나중에"
+            variant="secondary"
+            onPress={() => router.back()}
+          />
         </View>
         <View style={styles.submit}>
           <Button
-            title="날짜 선택"
-            disabled={selectedDates.length === 0}
-            onPress={goNext}
+            title={update.isPending ? '저장하는 중...' : '날짜 선택'}
+            disabled={!canSubmit}
+            onPress={handleSubmit}
           />
         </View>
       </View>
@@ -65,8 +131,20 @@ export default function DatesScreen() {
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: Colors.background },
+  center: {
+    flex: 1,
+    justifyContent: 'center',
+    padding: Spacing.md,
+    gap: Spacing.sm,
+    backgroundColor: Colors.background,
+  },
   content: { padding: Spacing.md, gap: Spacing.md },
   guide: { fontSize: FontSize.body, color: Colors.textSecondary },
+  error: {
+    paddingHorizontal: Spacing.md,
+    fontSize: FontSize.body,
+    color: Colors.errorText,
+  },
   actions: { flexDirection: 'row', gap: Spacing.sm, padding: Spacing.md },
   later: { flex: 1 },
   submit: { flex: 2 },

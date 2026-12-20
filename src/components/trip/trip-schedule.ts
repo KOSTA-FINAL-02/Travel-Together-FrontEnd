@@ -1,3 +1,5 @@
+import type { TripListItem } from '@/types/trip';
+
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 const DAY_IN_MS = 1000 * 60 * 60 * 24;
 
@@ -31,4 +33,16 @@ export function getTripSchedule(
     start: startDate ? formatDate(startDate) : undefined,
     end: endDate ? formatDate(endDate) : undefined,
   };
+}
+
+/** 홈에 보여줄 다가오는 여행. 출발이 빠른 순이고, 날짜를 정하지 않은 여행은 뒤에 둡니다. */
+export function getUpcomingTrips(trips: TripListItem[]) {
+  return trips
+    .filter(trip => trip.status === 'UPCOMING')
+    .sort((a, b) => {
+      if (a.start_date === b.start_date) return a.trip_id - b.trip_id;
+      if (a.start_date === null) return 1;
+      if (b.start_date === null) return -1;
+      return a.start_date < b.start_date ? -1 : 1;
+    });
 }
