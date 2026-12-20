@@ -10,9 +10,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
-import { EmptyTripCard } from '@/components/trip/empty-trip-card';
-import { JoinTripCard } from '@/components/trip/join-trip-card';
-import { NewTripCard } from '@/components/trip/new-trip-card';
 import {
   getCompletedTrips,
   getTripSchedule,
@@ -115,11 +112,10 @@ function TripSections() {
           />
         </View>
       )}
-      ListFooterComponent={
-        <View style={styles.footer}>
-          {trips.length > 0 ? <NewTripCard /> : <EmptyTripCard />}
-          <JoinTripCard />
-        </View>
+      ListEmptyComponent={
+        <AppText style={styles.guide}>
+          아직 여행이 없어요. 홈에서 새 여행을 시작해 보세요.
+        </AppText>
       }
     />
   );
@@ -158,5 +154,4 @@ const styles = StyleSheet.create({
     color: Colors.text,
   },
   item: { paddingBottom: Spacing.md },
-  footer: { gap: Spacing.md, paddingTop: Spacing.sm },
 });
