@@ -1,5 +1,7 @@
 import { request } from '@/api/client';
 import type {
+  CreateBookmarkRequest,
+  GetBookmarksResponse,
   GetPlaceResponse,
   GetPlacesParams,
   GetPlacesResponse,
@@ -47,4 +49,27 @@ export function getTripPlaces(
     `/places/trips/${tripId}?${query.toString()}`,
     { signal },
   );
+}
+
+/** 이 여행에서 북마크한 장소들을 최근에 한 것부터 받습니다. */
+export function getBookmarks(tripId: number, signal?: AbortSignal) {
+  return request<GetBookmarksResponse>(`/trips/${tripId}/bookmarks`, {
+    signal,
+  });
+}
+
+/** 이 여행에 장소를 북마크합니다. 만들어진 북마크 id 를 돌려줍니다. */
+export function createBookmark(tripId: number, placeId: number) {
+  const body: CreateBookmarkRequest = { place_id: placeId };
+  return request<number>(`/trips/${tripId}/bookmarks`, {
+    method: 'POST',
+    body,
+  });
+}
+
+/** 이 여행의 북마크를 해제합니다. */
+export function deleteBookmark(tripId: number, placeId: number) {
+  return request<null>(`/trips/${tripId}/bookmarks/${placeId}`, {
+    method: 'DELETE',
+  });
 }

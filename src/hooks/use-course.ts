@@ -156,6 +156,13 @@ export function useAddCoursePlaces(tripId: number) {
       void queryClient.invalidateQueries({
         queryKey: getCoursesQueryKey(tripId),
       });
+      // 서버는 일차에 담은 장소를 북마크에도 넣으므로 북마크 목록과 장소 목록의 북마크 표시도 다시 받습니다.
+      void queryClient.invalidateQueries({
+        queryKey: ['place', 'bookmark', tripId],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ['place', 'trip', tripId],
+      });
     },
   });
 }

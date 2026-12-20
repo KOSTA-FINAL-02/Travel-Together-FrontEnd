@@ -52,7 +52,6 @@ export type Place = {
   y: number;
   image_url: string | null;
   place_detail: PlaceDetail | null;
-  is_bookmarked: boolean;
   reviews: Review[];
 };
 
@@ -103,4 +102,15 @@ export type GetTripPlacesParams = {
   keyword: string;
   /** null 이면 모든 카테고리 */
   categoryId: number | null;
+};
+
+/** 이 여행에서 북마크한 장소 한 줄 */
+export type GetBookmarkResponse = PlaceSummary & {
+  bookmark_id: number;
+};
+
+export type GetBookmarksResponse = GetBookmarkResponse[];
+
+export type CreateBookmarkRequest = {
+  place_id: number;
 };

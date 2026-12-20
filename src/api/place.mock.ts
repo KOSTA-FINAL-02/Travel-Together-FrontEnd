@@ -20,7 +20,6 @@ export const MOCK_PLACES: Place[] = [
       rest_date: null,
       extras: [],
     },
-    is_bookmarked: false,
     reviews: [
       {
         review_id: 1,
@@ -53,7 +52,6 @@ export const MOCK_PLACES: Place[] = [
       rest_date: null,
       extras: [],
     },
-    is_bookmarked: true,
     reviews: [],
   },
   {
@@ -71,7 +69,6 @@ export const MOCK_PLACES: Place[] = [
       rest_date: null,
       extras: [],
     },
-    is_bookmarked: false,
     reviews: [],
   },
   {
@@ -84,7 +81,6 @@ export const MOCK_PLACES: Place[] = [
     y: 37.4317,
     image_url: null,
     place_detail: null,
-    is_bookmarked: true,
     reviews: [],
   },
   {
@@ -102,7 +98,6 @@ export const MOCK_PLACES: Place[] = [
       rest_date: null,
       extras: [],
     },
-    is_bookmarked: false,
     reviews: [],
   },
   {
@@ -120,7 +115,6 @@ export const MOCK_PLACES: Place[] = [
       rest_date: null,
       extras: [],
     },
-    is_bookmarked: false,
     reviews: [],
   },
 ];

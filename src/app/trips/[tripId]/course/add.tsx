@@ -39,7 +39,7 @@ import {
   useIsUpdatingCourse,
   useCourses,
 } from '@/hooks/use-course';
-import { usePlaces, useTripPlaces } from '@/hooks/use-place';
+import { useToggleBookmark, useTripPlaces } from '@/hooks/use-place';
 import {
   createSelectionId,
   getSelection,
@@ -62,8 +62,7 @@ export default function CourseAddScreen() {
     day?: string;
   }>();
   const isSelectable = day !== undefined;
-  // 북마크 저장은 아직 서버와 연결 전이라 usePlaces 의 toggleBookmark 를 그대로 씁니다.
-  const { toggleBookmark } = usePlaces();
+  const { mutate: toggleBookmark } = useToggleBookmark(Number(tripId));
   // 담긴 일차 배지와 담을 일차(course_id)는 코스 데이터에서 가져옵니다.
   const {
     data: courses,
@@ -269,7 +268,12 @@ export default function CourseAddScreen() {
               isDisabled={isAdding}
               onPress={() => handlePressPlace(String(item.place_id))}
               onToggleSelect={() => toggleSelected(selectionId, item.place_id)}
-              onToggleBookmark={() => toggleBookmark(item.place_id)}
+              onToggleBookmark={() =>
+                toggleBookmark({
+                  placeId: item.place_id,
+                  isBookmarked: item.is_bookmarked,
+                })
+              }
             />
           )}
         />

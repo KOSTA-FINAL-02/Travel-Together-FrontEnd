@@ -29,7 +29,12 @@ import {
   useIsUpdatingCourse,
   useCourses,
 } from '@/hooks/use-course';
-import { usePlaceDetail, usePlaces } from '@/hooks/use-place';
+import {
+  useBookmarks,
+  usePlaceDetail,
+  usePlaces,
+  useToggleBookmark,
+} from '@/hooks/use-place';
 import { getSelection, useCourseAddStore } from '@/stores/course-add-store';
 import type { GetPlaceResponse, Place, Review } from '@/types/place';
 
@@ -55,7 +60,6 @@ function mergePlace(
     y: fetched.y,
     image_url: fetched.image_url,
     place_detail: fetched.place_detail,
-    is_bookmarked: stored?.is_bookmarked ?? false,
     reviews: stored?.reviews ?? [],
   };
 }
@@ -73,7 +77,10 @@ export default function PlaceScreen() {
     from?: 'bookmark' | 'add';
     selectionId?: string;
   }>();
-  const { places, toggleBookmark } = usePlaces();
+  const { places } = usePlaces();
+  // 북마크는 이 여행(tripId)의 서버 값입니다. 여행 밖에서 열면 조회하지 않고 버튼도 없습니다.
+  const { data: bookmarks } = useBookmarks(Number(tripId));
+  const { mutate: toggleBookmark } = useToggleBookmark(Number(tripId));
   // 담긴 일차와 담을 일차는 코스 데이터에서 가져옵니다. (tripId 가 없으면 조회하지 않습니다)
   const {
     data: courses,
@@ -134,11 +141,9 @@ export default function PlaceScreen() {
   }
 
   const reviews = [...addedReviews, ...place.reviews];
-  const {
-    place_id,
-    place_name: placeName,
-    is_bookmarked: isBookmarked,
-  } = place;
+  const { place_id, place_name: placeName } = place;
+  const isBookmarked =
+    bookmarks?.some(bookmark => bookmark.place_id === place_id) ?? false;
   const days = courses === undefined ? [] : getCourseDays(courses, place_id);
   const isSelected = selectedPlaceIds?.includes(place_id) ?? false;
   const categoryLabel = getCategoryLabel(place.category_code);
@@ -287,7 +292,9 @@ export default function PlaceScreen() {
               accessibilityRole="button"
               accessibilityLabel={isBookmarked ? '북마크 해제' : '북마크'}
               accessibilityState={{ selected: isBookmarked }}
-              onPress={() => toggleBookmark(place_id)}
+              onPress={() =>
+                toggleBookmark({ placeId: place_id, isBookmarked })
+              }
             >
               <View style={styles.bookmarkButton}>
                 <Pin
