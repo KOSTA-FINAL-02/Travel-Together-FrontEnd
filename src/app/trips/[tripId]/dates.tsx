@@ -9,8 +9,13 @@ import {
   AvailabilityCalendar,
   type Availability,
 } from '@/components/trip/availability-calendar';
+import { DateCandidateSection } from '@/components/trip/date-candidate-section';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
-import { useAvailableDates, useUpdateAvailableDates } from '@/hooks/use-trip';
+import {
+  useAvailableDates,
+  useTrip,
+  useUpdateAvailableDates,
+} from '@/hooks/use-trip';
 import { useAuthStore } from '@/stores/auth-store';
 import type { GetAvailableDatesResponse } from '@/types/trip';
 
@@ -42,6 +47,15 @@ export default function DatesScreen() {
   const { data, isPending, isError, error, refetch } =
     useAvailableDates(tripId);
   const update = useUpdateAvailableDates(tripId);
+  // 여행 정보는 방장인지·일수·구성원을 알려 줍니다. 가능한 날짜와 따로 받으므로 실패도 따로 다룹니다.
+  const {
+    data: trip,
+    isPending: isTripPending,
+    isError: hasTripError,
+    error: tripError,
+    refetch: refetchTrip,
+    isRefetching: isRefetchingTrip,
+  } = useTrip(tripId);
   // 아직 고르지 않았으면 서버에 저장된 내 날짜를 보여줍니다.
   const [editedDates, setEditedDates] = useState<string[] | null>(null);
 
@@ -86,6 +100,12 @@ export default function DatesScreen() {
     );
   };
 
+  // 방장만 여행 날짜를 정합니다. 후보는 서버에 저장된 구성원 날짜로 계산합니다.
+  const isHost =
+    trip?.trip_members.some(
+      member => member.member_id === memberId && member.role === 'HOST',
+    ) ?? false;
+
   // 저장한 날짜가 있으면 모두 지우는 것도 저장할 수 있습니다.
   const canSubmit =
     !update.isPending && (selectedDates.length > 0 || savedDates.length > 0);
@@ -102,6 +122,30 @@ export default function DatesScreen() {
           onToggle={handleToggle}
           isDisabled={update.isPending}
         />
+        {/* 여행 정보를 받는 동안·실패했을 때도 달력과 고른 날짜는 그대로 두고 이 영역만 안내합니다. */}
+        {isTripPending ? (
+          <ActivityIndicator color={Colors.textSecondary} />
+        ) : hasTripError && trip === undefined ? (
+          <View style={styles.tripError}>
+            <AppText accessibilityRole="alert" style={styles.tripErrorText}>
+              여행 정보를 불러오지 못했어요. {tripError.message}
+            </AppText>
+            <Button
+              title={isRefetchingTrip ? '다시 불러오는 중...' : '다시 시도'}
+              variant="secondary"
+              disabled={isRefetchingTrip}
+              onPress={() => void refetchTrip()}
+            />
+          </View>
+        ) : isHost && trip !== undefined ? (
+          <DateCandidateSection
+            tripId={tripId}
+            duration={trip.duration}
+            tripMembers={trip.trip_members}
+            availableDates={data}
+            confirmedStart={trip.start_date}
+          />
+        ) : null}
       </ScrollView>
 
       {update.error ? (
@@ -110,20 +154,11 @@ export default function DatesScreen() {
         </AppText>
       ) : null}
       <View style={styles.actions}>
-        <View style={styles.later}>
-          <Button
-            title="나중에"
-            variant="secondary"
-            onPress={() => router.back()}
-          />
-        </View>
-        <View style={styles.submit}>
-          <Button
-            title={update.isPending ? '저장하는 중...' : '날짜 선택'}
-            disabled={!canSubmit}
-            onPress={handleSubmit}
-          />
-        </View>
+        <Button
+          title={update.isPending ? '저장하는 중...' : '날짜 선택'}
+          disabled={!canSubmit}
+          onPress={handleSubmit}
+        />
       </View>
     </SafeAreaView>
   );
@@ -145,7 +180,7 @@ const styles = StyleSheet.create({
     fontSize: FontSize.body,
     color: Colors.errorText,
   },
-  actions: { flexDirection: 'row', gap: Spacing.sm, padding: Spacing.md },
-  later: { flex: 1 },
-  submit: { flex: 2 },
+  actions: { padding: Spacing.md },
+  tripError: { gap: Spacing.sm },
+  tripErrorText: { fontSize: FontSize.body, color: Colors.errorText },
 });

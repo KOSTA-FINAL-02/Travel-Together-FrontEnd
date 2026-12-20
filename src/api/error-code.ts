@@ -4,11 +4,21 @@ export const ErrorCode = {
   INVALID_INPUT: 40000,
   /** 하루 일정에 담을 수 있는 장소 수(20곳)를 넘음 */
   COURSE_PLACE_LIMIT_EXCEEDED: 40003,
+  /** 초대 코드가 없거나 맞지 않음 */
+  INVALID_INVITATION_CODE: 40001,
   LOGIN_FAILED: 40100,
   /** 토큰이 없거나 만료·변조됨 */
   UNAUTHORIZED: 40101,
+  /** 나갔거나 내보내진 여행에는 다시 참여할 수 없음 */
+  CANNOT_REJOIN: 40303,
+  /** 방장은 여행에서 나갈 수 없음 */
+  HOST_CANNOT_LEAVE: 40301,
+  /** 방장만 구성원을 내보낼 수 있음 */
+  GUEST_CANNOT_KICK: 40302,
   /** 여행에서 나갔거나 강퇴됨. 웹소켓 에러 큐로 data.trip_id 와 함께 옵니다. */
   REMOVED_FROM_TRIP: 40304,
+  /** 여행에 참여 중인 구성원이 아님(이미 나갔거나 내보내짐) */
+  TRIP_MEMBER_NOT_FOUND: 40404,
   /** 장소가 없음 */
   PLACE_NOT_FOUND: 40405,
   /** 북마크가 없음(이미 해제됐거나 다른 여행의 북마크) */
@@ -18,6 +28,8 @@ export const ErrorCode = {
   /** 일차가 없음(없거나 다른 여행의 일차) */
   COURSE_NOT_FOUND: 40409,
   DUPLICATE_EMAIL: 40901,
+  /** 이미 참여 중인 여행 */
+  ALREADY_JOINED: 40902,
   /** 이미 북마크한 장소 */
   ALREADY_BOOKMARKED_PLACE: 40903,
 } as const;

@@ -3,6 +3,7 @@ import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { EmptyTripCard } from '@/components/trip/empty-trip-card';
+import { JoinTripCard } from '@/components/trip/join-trip-card';
 import { NewTripCard } from '@/components/trip/new-trip-card';
 import {
   getTripSchedule,
@@ -47,7 +48,9 @@ export function HomeTripList() {
     );
   }
 
-  if (isError) {
+  // 받아 둔 목록이 없을 때만 오류 화면이 목록을 대신합니다.
+  // 목록이 있으면 재조회가 실패해도 목록·참여 창을 그대로 두고 위에 안내만 합니다.
+  if (isError && data === undefined) {
     return (
       <View style={styles.center}>
         <AppText accessibilityRole="alert" style={styles.error}>
@@ -62,7 +65,7 @@ export function HomeTripList() {
     );
   }
 
-  const trips = getUpcomingTrips(data);
+  const trips = getUpcomingTrips(data ?? []);
 
   return (
     <FlatList
@@ -72,9 +75,24 @@ export function HomeTripList() {
       refreshing={isRefetching}
       onRefresh={() => void refetch()}
       ListHeaderComponent={
-        <AppText accessibilityRole="header" style={styles.greeting}>
-          {getGreeting(nickname, trips)}
-        </AppText>
+        <View style={styles.header}>
+          {isError ? (
+            <View style={styles.refreshError}>
+              <AppText accessibilityRole="alert" style={styles.error}>
+                목록을 새로 불러오지 못했어요. {error.message}
+              </AppText>
+              <Button
+                title={isRefetching ? '다시 불러오는 중...' : '다시 불러오기'}
+                variant="secondary"
+                disabled={isRefetching}
+                onPress={() => void refetch()}
+              />
+            </View>
+          ) : null}
+          <AppText accessibilityRole="header" style={styles.greeting}>
+            {getGreeting(nickname, trips)}
+          </AppText>
+        </View>
       }
       renderItem={({ item }) => (
         <UpcomingTripCard
@@ -85,7 +103,10 @@ export function HomeTripList() {
         />
       )}
       ListFooterComponent={
-        trips.length > 0 ? <NewTripCard /> : <EmptyTripCard />
+        <View style={styles.footer}>
+          {trips.length > 0 ? <NewTripCard /> : <EmptyTripCard />}
+          <JoinTripCard />
+        </View>
       }
     />
   );
@@ -104,6 +125,9 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   content: { padding: Spacing.md, gap: Spacing.lg },
+  header: { gap: Spacing.md },
+  refreshError: { gap: Spacing.sm },
+  footer: { gap: Spacing.md },
   greeting: {
     fontSize: FontSize.xl,
     lineHeight: 32,

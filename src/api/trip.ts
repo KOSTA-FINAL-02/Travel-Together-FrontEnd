@@ -5,6 +5,8 @@ import type {
   GetAvailableDatesResponse,
   GetTripResponse,
   GetTripsResponse,
+  JoinTripRequest,
+  JoinTripResponse,
   UpdateAvailableDatesRequest,
   UpdateTripRequest,
   UpdateTripResponse,
@@ -26,6 +28,23 @@ export function updateTrip(tripId: string, body: UpdateTripRequest) {
   return request<UpdateTripResponse>(`/trips/${tripId}`, {
     method: 'PATCH',
     body,
+  });
+}
+
+/** 초대 코드로 여행에 참여합니다. 참여한 여행의 id 를 돌려줍니다. */
+export function joinTrip(body: JoinTripRequest) {
+  return request<JoinTripResponse>('/trips/join', { method: 'POST', body });
+}
+
+/** 여행에서 나갑니다. 방장은 나갈 수 없습니다. */
+export function leaveTrip(tripId: string) {
+  return request<null>(`/trips/${tripId}/members/me`, { method: 'DELETE' });
+}
+
+/** 방장이 구성원을 내보냅니다. */
+export function kickTripMember(tripId: string, memberId: number) {
+  return request<null>(`/trips/${tripId}/members/${memberId}`, {
+    method: 'DELETE',
   });
 }
 
