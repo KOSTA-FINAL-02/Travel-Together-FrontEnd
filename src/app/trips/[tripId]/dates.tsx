@@ -9,8 +9,13 @@ import {
   AvailabilityCalendar,
   type Availability,
 } from '@/components/trip/availability-calendar';
+import { DateCandidateSection } from '@/components/trip/date-candidate-section';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
-import { useAvailableDates, useUpdateAvailableDates } from '@/hooks/use-trip';
+import {
+  useAvailableDates,
+  useTrip,
+  useUpdateAvailableDates,
+} from '@/hooks/use-trip';
 import { useAuthStore } from '@/stores/auth-store';
 import type { GetAvailableDatesResponse } from '@/types/trip';
 
@@ -42,6 +47,7 @@ export default function DatesScreen() {
   const { data, isPending, isError, error, refetch } =
     useAvailableDates(tripId);
   const update = useUpdateAvailableDates(tripId);
+  const { data: trip } = useTrip(tripId);
   // 아직 고르지 않았으면 서버에 저장된 내 날짜를 보여줍니다.
   const [editedDates, setEditedDates] = useState<string[] | null>(null);
 
@@ -86,6 +92,12 @@ export default function DatesScreen() {
     );
   };
 
+  // 방장만 여행 날짜를 정합니다. 후보는 서버에 저장된 구성원 날짜로 계산합니다.
+  const isHost =
+    trip?.trip_members.some(
+      member => member.member_id === memberId && member.role === 'HOST',
+    ) ?? false;
+
   // 저장한 날짜가 있으면 모두 지우는 것도 저장할 수 있습니다.
   const canSubmit =
     !update.isPending && (selectedDates.length > 0 || savedDates.length > 0);
@@ -102,6 +114,14 @@ export default function DatesScreen() {
           onToggle={handleToggle}
           isDisabled={update.isPending}
         />
+        {isHost && trip !== undefined ? (
+          <DateCandidateSection
+            tripId={tripId}
+            duration={trip.duration}
+            members={data}
+            confirmedStart={trip.start_date}
+          />
+        ) : null}
       </ScrollView>
 
       {update.error ? (

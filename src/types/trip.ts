@@ -28,8 +28,12 @@ export type CreateTripRequest = {
 /** 만든 여행의 id. 정보는 이 id 로 다시 조회합니다. */
 export type CreateTripResponse = number;
 
+/** 바꿀 값만 보냅니다. 날짜는 시작일과 종료일을 함께 보내고, 일수가 여행 일수와 같아야 합니다. */
 export type UpdateTripRequest = {
-  trip_name: string;
+  trip_name?: string;
+  /** YYYY-MM-DD */
+  start_date?: string;
+  end_date?: string;
 };
 
 export type UpdateTripResponse = Pick<
