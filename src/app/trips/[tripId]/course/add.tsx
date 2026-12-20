@@ -1,5 +1,5 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { ChevronDown, Search } from 'lucide-react-native';
+import { Search } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -15,9 +15,9 @@ import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { AddPlaceItem } from '@/components/course/add-place-item';
 import {
-  type PlaceFilter,
-  PlaceFilterChips,
-} from '@/components/course/place-filter-chips';
+  PlaceCategoryChips,
+  type PlaceCategoryFilter,
+} from '@/components/place/place-category-chips';
 import {
   type MapPlace,
   PlaceMap,
@@ -78,8 +78,8 @@ export default function CourseAddScreen() {
   const isUpdating = useIsUpdatingCourse(Number(tripId));
   const [keyword, setKeyword] = useState('');
   const [searchedKeyword, setSearchedKeyword] = useState('');
-  const [filter, setFilter] = useState<PlaceFilter>('ALL');
-  // 검색어와 카테고리는 서버가 거르고, 북마크는 받은 목록에서 거릅니다.
+  const [filter, setFilter] = useState<PlaceCategoryFilter>(null);
+  // 검색어와 카테고리는 서버가 거릅니다.
   const {
     data: places = NO_PLACES,
     isPending: isPlacesPending,
@@ -107,8 +107,7 @@ export default function CourseAddScreen() {
     return () => closeSelection(selectionId);
   }, [selectionId, openSelection, closeSelection]);
 
-  const visiblePlaces = places.filter(place => matchesFilter(place, filter));
-  const mapPlaces: MapPlace[] = visiblePlaces.map(place => ({
+  const mapPlaces: MapPlace[] = places.map(place => ({
     id: String(place.place_id),
     name: place.place_name,
     latitude: place.y,
@@ -191,10 +190,6 @@ export default function CourseAddScreen() {
         <View style={styles.searchOverlay} pointerEvents="box-none">
           <View style={styles.searchRow}>
             <View style={styles.searchBox}>
-              <View style={styles.region}>
-                <AppText style={styles.regionLabel}>정선</AppText>
-                <ChevronDown size={FontSize.title} color={Colors.black} />
-              </View>
               <TextInput
                 accessibilityLabel="장소 검색어"
                 style={styles.searchInput}
@@ -216,13 +211,13 @@ export default function CourseAddScreen() {
               </View>
             </Pressable>
           </View>
-          <PlaceFilterChips selected={filter} onSelect={setFilter} />
+          <PlaceCategoryChips selected={filter} onSelect={setFilter} />
         </View>
       </View>
 
       <SafeAreaView style={styles.panel} edges={['bottom']}>
         <FlatList
-          data={visiblePlaces}
+          data={places}
           keyExtractor={place => String(place.place_id)}
           keyboardShouldPersistTaps="handled"
           // 고른 장소·담긴 일차는 data 밖의 값이라 바뀌면 다시 그리도록 알려 줍니다.
@@ -321,17 +316,11 @@ function getSubmitTitle(day: string, count: number, isAdding: boolean) {
   return `${day}일차에 ${count}곳 추가`;
 }
 
-/** 카테고리 칩은 서버에 category_id 로 보냅니다. 전체·북마크는 카테고리 조건이 없습니다. */
-function getCategoryId(filter: PlaceFilter) {
+/** 카테고리 칩은 서버에 category_id 로 보냅니다. 전체(null)는 카테고리 조건이 없습니다. */
+function getCategoryId(filter: PlaceCategoryFilter) {
   return (
     PLACE_CATEGORIES.find(category => category.code === filter)?.id ?? null
   );
-}
-
-/** 북마크 칩만 받은 목록에서 거릅니다. 카테고리는 서버가 이미 걸렀습니다. */
-function matchesFilter(place: TripPlaceSummary, filter: PlaceFilter) {
-  if (filter === 'BOOKMARK') return place.is_bookmarked;
-  return true;
 }
 
 const styles = StyleSheet.create({
@@ -362,8 +351,6 @@ const styles = StyleSheet.create({
     borderRadius: Radius.pill,
     backgroundColor: Colors.surface,
   },
-  region: { flexDirection: 'row', alignItems: 'center', gap: Spacing.xs },
-  regionLabel: { fontSize: FontSize.body, color: Colors.black },
   searchInput: {
     flex: 1,
     minWidth: 0,
