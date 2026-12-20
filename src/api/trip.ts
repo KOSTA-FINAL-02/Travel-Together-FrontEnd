@@ -29,6 +29,18 @@ export function updateTrip(tripId: string, body: UpdateTripRequest) {
   });
 }
 
+/** 여행에서 나갑니다. 방장은 나갈 수 없습니다. */
+export function leaveTrip(tripId: string) {
+  return request<null>(`/trips/${tripId}/members/me`, { method: 'DELETE' });
+}
+
+/** 방장이 구성원을 내보냅니다. */
+export function kickTripMember(tripId: string, memberId: number) {
+  return request<null>(`/trips/${tripId}/members/${memberId}`, {
+    method: 'DELETE',
+  });
+}
+
 export function getAvailableDates(tripId: string, signal?: AbortSignal) {
   return request<GetAvailableDatesResponse>(
     `/trips/${tripId}/available-dates`,

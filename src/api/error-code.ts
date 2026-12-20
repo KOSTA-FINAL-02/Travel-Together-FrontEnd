@@ -7,6 +7,12 @@ export const ErrorCode = {
   LOGIN_FAILED: 40100,
   /** 토큰이 없거나 만료·변조됨 */
   UNAUTHORIZED: 40101,
+  /** 방장은 여행에서 나갈 수 없음 */
+  HOST_CANNOT_LEAVE: 40301,
+  /** 방장만 구성원을 내보낼 수 있음 */
+  GUEST_CANNOT_KICK: 40302,
+  /** 여행에 참여 중인 구성원이 아님(이미 나갔거나 내보내짐) */
+  TRIP_MEMBER_NOT_FOUND: 40404,
   /** 장소가 없음 */
   PLACE_NOT_FOUND: 40405,
   /** 북마크가 없음(이미 해제됐거나 다른 여행의 북마크) */

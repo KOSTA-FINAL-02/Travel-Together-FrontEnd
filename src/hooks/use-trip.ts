@@ -5,6 +5,8 @@ import {
   getAvailableDates,
   getTrip,
   getTrips,
+  kickTripMember,
+  leaveTrip,
   updateAvailableDates,
   updateTrip,
 } from '@/api/trip';
@@ -46,6 +48,31 @@ export function useUpdateTrip(tripId: string) {
   return useMutation({
     mutationFn: (body: UpdateTripRequest) => updateTrip(tripId, body),
     onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['trip', tripId] }),
+        queryClient.invalidateQueries({ queryKey: TRIP_LIST_KEY }),
+      ]),
+  });
+}
+
+/** 여행에서 나갑니다. 성공하면 내 여행 목록을 다시 받습니다. */
+export function useLeaveTrip(tripId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: () => leaveTrip(tripId),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: TRIP_LIST_KEY }),
+  });
+}
+
+/** 방장이 구성원을 내보냅니다. 성공하면 여행 정보를 다시 받습니다. */
+export function useKickTripMember(tripId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (memberId: number) => kickTripMember(tripId, memberId),
+    // 이미 나간 사람이어도(40404) 목록이 옛 값이므로 성공·실패 모두 다시 받습니다.
+    onSettled: () =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: ['trip', tripId] }),
         queryClient.invalidateQueries({ queryKey: TRIP_LIST_KEY }),
