@@ -114,3 +114,27 @@ export type GetBookmarksResponse = GetBookmarkResponse[];
 export type CreateBookmarkRequest = {
   place_id: number;
 };
+
+/** 내가 고른 리뷰 칩 */
+export type MyReviewChip = {
+  review_chip_id: number;
+  code: string;
+  label: string;
+};
+
+/** 내 리뷰 한 건. 마이페이지의 후기 탭에서 씁니다. */
+export type MyReview = {
+  review_id: number;
+  place_id: number;
+  place_name: string;
+  category_id: number;
+  /** 장소의 대분류 이름 */
+  category_name: string;
+  content: string;
+  /** ISO 날짜시간 */
+  created_at: string;
+  updated_at: string;
+  review_chips: MyReviewChip[];
+};
+
+export type GetMyReviewsResponse = MyReview[];

@@ -12,6 +12,7 @@ import {
   createBookmark,
   deleteBookmark,
   getBookmarks,
+  getMyReviews,
   getPlace,
   getPlaces,
   getRegions,
@@ -51,6 +52,16 @@ export function useTripPlaces(
     enabled: isLoggedIn && Number.isInteger(tripId),
     // 검색어를 바꿔 다시 받는 동안 이전 목록을 그대로 보여 줍니다.
     placeholderData: keepPreviousData,
+  });
+}
+
+/** 내가 쓴 리뷰. 로그인한 사람만 조회합니다. */
+export function useMyReviews() {
+  const isLoggedIn = useAuthStore(state => state.accessToken !== null);
+  return useQuery({
+    queryKey: ['place', 'review', 'me'],
+    queryFn: ({ signal }) => getMyReviews(signal),
+    enabled: isLoggedIn,
   });
 }
 
