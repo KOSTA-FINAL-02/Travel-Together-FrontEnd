@@ -184,6 +184,7 @@ export default function PlaceScreen() {
       <ScrollView>
         <View style={styles.mapArea}>
           <PlaceMap
+            showRoute={false}
             places={[
               {
                 id: String(place.place_id),
