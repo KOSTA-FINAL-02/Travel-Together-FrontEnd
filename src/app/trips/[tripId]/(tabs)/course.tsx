@@ -1,20 +1,15 @@
 import {
   Link,
   router,
+  useFocusEffect,
   useLocalSearchParams,
-  usePreventRemove,
 } from 'expo-router';
 import { Moon, Sun, Sunrise } from 'lucide-react-native';
-import { useState } from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  SectionList,
-  StyleSheet,
-  View,
-} from 'react-native';
+import { useCallback, useReducer, useRef, useState } from 'react';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import ReorderableList from 'react-native-reorderable-list';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { scheduleOnRN } from 'react-native-worklets';
 
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
@@ -22,7 +17,6 @@ import {
   BookmarkPanel,
   type BookmarkRow,
 } from '@/components/course/bookmark-panel';
-import { CourseEditItem } from '@/components/course/course-edit-item';
 import { CoursePlaceItem } from '@/components/course/course-place-item';
 import { PanelHeader } from '@/components/course/panel-header';
 import {
@@ -32,40 +26,23 @@ import {
 } from '@/components/course/day-chip-list';
 import { DayPickerSheet } from '@/components/day-picker-sheet';
 import { type MapPlace, PlaceMap } from '@/components/place-map';
+import { getCategoryLabel } from '@/constants/category';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 import {
+  type CourseRow,
   getCourseDays,
+  getCoursePlaceKey,
+  getMoveTarget,
+  toCourseRows,
   useAddCoursePlaces,
-  useIsAddingCoursePlaces,
   useCourses,
-  useRefetchCourses,
-  useUpdateCourse,
+  useDeleteCoursePlace,
+  useIsUpdatingCourse,
+  useMoveCoursePlace,
 } from '@/hooks/use-course';
-import {
-  confirmLeaveCourseDraft,
-  COURSE_SECTIONS,
-  isCurrentEditSession,
-  type DraftPlace,
-  type EditRow,
-  isDraftChanged,
-  toDraftPlace,
-  toEditRows,
-  toUpdateCourseRequest,
-  useCourseDraft,
-} from '@/hooks/use-course-draft';
 import { usePlaces } from '@/hooks/use-place';
-import type { Course, CourseSection } from '@/types/course';
+import type { Course, CoursePlace, CourseSection } from '@/types/course';
 import type { Place } from '@/types/place';
-
-/** 목록의 한 줄: 장소와 하루 전체 번호(지도 마커 번호와 같음). 삭제 표시된 장소는 번호가 없습니다. */
-type PlaceRow = DraftPlace & { order: number | null };
-
-/** SectionList 에 넘기는 구간 하나 */
-type PlaceSection = {
-  section: CourseSection;
-  title: string;
-  data: PlaceRow[];
-};
 
 /** 구간 이름. 장소가 없어도 세 구간을 모두 보여 줍니다. */
 const SECTION_TITLES: Record<CourseSection, string> = {
@@ -82,22 +59,12 @@ const SECTION_ICONS: Record<CourseSection, typeof Sun> = {
 
 export default function CourseScreen() {
   const { tripId } = useLocalSearchParams<{ tripId: string }>();
-  const {
-    data: courses,
-    isPending,
-    // 조회 중이거나, 받아 둔 목록은 있지만 마지막 조회가 실패했으면 최신 version 을 모릅니다.
-    isFetching: isFetchingCourses,
-    isRefetchError: isCoursesRefetchError,
-    refetch,
-  } = useCourses(Number(tripId));
-  const { draft, startEditing, toggleDeleted, movePlace, stopEditing } =
-    useCourseDraft(Number(tripId));
-  const { mutate: saveCourse, isPending: isSaving } = useUpdateCourse(
-    Number(tripId),
-  );
-  const refetchCourses = useRefetchCourses(Number(tripId));
+  const { data: courses, isPending, refetch } = useCourses(Number(tripId));
   const [selectedTab, setSelectedTab] = useState<CourseTab>(1);
+  // 지도 마커나 장소 카드를 눌러 강조한 장소(카드·마커 키)
   const [pressedPlaceKey, setPressedPlaceKey] = useState<string | null>(null);
+  // 휴지통을 한 번 눌러 [삭제] 버튼이 나온 카드. 한 번에 하나만 둡니다.
+  const [deleteReadyKey, setDeleteReadyKey] = useState<string | null>(null);
   // 북마크는 장소 도메인 값입니다. (API 가 생기기 전까지 usePlaces 는 목 데이터)
   const { places: allPlaces, toggleBookmark } = usePlaces();
   // 북마크 칩을 보는 동안 핀을 눌러 북마크를 푼 장소. 실수로 눌러도 다시 누를 수 있게
@@ -106,29 +73,28 @@ export default function CourseScreen() {
   // 북마크 줄의 [일정 추가]를 눌러 담을 일차를 고르는 중인 장소
   const [pickingPlace, setPickingPlace] = useState<Place | null>(null);
   const { mutate: addCoursePlaces } = useAddCoursePlaces(Number(tripId));
-  // 다른 화면(장소 상세 등)에서 담는 중이어도 막습니다.
-  const isAddingPlace = useIsAddingCoursePlaces(Number(tripId));
-  // [일정 수정]은 담는 중이 아니고, 최신 코스를 받아 둔 상태(조회 중·조회 실패가 아님)에서만 시작합니다.
-  const canStartEditing =
-    !isAddingPlace && !isFetchingCourses && !isCoursesRefetchError;
-  // [다시 불러오기]를 기다리는 수정 회차. 회차로 기억해야, 기다리는 사이
-  // 나갔다 와서 새로 시작한 초안은 잠기지 않습니다.
-  const [reloadingSessionId, setReloadingSessionId] = useState<number | null>(
-    null,
+  const deleteMutation = useDeleteCoursePlace(Number(tripId));
+  const moveMutation = useMoveCoursePlace(Number(tripId));
+  // 이 여행의 코스를 바꾸는 중(다른 화면의 담기 포함)이면 다른 동작을 막습니다.
+  // 응답을 받기 전에 옛 목록을 보고 다음 동작을 보내지 않게 합니다.
+  const isUpdating = useIsUpdatingCourse(Number(tripId));
+  // 놓은 자리가 순서를 바꾸지 않을 때(예: 아침 1번째를 아침 제목 위에 놓음) 목록을 원래대로 다시 그리는 번호.
+  // 드래그 목록은 놓은 모양을 그대로 둔 채 새 data 를 기다리므로, 보낼 것이 없어도 한 번 다시 그려야 합니다.
+  const [dropResetCount, resetDrop] = useReducer(
+    (count: number) => count + 1,
+    0,
   );
-  const isReloading = draft !== null && draft.sessionId === reloadingSessionId;
-  // 저장 중이거나 다시 불러오는 중에는 초안을 고치지 못하게 잠급니다.
-  // (다시 불러오기가 성공하면 초안을 버리므로, 그 사이 고친 내용까지 사라지지 않게)
-  const isBusy = isSaving || isReloading;
+  // 끌기를 시작한 일차와 그때의 장소 목록. 놓을 때 이 값으로 옮길 장소와 자리를 계산합니다.
+  // 끄는 중이나 손을 뗀 직후(카드가 제자리로 미끄러지는 동안)에 칩으로 일차를 바꿔도
+  // 다른 일차의 장소를 옮기지 않게 합니다. 화면 표시에는 쓰지 않으므로 ref 에 둡니다.
+  const dragStartRef = useRef<{
+    courseId: number;
+    places: CoursePlace[];
+  } | null>(null);
 
-  // 저장하지 않은 변경이 있으면 뒤로 가기(헤더 버튼, 안드로이드 뒤로, iOS 밀기)를 막고 묻습니다.
-  // 저장 중이면 기다려 달라고만 안내합니다. [나가기]를 누르면 초안을 버리고 멈춰 두었던 뒤로 가기를 이어서 실행합니다.
-  // 탭 이동은 여행 탭 바((tabs)/_layout.tsx)가 같은 경고로 막습니다.
+  // 다른 화면·탭으로 가면 [삭제] 버튼을 접습니다. 돌아왔을 때 남아 있다가 실수로 눌리지 않게.
   // 훅이라 아래의 조기 return 보다 위에 둡니다.
-  const hasUnsavedChanges = draft !== null && isDraftChanged(draft);
-  usePreventRemove(hasUnsavedChanges, ({ repeat }) => {
-    confirmLeaveCourseDraft(Number(tripId), repeat);
-  });
+  useFocusEffect(useCallback(() => () => setDeleteReadyKey(null), []));
 
   if (isPending) {
     return (
@@ -139,7 +105,7 @@ export default function CourseScreen() {
   }
 
   // 처음 불러오기에 실패해 보여 줄 데이터가 없을 때만 에러 화면을 띄웁니다.
-  // 이미 받은 목록이 있으면 다시 조회에 실패해도 그 목록(과 수정 중인 초안)을 계속 보여 줍니다.
+  // 이미 받은 목록이 있으면 다시 조회에 실패해도 그 목록을 계속 보여 줍니다.
   if (courses === undefined) {
     return (
       <View style={styles.center}>
@@ -157,29 +123,24 @@ export default function CourseScreen() {
     );
   }
 
-  const isEditing = draft !== null;
-  // 고른 일차가 없으면(다시 불러온 뒤 사라진 경우 등) 첫 일차를 보여 줍니다.
+  // 고른 일차가 없으면 첫 일차를 보여 줍니다.
   const selectedCourse =
     selectedTab === 'BOOKMARK'
       ? null
       : (courses.find(course => course.day === selectedTab) ?? courses[0]);
 
-  // 수정 중이면 초안을, 아니면 서버 데이터를 같은 모양(DraftPlace)으로 바꿔 씁니다.
-  // 둘 다 아침 → 점심 → 저녁 순으로 정렬되어 있습니다.
-  const places =
-    draft?.places ?? selectedCourse?.places.map(toDraftPlace) ?? [];
-  const rows = numberPlaces(places);
-  const sections: PlaceSection[] = COURSE_SECTIONS.map(section => ({
-    section,
-    title: SECTION_TITLES[section],
-    data: rows.filter(row => row.section === section),
-  }));
+  // 응답을 기다리는 동안에는 보낸 동작의 결과를 미리 보여 줍니다. (캐시는 서버 값 그대로)
+  // 실패하면 미리 보기가 사라지고 서버 목록으로 돌아갑니다.
+  const places = selectedCourse === null ? [] : getShownPlaces(selectedCourse);
+  const rows = toCourseRows(places);
+  const lastPlaceKey =
+    places.length === 0 ? null : getCoursePlaceKey(places[places.length - 1]);
   const bookmarkRows: BookmarkRow[] = allPlaces
     .filter(
       place => place.is_bookmarked || unpinnedPlaceIds.includes(place.place_id),
     )
     .map(place => ({ place, days: getCourseDays(courses, place.place_id) }));
-  // 지도는 삭제 표시되지 않은 장소만 번호 순으로 그립니다. 수정 중에는 초안을 바로 따라갑니다.
+  // 지도는 일차 장소를 번호 순으로 그립니다.
   // 북마크 칩이면 북마크 장소를 번호·경로 없이 그립니다.
   const mapPlaces: MapPlace[] =
     selectedTab === 'BOOKMARK'
@@ -192,26 +153,39 @@ export default function CourseScreen() {
           // 북마크를 푼 장소는 줄처럼 마커도 남기되 회색으로 구분합니다.
           isMuted: !place.is_bookmarked,
         }))
-      : rows.flatMap(row =>
-          row.order === null
-            ? []
-            : [
-                {
-                  id: row.key,
-                  order: row.order,
-                  name: row.place.place_name,
-                  latitude: row.place.y,
-                  longitude: row.place.x,
-                },
-              ],
-        );
+      : places.map((place, index) => ({
+          id: getCoursePlaceKey(place),
+          order: index + 1,
+          name: place.place.place_name,
+          latitude: place.place.y,
+          longitude: place.place.x,
+        }));
+
+  /** 고른 일차의 장소들. 그 일차에 보낸 삭제·옮기기를 기다리는 중이면 그 결과를 미리 반영합니다. */
+  function getShownPlaces(course: Course): CoursePlace[] {
+    const deleting = deleteMutation.isPending ? deleteMutation.variables : null;
+    if (deleting?.courseId === course.course_id) {
+      return course.places.filter(
+        item => item.course_place_id !== deleting.coursePlaceId,
+      );
+    }
+    const moving = moveMutation.isPending ? moveMutation.variables : null;
+    if (moving?.courseId === course.course_id) return moving.preview;
+    return course.places;
+  }
 
   function handleSelectTab(tab: CourseTab) {
     setSelectedTab(tab);
     // 다른 날의 장소가 강조된 채로 남지 않게 지웁니다.
     setPressedPlaceKey(null);
+    setDeleteReadyKey(null);
     // 북마크를 푼 장소는 다음에 북마크 칩을 고를 때 목록에서 빠집니다.
     setUnpinnedPlaceIds([]);
+  }
+
+  function handleMarkerPress(key: string) {
+    setPressedPlaceKey(key);
+    setDeleteReadyKey(null);
   }
 
   function handleToggleBookmark(placeId: number) {
@@ -234,140 +208,122 @@ export default function CourseScreen() {
   function handlePickDay(place: Place, day: number) {
     setPickingPlace(null);
     const course = courses?.find(item => item.day === day);
-    // 담는 중에 한 번 더 눌려도 두 번 담기지 않게 합니다.
-    if (course === undefined || isAddingPlace) return;
-    addCoursePlaces(
-      { courseId: course.course_id, placeIds: [place.place_id] },
-      {
-        onError: () =>
-          Alert.alert('일정에 담지 못했어요', '잠시 후 다시 시도해 주세요.'),
-      },
-    );
+    // 다른 동작을 처리하는 중이면 담지 않습니다. (두 번 담기·옛 목록 기준 동작 방지)
+    if (course === undefined || isUpdating) return;
+    // 실패 안내는 훅이 띄웁니다(화면을 떠나도 뜨도록).
+    addCoursePlaces({
+      courseId: course.course_id,
+      placeIds: [place.place_id],
+      day,
+      placeNames: [place.place_name],
+    });
   }
 
-  function handlePressPlace(placeId: number) {
+  /** 장소 상세 열기. 북마크에서 열면 상세에 [일정 추가](일차 고르기)가 있고, 일차에서 열면 없습니다. */
+  function openPlace(placeId: number, isFromBookmark: boolean) {
     router.push({
       pathname: '/places/[placeId]',
       params: {
         placeId: String(placeId),
         tripId,
-        // 북마크에서 열면 장소 상세에 [일정 추가](일차 고르기)가 있고, 일차 탭에서 열면 없습니다.
-        ...(selectedCourse === null && { from: 'bookmark' }),
+        ...(isFromBookmark && { from: 'bookmark' }),
       },
     });
   }
 
-  /** 수정 모드 완료 버튼의 글자 */
-  function getFinishTitle() {
-    if (isSaving) return '저장 중…';
-    if (isReloading) return '불러오는 중…';
-    return '완료';
+  /** 카드 짧게 누르기: 지도에서 그 장소를 강조합니다. (마커를 누르면 카드가 강조되는 것의 반대) */
+  function handlePressCard(key: string) {
+    setPressedPlaceKey(key);
+    setDeleteReadyKey(null);
   }
 
-  function handleStartEditing(course: Course) {
-    // 장소를 담는 중이거나 최신 코스를 아직 못 받았으면, 옛 version 으로 초안이 시작돼
-    // 저장이 충돌로 거절되고 고친 내용이 사라집니다. 최신 코스를 받은 뒤에 시작합니다.
-    if (!canStartEditing) return;
-    if (!startEditing(course)) {
-      Alert.alert(
-        '다른 화면에서 수정 중이에요',
-        '그 화면에서 저장하거나 나간 뒤 다시 시도해 주세요.',
-      );
-    }
+  /** 휴지통: 그 카드만 [삭제] 버튼으로 바꿉니다. 다른 카드의 [삭제]는 접힙니다. */
+  function handlePressTrash(key: string) {
+    setDeleteReadyKey(key);
   }
 
-  function handleFinishEditing() {
-    if (draft === null) return;
+  /** [삭제]: 바로 삭제를 보냅니다. */
+  function handleConfirmDelete(course: Course, coursePlace: CoursePlace) {
+    setDeleteReadyKey(null);
+    if (isUpdating) return;
+    // 실패 안내는 훅이 띄웁니다(화면을 떠나도 뜨도록).
+    deleteMutation.mutate({
+      courseId: course.course_id,
+      coursePlaceId: coursePlace.course_place_id,
+      day: course.day,
+      placeName: coursePlace.place.place_name,
+    });
+  }
 
-    // 바뀐 게 없으면 저장하지 않습니다. (괜히 version 이 올라 다른 멤버가 충돌을 겪지 않게)
-    if (!isDraftChanged(draft)) {
-      stopEditing();
+  /**
+   * 끌기가 시작됐을 때(라이브러리가 받아들인 때만): 지금 보는 일차와 목록을 기억하고 [삭제] 버튼을 접습니다.
+   * 제자리에 놓으면 onReorder 가 불리지 않아 기록이 남지만, 다음 onReorder 는 반드시
+   * 받아들여진 새 끌기 뒤에만 오고 그때 기록을 덮어쓰므로 남은 기록이 쓰이지 않습니다.
+   */
+  function handleDragStart() {
+    if (selectedCourse === null) return;
+    dragStartRef.current = { courseId: selectedCourse.course_id, places };
+    setDeleteReadyKey(null);
+  }
+
+  /**
+   * 드래그로 놓았을 때: 놓은 자리(구간·순번)로 바로 옮기기를 보냅니다.
+   * 제자리이거나, 끄는 사이 일차를 바꿨으면 보내지 않고 목록을 원래대로 그립니다.
+   * (from·to 는 끌기 시작한 일차의 목록 기준이라, 다른 일차를 보는 중이면 놓은 자리를 알 수 없습니다)
+   */
+  function handleReorder(from: number, to: number) {
+    const dragStart = dragStartRef.current;
+    dragStartRef.current = null;
+    const isSameCourse =
+      dragStart !== null && dragStart.courseId === selectedCourse?.course_id;
+    const target =
+      isUpdating || !isSameCourse || dragStart === null
+        ? null
+        : getMoveTarget(dragStart.places, from, to);
+    const movingPlace = dragStart?.places.find(
+      item => item.course_place_id === target?.coursePlaceId,
+    );
+    if (
+      dragStart === null ||
+      target === null ||
+      selectedCourse === null ||
+      movingPlace === undefined
+    ) {
+      resetDrop();
       return;
     }
-
-    saveCourse(
-      { courseId: draft.courseId, body: toUpdateCourseRequest(draft) },
-      {
-        // 서버 쓰기(PUT)가 끝나면 불립니다. 다시 조회는 기다리지 않습니다.
-        onSuccess: result => {
-          if (result.type === 'SAVED') {
-            stopEditing();
-            return;
-          }
-          // 충돌: 고친 내용은 저장할 수 없으니 최신 목록을 받아 옵니다.
-          // 받는 동안 편집은 잠기지만, 나가기·탭 이동은 막지 않습니다.
-          void handleReload(draft.sessionId);
-        },
-        // 그 밖의 실패는 초안을 남겨 두고 다시 완료를 누를 수 있게 합니다.
-        onError: () =>
-          Alert.alert('저장하지 못했어요', '잠시 후 다시 시도해 주세요.'),
-      },
-    );
+    // 실패 안내는 훅이 띄웁니다(화면을 떠나도 뜨도록).
+    moveMutation.mutate({
+      courseId: dragStart.courseId,
+      ...target,
+      day: selectedCourse.day,
+      placeName: movingPlace.place.place_name,
+    });
   }
 
-  /** 충돌 뒤 최신 일정을 받았을 때: 초안은 버리고 다른 멤버가 저장한 최신 일정을 보여 줍니다. */
-  function showLatestLoaded() {
-    Alert.alert(
-      '다른 멤버가 먼저 수정했어요',
-      '최신 일정을 불러왔어요. 다시 수정해 주세요.',
-    );
-    stopEditing();
-  }
-
-  /**
-   * 충돌 뒤 최신 일정을 못 받았을 때.
-   * 고친 내용은 옛 version 이라 저장할 수 없으므로 그렇게 안내하고, 다시 불러오기만 제안합니다.
-   * [닫기]를 누르면 고친 내용을 볼 수 있게 초안을 남깁니다.
-   */
-  function showReloadFailed(sessionId: number) {
-    Alert.alert(
-      '다른 멤버가 먼저 수정했어요',
-      '최신 일정을 불러오지 못했어요. 지금 고친 내용은 저장할 수 없어요.',
-      [
-        { text: '닫기', style: 'cancel' },
-        {
-          text: '다시 불러오기',
-          onPress: () => void handleReload(sessionId),
-        },
-      ],
-    );
-  }
-
-  /**
-   * 조회만 다시 합니다. sessionId 는 안내 창을 띄웠을 때의 수정 회차입니다.
-   * 기다리는 사이 초안을 버렸거나 새로 수정을 시작했으면, 옛 조회 결과로는 아무것도 하지 않습니다.
-   * (최신 목록을 받은 것이 지금 수정 중인 초안을 지울 이유는 아니므로)
-   */
-  async function handleReload(sessionId: number) {
-    setReloadingSessionId(sessionId);
-    let isLoaded: boolean;
-    try {
-      isLoaded = await refetchCourses();
-    } finally {
-      // 성공·실패와 관계없이 잠금을 풉니다.
-      setReloadingSessionId(null);
-    }
-    if (!isCurrentEditSession(Number(tripId), sessionId)) return;
-    if (isLoaded) {
-      showLatestLoaded();
-    } else {
-      showReloadFailed(sessionId);
-    }
-  }
-
-  /** 수정 목록의 한 줄: 구간 제목, 빈 구간 안내, 장소 카드 */
-  function renderEditRow(row: EditRow) {
+  /** 일차 목록의 한 줄: 구간 제목, 빈 구간 안내, 장소 카드 */
+  function renderRow(course: Course, row: CourseRow) {
     if (row.type === 'HEADER') return <SectionHeader section={row.section} />;
     if (row.type === 'EMPTY') {
       return <AppText style={styles.emptySection}>장소가 없어요.</AppText>;
     }
+    const { place } = row;
     return (
-      <CourseEditItem
-        name={row.place.place.place_name}
-        detail={row.place.place.detail}
-        isDeleted={row.place.isDeleted}
-        isDisabled={isBusy}
-        onToggleDelete={() => toggleDeleted(row.key)}
+      <CoursePlaceItem
+        order={places.indexOf(place) + 1}
+        name={place.place.place_name}
+        categoryLabel={getCategoryLabel(place.place.category_name)}
+        isHighlighted={row.key === pressedPlaceKey}
+        isDeleteReady={row.key === deleteReadyKey}
+        isDisabled={isUpdating}
+        hasConnector={row.key !== lastPlaceKey}
+        onPress={() => handlePressCard(row.key)}
+        onLongPress={() => {
+          setDeleteReadyKey(null);
+          openPlace(place.place.place_id, false);
+        }}
+        onPressTrash={() => handlePressTrash(row.key)}
+        onConfirmDelete={() => handleConfirmDelete(course, place)}
       />
     );
   }
@@ -379,22 +335,18 @@ export default function CourseScreen() {
           places={mapPlaces}
           showRoute={selectedTab !== 'BOOKMARK'}
           // 칩 줄이 지도 위쪽을 덮으므로, 마커가 그 밑에 깔려 눌리지 않는 일이 없게 띄웁니다.
-          // 수정 중에는 칩을 숨기므로 기본 거리를 씁니다.
-          topInset={isEditing ? undefined : CHIP_ROW_HEIGHT + Spacing.lg}
-          // 누른 마커는 노란색으로, 목록의 그 줄은 하늘색으로 강조합니다.
+          topInset={CHIP_ROW_HEIGHT + Spacing.lg}
+          // 누른 마커는 노란색으로, 목록의 그 카드는 하늘색으로 강조합니다.
           selectedIds={pressedPlaceKey === null ? [] : [pressedPlaceKey]}
-          onMarkerPress={setPressedPlaceKey}
+          onMarkerPress={handleMarkerPress}
         />
-        {/* 수정 중에는 다른 날로 옮겨 가지 않도록 칩을 숨깁니다. (피그마 후보1) */}
-        {!isEditing && (
-          <View style={styles.chipOverlay}>
-            <DayChipList
-              courses={courses}
-              selectedTab={selectedCourse?.day ?? 'BOOKMARK'}
-              onSelect={handleSelectTab}
-            />
-          </View>
-        )}
+        <View style={styles.chipOverlay}>
+          <DayChipList
+            courses={courses}
+            selectedTab={selectedCourse?.day ?? 'BOOKMARK'}
+            onSelect={handleSelectTab}
+          />
+        </View>
       </View>
 
       {/* 아래쪽만 안전 영역을 피합니다. (안드로이드 하단 바, 아이폰 홈 인디케이터) */}
@@ -406,55 +358,14 @@ export default function CourseScreen() {
             highlightedPlaceId={
               pressedPlaceKey === null ? null : Number(pressedPlaceKey)
             }
-            isAddingPlace={isAddingPlace}
-            onPressPlace={handlePressPlace}
+            isUpdatingCourse={isUpdating}
+            onPressPlace={placeId => openPlace(placeId, true)}
             onAddPlace={setPickingPlace}
             onToggleBookmark={handleToggleBookmark}
             onPressAddPlace={handlePressAddPlace}
           />
-        ) : !isEditing && selectedCourse.places.length === 0 ? (
-          <>
-            {/* [일정 추가]는 장소가 있는 일차와 같은 자리·같은 모양으로 둡니다. */}
-            <PanelHeader title={`${selectedCourse.day}일차`}>
-              <Link
-                href={{
-                  pathname: '/trips/[tripId]/course/add',
-                  params: { tripId, day: String(selectedCourse.day) },
-                }}
-                asChild
-              >
-                <Button title="일정 추가" variant="secondary" />
-              </Link>
-            </PanelHeader>
-            <View style={styles.panelBody}>
-              <AppText style={styles.message}>추가된 장소가 없어요.</AppText>
-            </View>
-          </>
-        ) : draft !== null ? (
-          // 수정 모드: 제목 줄은 고정, 구간 제목까지 한 줄로 펼친 드래그 목록만 스크롤
-          <>
-            {/* [일정 추가]는 보기 모드에만 둡니다. 추가는 서버에 바로 담겨 version 이 오르므로,
-                수정 중에 담으면 초안이 옛 version 이 되어 [완료]가 충돌로 거절되고 고친 내용이 사라집니다.
-                (실시간 공동 편집(2-8)에서 수정 모드가 없어지면 이 구분도 없어집니다) */}
-            <PanelHeader title={`${selectedCourse.day}일차`}>
-              <Button
-                title={getFinishTitle()}
-                disabled={isBusy}
-                onPress={handleFinishEditing}
-              />
-            </PanelHeader>
-            <ReorderableList
-              style={styles.list}
-              data={toEditRows(draft.places)}
-              keyExtractor={row => row.key}
-              onReorder={({ from, to }) => movePlace(from, to)}
-              dragEnabled={!isBusy}
-              contentContainerStyle={styles.listContent}
-              renderItem={({ item }) => renderEditRow(item)}
-            />
-          </>
         ) : (
-          // 보기 모드: 제목 줄은 고정, 아침·점심·저녁 구간과 장소 줄만 스크롤
+          // 제목 줄은 고정, 구간 제목까지 한 줄로 펼친 드래그 목록만 스크롤
           <>
             <PanelHeader title={`${selectedCourse.day}일차`}>
               <Link
@@ -464,45 +375,41 @@ export default function CourseScreen() {
                 }}
                 asChild
               >
-                <Button title="일정 추가" variant="secondary" />
+                <Button title="일정 추가" size="sm" />
               </Link>
-              {isCoursesRefetchError && !isFetchingCourses ? (
-                // 최신 코스를 받지 못했으면 수정 대신 다시 불러오기를 보입니다.
-                <Button title="다시 불러오기" onPress={() => void refetch()} />
-              ) : (
-                <Button
-                  title={isFetchingCourses ? '불러오는 중…' : '일정 수정'}
-                  disabled={!canStartEditing}
-                  onPress={() => handleStartEditing(selectedCourse)}
-                />
-              )}
             </PanelHeader>
-            <SectionList
-              style={styles.list}
-              sections={sections}
-              keyExtractor={row => row.key}
-              stickySectionHeadersEnabled={false}
-              contentContainerStyle={styles.listContent}
-              renderSectionHeader={({ section }) => (
-                <SectionHeader section={section.section} />
-              )}
-              renderSectionFooter={({ section }) =>
-                section.data.length === 0 ? (
-                  <AppText style={styles.emptySection}>장소가 없어요.</AppText>
-                ) : null
-              }
-              renderItem={({ item }) =>
-                item.order === null ? null : (
-                  <CoursePlaceItem
-                    order={item.order}
-                    name={item.place.place_name}
-                    detail={item.place.detail}
-                    isHighlighted={item.key === pressedPlaceKey}
-                    onPress={() => handlePressPlace(item.place.place_id)}
-                  />
-                )
-              }
-            />
+            {places.length === 0 ? (
+              <View style={styles.panelBody}>
+                <AppText style={styles.message}>추가된 장소가 없어요.</AppText>
+              </View>
+            ) : (
+              <ReorderableList
+                style={styles.list}
+                data={rows}
+                keyExtractor={row => row.key}
+                // 바뀌면 줄을 다시 그립니다(보낼 것이 없는 드롭 뒤 원래 자리로 되돌리기).
+                extraData={dropResetCount}
+                onReorder={({ from, to }) => handleReorder(from, to)}
+                // 라이브러리가 끌기를 받아들였을 때만 불립니다(화면 스레드의 worklet).
+                // 직전 카드가 제자리로 돌아가는 동안 손잡이를 눌러도 불리지 않습니다.
+                onDragStart={() => {
+                  'worklet';
+                  scheduleOnRN(handleDragStart);
+                }}
+                dragEnabled={!isUpdating}
+                // 끌고 있는 카드를 알려 줘야 그 카드의 점선을 숨길 수 있습니다(useIsActive).
+                shouldUpdateActiveItem
+                // 스크롤하면 [삭제] 버튼을 접습니다.
+                onScrollBeginDrag={() => setDeleteReadyKey(null)}
+                contentContainerStyle={styles.listContent}
+                renderItem={({ item }) => renderRow(selectedCourse, item)}
+                ListFooterComponent={
+                  <AppText style={styles.hint}>
+                    장소를 길게 누르면 상세 정보를 볼 수 있어요.
+                  </AppText>
+                }
+              />
+            )}
           </>
         )}
       </SafeAreaView>
@@ -522,21 +429,9 @@ export default function CourseScreen() {
   );
 }
 
-/** 삭제 표시되지 않은 장소에만 1, 2, 3… 번호를 붙입니다. */
-function numberPlaces(places: DraftPlace[]): PlaceRow[] {
-  let order = 0;
-  return places.map(place => {
-    if (place.isDeleted) {
-      return { ...place, order: null };
-    }
-    order += 1;
-    return { ...place, order };
-  });
-}
-
 type SectionHeaderProps = { section: CourseSection };
 
-/** 구간 제목 한 줄: 아이콘, 이름, 가로선. 보기·수정 목록이 같이 씁니다. */
+/** 구간 제목 한 줄: 아이콘, 이름, 가로선 */
 function SectionHeader({ section }: SectionHeaderProps) {
   const SectionIcon = SECTION_ICONS[section];
   return (
@@ -579,14 +474,21 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.sm,
-    marginTop: Spacing.md,
-    marginBottom: Spacing.xs,
+    // 점심·저녁 제목 위에는 앞 카드의 점선이 있어 간격을 좁게 둡니다. 아침도 같게 맞춥니다.
+    marginTop: Spacing.xs / 2,
+    // 제목과 첫 카드 사이 간격은 카드의 위 여백(Spacing.xs)이 맡습니다.
   },
   sectionTitle: { fontSize: FontSize.body, color: Colors.text },
   sectionLine: {
     flex: 1,
     height: StyleSheet.hairlineWidth,
     backgroundColor: Colors.border,
+  },
+  hint: {
+    fontSize: FontSize.sm,
+    color: Colors.textSecondary,
+    textAlign: 'center',
+    paddingTop: Spacing.md,
   },
   emptySection: {
     fontSize: FontSize.sm,

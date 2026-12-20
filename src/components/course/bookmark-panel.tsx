@@ -18,8 +18,8 @@ type BookmarkPanelProps = {
   rows: BookmarkRow[];
   /** 지도에서 마커를 누른 장소 */
   highlightedPlaceId: number | null;
-  /** 장소를 일차에 담는 중이면 true. 줄의 [일정 추가]를 모두 막습니다. */
-  isAddingPlace: boolean;
+  /** 이 여행의 코스를 바꾸는 중(담기·삭제·옮기기)이면 true. 줄의 [일정 추가]를 모두 막습니다. */
+  isUpdatingCourse: boolean;
   onPressPlace: (placeId: number) => void;
   /** 줄의 [일정 추가]: 담을 일차를 고르는 창을 엽니다. */
   onAddPlace: (place: Place) => void;
@@ -35,7 +35,7 @@ type BookmarkPanelProps = {
 export function BookmarkPanel({
   rows,
   highlightedPlaceId,
-  isAddingPlace,
+  isUpdatingCourse,
   onPressPlace,
   onAddPlace,
   onToggleBookmark,
@@ -44,14 +44,14 @@ export function BookmarkPanel({
   return (
     <View style={styles.panel}>
       <PanelHeader title="북마크">
-        <Button title="장소 추가" onPress={onPressAddPlace} />
+        <Button title="장소 추가" size="sm" onPress={onPressAddPlace} />
       </PanelHeader>
       <FlatList
         style={styles.list}
         data={rows}
         keyExtractor={row => String(row.place.place_id)}
-        // 강조·담는 중은 data 밖의 값이라, 바뀌면 줄을 다시 그리도록 알려 줍니다.
-        extraData={[highlightedPlaceId, isAddingPlace]}
+        // 강조·코스 바꾸는 중은 data 밖의 값이라, 바뀌면 줄을 다시 그리도록 알려 줍니다.
+        extraData={[highlightedPlaceId, isUpdatingCourse]}
         contentContainerStyle={styles.listContent}
         ListEmptyComponent={
           <AppText style={styles.empty}>북마크한 장소가 없어요.</AppText>
@@ -64,7 +64,7 @@ export function BookmarkPanel({
             days={item.days}
             isBookmarked={item.place.is_bookmarked}
             isHighlighted={item.place.place_id === highlightedPlaceId}
-            isAddDisabled={isAddingPlace}
+            isAddDisabled={isUpdatingCourse}
             onPress={() => onPressPlace(item.place.place_id)}
             onAdd={() => onAddPlace(item.place)}
             onToggleBookmark={() => onToggleBookmark(item.place.place_id)}

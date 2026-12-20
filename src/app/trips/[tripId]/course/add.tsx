@@ -1,14 +1,7 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { ChevronDown, Search } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import {
-  Alert,
-  FlatList,
-  Pressable,
-  StyleSheet,
-  TextInput,
-  View,
-} from 'react-native';
+import { FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
@@ -31,6 +24,7 @@ import {
   getCourseDays,
   useAddCoursePlaces,
   useIsAddingCoursePlaces,
+  useIsUpdatingCourse,
   useCourses,
 } from '@/hooks/use-course';
 import { usePlaces } from '@/hooks/use-place';
@@ -62,8 +56,10 @@ export default function CourseAddScreen() {
   } = useCourses(Number(tripId));
   const course = courses?.find(item => item.day === Number(day));
   const { mutate: addCoursePlaces } = useAddCoursePlaces(Number(tripId));
-  // 다른 화면에서 담는 중이어도 막습니다.
+  // 담는 중('담는 중…' 글자, 장소 줄 막기)
   const isAdding = useIsAddingCoursePlaces(Number(tripId));
+  // 이 여행의 코스를 바꾸는 중(다른 화면의 삭제·옮기기 포함)이면 담기를 막습니다.
+  const isUpdating = useIsUpdatingCourse(Number(tripId));
   const [keyword, setKeyword] = useState('');
   const [searchedKeyword, setSearchedKeyword] = useState('');
   const [filter, setFilter] = useState<PlaceFilter>('ALL');
@@ -104,16 +100,24 @@ export default function CourseAddScreen() {
   /** 고른 장소들을 그 일차 저녁 끝에 한 번에 담고, 성공하면 코스 화면으로 돌아갑니다. */
   function handleSubmit() {
     // 담는 중에 한 번 더 눌려도 두 번 담기지 않게 합니다.
-    if (course === undefined || selectedPlaceIds.length === 0 || isAdding) {
+    if (course === undefined || selectedPlaceIds.length === 0 || isUpdating) {
       return;
     }
+    const placeNames = selectedPlaceIds.flatMap(id => {
+      const place = places.find(item => item.place_id === id);
+      return place === undefined ? [] : [place.place_name];
+    });
     addCoursePlaces(
-      { courseId: course.course_id, placeIds: selectedPlaceIds },
       {
+        courseId: course.course_id,
+        placeIds: selectedPlaceIds,
+        day: course.day,
+        placeNames,
+      },
+      {
+        // 이 화면에 있을 때만 돌아갑니다. 이미 떠났으면 불리지 않아 다른 화면을 닫지 않습니다.
         onSuccess: () => router.back(),
-        // 고른 장소는 그대로 두어 다시 누를 수 있게 합니다.
-        onError: () =>
-          Alert.alert('일정에 담지 못했어요', '잠시 후 다시 시도해 주세요.'),
+        // 실패 안내는 훅이 띄웁니다. 고른 장소는 그대로 두어 다시 누를 수 있게 합니다.
       },
     );
   }
@@ -238,7 +242,7 @@ export default function CourseAddScreen() {
             ) : (
               <Button
                 title={getSubmitTitle(day, selectedPlaceIds.length, isAdding)}
-                disabled={selectedPlaceIds.length === 0 || isAdding}
+                disabled={selectedPlaceIds.length === 0 || isUpdating}
                 onPress={handleSubmit}
               />
             )}
