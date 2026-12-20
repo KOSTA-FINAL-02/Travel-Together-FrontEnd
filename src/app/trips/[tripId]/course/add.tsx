@@ -116,6 +116,9 @@ export default function CourseAddScreen() {
   const selectedPlaceIds =
     useCourseAddStore(state => getSelection(state.selections, selectionId)) ??
     NO_SELECTION;
+  // 고른 장소의 이름. 검색어·필터를 바꾸면 places 에서 빠지므로 따로 보관합니다.
+  // (실패 안내가 고른 장소 전부의 이름으로 만들어지게 합니다)
+  const [placeNames, setPlaceNames] = useState<Record<number, string>>({});
   const toggleSelected = useCourseAddStore(state => state.toggleSelected);
   const openSelection = useCourseAddStore(state => state.openSelection);
   const closeSelection = useCourseAddStore(state => state.closeSelection);
@@ -149,9 +152,17 @@ export default function CourseAddScreen() {
 
   /** 체크박스: 고를 수 있는 수를 넘으면 고르지 않고 안내합니다. */
   function handleToggleSelect(placeId: number) {
+    rememberPlaceName(placeId);
     if (!toggleSelected(selectionId, placeId, addableCount)) {
       alertSelectionLimit(course, handleRefetchCourses);
     }
+  }
+
+  /** 지금 검색 결과에 있는 장소의 이름을 보관합니다. (이미 보관했으면 그대로 둡니다) */
+  function rememberPlaceName(placeId: number) {
+    const place = places.find(item => item.place_id === placeId);
+    if (place === undefined) return;
+    setPlaceNames(current => ({ ...current, [placeId]: place.place_name }));
   }
 
   /** 상한으로 막혔을 때 최신 일정을 받아 상한을 다시 계산합니다(다른 멤버가 장소를 뺐을 수 있음). */
@@ -174,16 +185,15 @@ export default function CourseAddScreen() {
     ) {
       return;
     }
-    const placeNames = selectedPlaceIds.flatMap(id => {
-      const place = places.find(item => item.place_id === id);
-      return place === undefined ? [] : [place.place_name];
-    });
+    const selectedNames = selectedPlaceIds.flatMap(id =>
+      placeNames[id] === undefined ? [] : [placeNames[id]],
+    );
     addCoursePlaces(
       {
         courseId: course.course_id,
         placeIds: selectedPlaceIds,
         day: course.day,
-        placeNames,
+        placeNames: selectedNames,
       },
       {
         // 이 화면에 있을 때만 돌아갑니다. 이미 떠났으면 불리지 않아 다른 화면을 닫지 않습니다.
@@ -203,6 +213,8 @@ export default function CourseAddScreen() {
     // 담는 중에는 상세로 가지 않습니다. 상세의 [선택하기]가 보내는 중인 목록을 바꾸고,
     // 성공 후 router.back()이 이 화면 대신 상세를 닫게 되기 때문입니다.
     if (isAdding) return;
+    // 상세의 [선택하기]로 고른 장소도 이름을 알 수 있게, 열기 전에 보관합니다.
+    rememberPlaceName(Number(placeId));
     router.push({
       pathname: '/places/[placeId]',
       // 일차로 들어왔으면 장소 상세에 [선택하기]가, 아니면(북마크만 하는 화면) 추가 버튼이 없습니다.
