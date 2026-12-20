@@ -25,10 +25,15 @@ export default function LoginScreen() {
   const { signedUp } = useLocalSearchParams<{ signedUp?: string }>();
   const savedEmail = useLoginPreferenceStore(state => state.savedEmail);
   const setSavedEmail = useLoginPreferenceStore(state => state.setSavedEmail);
-  const [email, setEmail] = useState(savedEmail ?? '');
+  // 저장된 이메일은 앱을 켠 뒤 늦게 읽힐 수 있어, 사용자가 건드리기 전까지만 따라갑니다.
+  const [typedEmail, setTypedEmail] = useState<string | null>(null);
+  const [emailSavedChoice, setEmailSavedChoice] = useState<boolean | null>(
+    null,
+  );
+  const email = typedEmail ?? savedEmail ?? '';
+  const isEmailSaved = emailSavedChoice ?? savedEmail !== null;
   const [password, setPassword] = useState('');
   const [isAutoLogin, setIsAutoLogin] = useState(false);
-  const [isEmailSaved, setIsEmailSaved] = useState(savedEmail !== null);
   const [notice, setNotice] = useState('');
   const login = useLogin();
 
@@ -45,7 +50,7 @@ export default function LoginScreen() {
       { email: trimmedEmail, password, isAutoLogin },
       {
         onSuccess: ({ isSaved }) => {
-          setSavedEmail(isEmailSaved ? trimmedEmail : null);
+          void setSavedEmail(isEmailSaved ? trimmedEmail : null);
           // 로그인 화면을 닫고 홈으로 돌아갑니다. (replace 는 홈이 두 번 쌓입니다)
           router.dismissTo('/');
           if (!isSaved) {
@@ -108,7 +113,7 @@ export default function LoginScreen() {
                   label="이메일"
                   placeholder="name@example.com"
                   value={email}
-                  onChangeText={setEmail}
+                  onChangeText={setTypedEmail}
                   autoCapitalize="none"
                   autoComplete="email"
                   keyboardType="email-address"
@@ -133,7 +138,7 @@ export default function LoginScreen() {
                 <Checkbox
                   label="이메일 기억하기"
                   isChecked={isEmailSaved}
-                  onChange={setIsEmailSaved}
+                  onChange={setEmailSavedChoice}
                 />
               </View>
             </View>

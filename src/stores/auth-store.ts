@@ -93,9 +93,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
   hydrate: () => {
     hydration ??= (async () => {
       try {
-        const raw = await enqueue(() =>
-          Promise.resolve(secureStorage.getItem(STORAGE_KEY)),
-        );
+        const raw = await enqueue(() => secureStorage.getItem(STORAGE_KEY));
         const stored = parseStored(raw);
         if (stored) {
           set({ ...stored });
