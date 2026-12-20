@@ -12,7 +12,7 @@ import { PlaceVoteSheet } from '@/components/place/place-vote-sheet';
 import { ReviewItem } from '@/components/place/review-item';
 import { ReviewSheet } from '@/components/place/review-sheet';
 import { PlaceMap } from '@/components/place-map';
-import { CATEGORY_LABELS } from '@/constants/category';
+import { getCategoryLabel } from '@/constants/category';
 import { Colors, FontSize, Radius, Shadow, Spacing } from '@/constants/theme';
 import {
   getCourseDays,
@@ -78,6 +78,7 @@ export default function PlaceScreen() {
   const { place_id, is_bookmarked: isBookmarked } = place;
   const days = courses === undefined ? [] : getCourseDays(courses, place_id);
   const isSelected = selectedPlaceIds?.includes(place_id) ?? false;
+  const categoryLabel = getCategoryLabel(place.category_code);
 
   /** 일차 고르기 창의 [담기]: 그 일차 저녁 끝에 바로 담습니다. */
   function handlePickDay(day: number) {
@@ -128,7 +129,7 @@ export default function PlaceScreen() {
         <View style={styles.body}>
           <View style={styles.summary}>
             <View style={styles.tags}>
-              <CategoryTag label={CATEGORY_LABELS[place.category_code]} />
+              {categoryLabel !== null && <CategoryTag label={categoryLabel} />}
               {tripId !== undefined &&
                 days.map(item => (
                   <CategoryTag key={item} label={`${item}일차에 담김`} />
