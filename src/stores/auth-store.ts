@@ -1,7 +1,10 @@
 import { create } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
 
+import { isTokenExpired } from '@/stores/auth-token';
 import { secureStorage } from '@/stores/secure-storage';
+
+const STORAGE_KEY = 'auth';
+const ERASE_RETRY_COUNT = 3;
 
 type Auth = {
   accessToken: string;
@@ -16,8 +19,18 @@ type AuthState = {
   memberId: number | null;
   nickname: string | null;
   isAutoLogin: boolean;
-  setAuth: (auth: Auth) => void;
-  clearAuth: () => void;
+  /** 저장된 로그인 정보를 읽는 일이 끝났는지. 끝나기 전에는 로그인 여부를 알 수 없습니다. */
+  isHydrated: boolean;
+  /** 앱을 켤 때 저장된 로그인 정보를 읽습니다. 만료됐거나 깨진 기록은 지웁니다. */
+  hydrate: () => Promise<void>;
+  /**
+   * 로그인 상태로 바꾸고, 기기에 저장된 기록을 요청에 맞춰 바꿉니다.
+   * 자동 로그인이 아니면 이전 계정의 기록을 지워야 하는데, 지우지 못하면 던집니다.
+   * 자동 로그인 저장에 실패하면 이번 실행만 로그인되고 isSaved 가 false 입니다.
+   */
+  setAuth: (auth: Auth) => Promise<{ isSaved: boolean }>;
+  /** 로그아웃. 기기의 기록까지 지웠으면 true 를 돌려줍니다. */
+  clearAuth: () => Promise<boolean>;
 };
 
 const EMPTY_AUTH = {
@@ -27,30 +40,113 @@ const EMPTY_AUTH = {
   isAutoLogin: false,
 } as const;
 
+// 저장소 읽기·쓰기를 한 줄로 세워, 먼저 시작한 쓰기가 나중 쓰기를 덮지 못하게 합니다.
+let queue: Promise<unknown> = Promise.resolve();
+function enqueue<T>(task: () => Promise<T>): Promise<T> {
+  const result = queue.then(task);
+  queue = result.catch(() => undefined);
+  return result;
+}
+
+async function eraseStored() {
+  let lastError: unknown;
+  for (let attempt = 0; attempt < ERASE_RETRY_COUNT; attempt += 1) {
+    try {
+      await secureStorage.removeItem(STORAGE_KEY);
+      return;
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw lastError;
+}
+
+function parseStored(raw: string | null): Auth | null {
+  if (raw === null) return null;
+  try {
+    const value = JSON.parse(raw) as Partial<Auth>;
+    if (
+      typeof value.accessToken !== 'string' ||
+      typeof value.memberId !== 'number' ||
+      typeof value.nickname !== 'string' ||
+      value.isAutoLogin !== true ||
+      isTokenExpired(value.accessToken)
+    ) {
+      return null;
+    }
+    return value as Auth;
+  } catch {
+    return null;
+  }
+}
+
+let hydration: Promise<void> | null = null;
+
 /**
  * 로그인 상태. 자동 로그인을 켠 경우에만 기기에 저장합니다.
  * 로그아웃할 때는 clearAuth() 만 부르면 됩니다. 쿼리 캐시는 query-client.ts 가 함께 비웁니다.
  */
-export const useAuthStore = create<AuthState>()(
-  persist(
-    set => ({
-      ...EMPTY_AUTH,
-      setAuth: auth => set(auth),
-      clearAuth: () => set(EMPTY_AUTH),
-    }),
-    {
-      name: 'auth',
-      storage: createJSONStorage(() => secureStorage),
-      // 자동 로그인이 아니면 아무것도 저장하지 않습니다.
-      partialize: state =>
-        state.isAutoLogin
-          ? {
-              accessToken: state.accessToken,
-              memberId: state.memberId,
-              nickname: state.nickname,
-              isAutoLogin: state.isAutoLogin,
-            }
-          : {},
-    },
-  ),
-);
+export const useAuthStore = create<AuthState>()((set, get) => ({
+  ...EMPTY_AUTH,
+  isHydrated: false,
+
+  hydrate: () => {
+    hydration ??= (async () => {
+      try {
+        const raw = await enqueue(() =>
+          Promise.resolve(secureStorage.getItem(STORAGE_KEY)),
+        );
+        const stored = parseStored(raw);
+        if (stored) {
+          set({ ...stored });
+        } else if (raw !== null) {
+          // 만료됐거나 읽을 수 없는 기록은 남겨 두지 않습니다.
+          await enqueue(eraseStored).catch(() => undefined);
+        }
+      } catch {
+        // 읽지 못하면 로그아웃 상태로 시작합니다.
+      } finally {
+        set({ isHydrated: true });
+      }
+    })();
+    return hydration;
+  },
+
+  setAuth: async auth => {
+    let isSaved = !auth.isAutoLogin;
+    if (auth.isAutoLogin) {
+      try {
+        await enqueue(() =>
+          Promise.resolve(
+            secureStorage.setItem(STORAGE_KEY, JSON.stringify(auth)),
+          ),
+        );
+        isSaved = true;
+      } catch {
+        // 쓰기에 실패했으면 이전 계정의 기록이 남지 않게 지웁니다.
+      }
+    }
+    if (!isSaved || !auth.isAutoLogin) {
+      try {
+        await enqueue(eraseStored);
+      } catch {
+        throw new Error(
+          '기기에 저장된 이전 로그인 정보를 지우지 못했습니다. 다시 시도해 주세요.',
+        );
+      }
+    }
+    set({ ...auth });
+    return { isSaved };
+  },
+
+  clearAuth: async () => {
+    // 화면은 바로 로그아웃시키고, 기기의 기록은 이어서 지웁니다.
+    set({ ...EMPTY_AUTH });
+    try {
+      await enqueue(eraseStored);
+      return true;
+    } catch {
+      return false;
+    }
+  },
+}));

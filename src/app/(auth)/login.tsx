@@ -3,6 +3,7 @@ import { Link, router, useLocalSearchParams } from 'expo-router';
 import { MessageCircle } from 'lucide-react-native';
 import { useState } from 'react';
 import {
+  Alert,
   KeyboardAvoidingView,
   ScrollView,
   StyleSheet,
@@ -43,10 +44,16 @@ export default function LoginScreen() {
     login.mutate(
       { email: trimmedEmail, password, isAutoLogin },
       {
-        onSuccess: () => {
+        onSuccess: ({ isSaved }) => {
           setSavedEmail(isEmailSaved ? trimmedEmail : null);
           // 로그인 화면을 닫고 홈으로 돌아갑니다. (replace 는 홈이 두 번 쌓입니다)
           router.dismissTo('/');
+          if (!isSaved) {
+            Alert.alert(
+              '자동 로그인을 저장하지 못했어요',
+              '이번에는 로그인되지만, 앱을 다시 열면 다시 로그인해야 해요.',
+            );
+          }
         },
       },
     );

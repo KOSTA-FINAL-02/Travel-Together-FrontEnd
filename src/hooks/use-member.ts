@@ -18,13 +18,13 @@ export function useLogin() {
   const setAuth = useAuthStore(state => state.setAuth);
 
   return useMutation({
-    mutationFn: ({ email, password }: LoginVariables) =>
-      createLogin({ email, password }),
-    // 이전 계정의 캐시와 진행 중인 조회를 버린 뒤 로그인 상태로 바꿉니다.
-    onSuccess: async (data, { isAutoLogin }) => {
+    mutationFn: async ({ email, password, isAutoLogin }: LoginVariables) => {
+      const data = await createLogin({ email, password });
+      // 이전 계정의 캐시와 진행 중인 조회를 버린 뒤 로그인 상태로 바꿉니다.
       await queryClient.cancelQueries();
       queryClient.removeQueries();
-      setAuth({
+      // isSaved: 요청한 자동 로그인 설정을 기기에 저장했는지
+      return setAuth({
         accessToken: data.access_token,
         memberId: data.member_id,
         nickname: data.nickname,

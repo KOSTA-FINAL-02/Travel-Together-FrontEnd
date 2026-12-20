@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useRef } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
@@ -14,6 +14,17 @@ export default function MyScreen() {
   const isLoggedIn = useAuthStore(state => state.accessToken !== null);
 
   const logout = useLogout();
+
+  async function handleLogout() {
+    const isErased = await logout();
+    if (!isErased) {
+      Alert.alert(
+        '로그아웃했어요',
+        '기기에 저장된 로그인 정보를 지우지 못했어요. 앱을 다시 열면 로그인이 유지될 수 있어요.',
+      );
+    }
+  }
+
   const isFromLogin = useRef(false);
 
   // 이 탭을 열면 로그인 화면으로 보냅니다.
@@ -49,7 +60,7 @@ export default function MyScreen() {
       description="여행 기록, 후기 (담당: 인증·마이)"
       links={[{ label: '프로필 편집', href: '/profile/edit' }]}
     >
-      <Button title="로그아웃" variant="muted" onPress={logout} />
+      <Button title="로그아웃" variant="muted" onPress={handleLogout} />
     </PlaceholderScreen>
   );
 }
