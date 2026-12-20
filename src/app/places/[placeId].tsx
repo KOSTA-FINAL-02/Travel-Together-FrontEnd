@@ -12,26 +12,18 @@ import { PlaceVoteSheet } from '@/components/place/place-vote-sheet';
 import { ReviewItem } from '@/components/place/review-item';
 import { ReviewSheet } from '@/components/place/review-sheet';
 import { PlaceMap } from '@/components/place-map';
+import { CATEGORY_LABELS } from '@/constants/category';
 import { Colors, FontSize, Radius, Shadow, Spacing } from '@/constants/theme';
 import {
   getCourseDays,
   useAddCoursePlaces,
   useIsAddingCoursePlaces,
+  useIsUpdatingCourse,
   useCourses,
 } from '@/hooks/use-course';
 import { usePlaces } from '@/hooks/use-place';
 import { getSelection, useCourseAddStore } from '@/stores/course-add-store';
-import type { CategoryCode, Review } from '@/types/place';
-
-const CATEGORY_LABELS: Record<CategoryCode, string> = {
-  LODGING: '숙박',
-  FESTIVAL: '축제',
-  TOUR: '관광지',
-  FOOD: '음식점',
-  LEISURE: '레저',
-  SHOP: '쇼핑',
-  CAFE: '카페',
-};
+import type { Review } from '@/types/place';
 
 export default function PlaceScreen() {
   // tripId 가 있으면 여행 안에서 들어온 것입니다. 없으면(마이페이지·지도 탭 등) 정보와 리뷰만 보여 줍니다.
@@ -56,8 +48,10 @@ export default function PlaceScreen() {
     refetch: refetchCourses,
   } = useCourses(Number(tripId));
   const { mutate: addCoursePlaces } = useAddCoursePlaces(Number(tripId));
-  // 북마크 탭 등 다른 화면에서 담는 중이어도 막습니다.
+  // 담는 중이면 '담는 중…'으로 보여 줍니다.
   const isAdding = useIsAddingCoursePlaces(Number(tripId));
+  // 이 여행의 코스를 바꾸는 중(다른 화면의 담기·삭제·옮기기 포함)이면 담기를 막습니다.
+  const isUpdating = useIsUpdatingCourse(Number(tripId));
   // 칸이 없으면 undefined 입니다.
   const selectedPlaceIds = useCourseAddStore(state =>
     selectionId === undefined
@@ -90,7 +84,7 @@ export default function PlaceScreen() {
     setOpenSheet(null);
     const course = courses?.find(item => item.day === day);
     // 담는 중에 한 번 더 눌려도 두 번 담기지 않게 합니다.
-    if (course === undefined || isAdding) return;
+    if (course === undefined || isUpdating) return;
     addCoursePlaces(
       { courseId: course.course_id, placeIds: [place_id] },
       {
@@ -234,7 +228,7 @@ export default function PlaceScreen() {
                       title={isAdding ? '담는 중…' : '일정 추가'}
                       size="lg"
                       // 코스를 받기 전에는 고를 일차를 모릅니다.
-                      disabled={courses === undefined || isAdding}
+                      disabled={courses === undefined || isUpdating}
                       onPress={() => setOpenSheet('DAY')}
                     />
                   )}

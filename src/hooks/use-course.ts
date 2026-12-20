@@ -1,24 +1,29 @@
 import {
+  type QueryClient,
   useIsMutating,
   useMutation,
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
+import { reorderItems } from 'react-native-reorderable-list';
 
 import { ApiError } from '@/api/client';
 import {
   addCoursePlaces,
-  COURSE_VERSION_CONFLICT_CODE,
+  deleteCoursePlace,
   getCourses,
-  updateCourse,
+  moveCoursePlace,
 } from '@/api/course';
+import { ErrorCode } from '@/api/error-code';
 import type {
   Course,
   CoursePlace,
   CourseSection,
   GetCoursesResponse,
-  UpdateCourseRequest,
 } from '@/types/course';
+
+/** 화면에 보여 줄 구간 순서 */
+export const COURSE_SECTIONS: CourseSection[] = ['MORNING', 'LUNCH', 'DINNER'];
 
 /** 하루 안의 구간 순서. 서버 정렬(알파벳순)에 기대지 않고 여기서 정합니다. */
 const SECTION_ORDER: Record<CourseSection, number> = {
@@ -27,14 +32,29 @@ const SECTION_ORDER: Record<CourseSection, number> = {
   DINNER: 2,
 };
 
+function getCoursesQueryKey(tripId: number) {
+  return ['course', tripId];
+}
+
 /**
  * 여행의 전체 일차 코스를 조회합니다.
  * 일차는 day 순, 장소는 아침 → 점심 → 저녁, 같은 구간 안에서는 position 순으로 정렬해 돌려줍니다.
  */
 export function useCourses(tripId: number) {
+  const queryClient = useQueryClient();
+  const queryKey = getCoursesQueryKey(tripId);
+
   return useQuery({
-    queryKey: ['course', tripId],
-    queryFn: ({ signal }) => getCourses(tripId, signal),
+    queryKey,
+    queryFn: async ({ signal }) => {
+      const fetched = await getCourses(tripId, signal);
+      // 조회를 보낸 뒤 응답이 오기 전에 동작(추가·삭제·옮기기) 응답으로 더 새 일차를 받았을 수 있습니다.
+      // 그 일차를 옛 조회 결과로 덮지 않게 일차마다 version 이 큰 쪽을 남깁니다.
+      return mergeCourses(
+        queryClient.getQueryData<GetCoursesResponse>(queryKey),
+        fetched,
+      );
+    },
     // 주소의 tripId 가 숫자가 아니면(NaN) 요청하지 않습니다.
     enabled: Number.isInteger(tripId),
     // 캐시에는 서버 원본을 두고, 화면에는 정렬된 값을 줍니다.
@@ -43,131 +63,189 @@ export function useCourses(tripId: number) {
 }
 
 /**
- * 코스 저장 요청의 이름표. 여행별로 나눕니다.
- * 화면 밖(여행 탭 바)에서도 그 여행이 저장 중인지 queryClient.isMutating 으로 확인할 수 있게 합니다.
+ * 코스를 바꾸는 요청(추가·삭제·옮기기)의 이름표. 여행별로 나눕니다.
+ * 뒤에 동작 이름을 붙여, 앞부분으로는 "무엇이든 바꾸는 중", 전체로는 "그 동작 중"을 확인합니다.
  */
-export function getUpdateCourseMutationKey(tripId: number) {
-  return ['course', 'update', tripId];
+function getCourseWriteMutationKey(tripId: number) {
+  return ['course', 'write', tripId];
 }
 
 /**
- * 코스를 다시 조회하는 함수를 돌려줍니다. 최신 목록을 받았으면 true, 못 받았으면 false 입니다.
- * 저장 뒤 다시 조회와 충돌 안내의 [다시 불러오기]가 함께 씁니다.
+ * 이 여행의 코스를 바꾸는 요청이 하나라도 진행 중이면 true 입니다.
+ * 코스 화면, 일정 추가 화면, 장소 상세가 각자 요청을 보내므로 화면별 isPending 대신 이 값으로 막습니다.
+ * 응답을 받기 전에 옛 목록을 보고 다음 동작을 보내지 않게 하고, 두 번 보내는 일도 막습니다.
  */
-export function useRefetchCourses(tripId: number) {
-  const queryClient = useQueryClient();
-
-  return async function refetchCourses() {
-    const queryKey = ['course', tripId];
-    const countBefore =
-      queryClient.getQueryState(queryKey)?.dataUpdateCount ?? 0;
-    try {
-      // throwOnError 가 없으면 다시 조회에 실패해도 조용히 끝나 성공과 구분할 수 없습니다.
-      await queryClient.invalidateQueries({ queryKey }, { throwOnError: true });
-    } catch {
-      return false;
-    }
-    // 오프라인으로 조회가 일시 중지되면 에러 없이 끝납니다.
-    // 그래서 데이터를 받은 횟수가 늘었을 때만 받은 것으로 봅니다.
-    // 받은 시각(dataUpdatedAt)은 기기 시계 값이라, 시계가 뒤로 조정되면 받았어도 줄어들 수 있어 쓰지 않습니다.
-    const countAfter =
-      queryClient.getQueryState(queryKey)?.dataUpdateCount ?? 0;
-    return countAfter > countBefore;
-  };
+export function useIsUpdatingCourse(tripId: number) {
+  return useIsMutating({ mutationKey: getCourseWriteMutationKey(tripId) }) > 0;
 }
 
-type UpdateCourseVariables = { courseId: number; body: UpdateCourseRequest };
-
-/** 저장 결과. 버전 충돌(40900)은 에러가 아니라 결과로 돌려줍니다. */
-export type UpdateCourseResult = { type: 'SAVED' } | { type: 'CONFLICT' };
-
-/**
- * 일차 하나를 저장합니다.
- * 서버 쓰기(PUT)가 끝나면 바로 끝나고 화면 쪽 콜백이 불립니다. 다시 조회는 기다리지 않습니다.
- * (저장 중에는 나가기를 막으므로, 느린 조회 때문에 화면에 갇히지 않게)
- * 충돌이면 조회 없이 CONFLICT 를 돌려주고, 최신 목록은 화면이 받아 옵니다.
- * 충돌이 아닌 실패(네트워크 등)는 에러로 던집니다.
- */
-export function useUpdateCourse(tripId: number) {
-  const queryClient = useQueryClient();
-  const queryKey = ['course', tripId];
-
-  async function saveCourse({
-    courseId,
-    body,
-  }: UpdateCourseVariables): Promise<UpdateCourseResult> {
-    let saved: Course;
-    try {
-      saved = await updateCourse(tripId, courseId, body);
-    } catch (error) {
-      if (!isCourseVersionConflict(error)) throw error;
-      return { type: 'CONFLICT' };
-    }
-
-    // 저장한 일차(새 version 포함)는 다시 조회를 기다리지 않아도 맞게 보이도록 응답을 캐시에 먼저 넣습니다.
-    queryClient.setQueryData<GetCoursesResponse>(queryKey, courses =>
-      courses?.map(course =>
-        course.course_id === saved.course_id ? saved : course,
-      ),
-    );
-    // 다른 일차의 변경까지 받아 오도록 다시 조회를 시작만 하고 기다리지 않습니다.
-    // 실패해도 저장은 끝났으므로 결과는 SAVED 입니다. (throwOnError 가 없어 에러를 던지지 않습니다)
-    void queryClient.invalidateQueries({ queryKey });
-    return { type: 'SAVED' };
-  }
-
-  return useMutation({
-    mutationKey: getUpdateCourseMutationKey(tripId),
-    mutationFn: saveCourse,
-  });
+/** 이 여행에서 장소 추가 요청이 진행 중이면 true 입니다. ('담는 중…' 글자용) */
+export function useIsAddingCoursePlaces(tripId: number) {
+  return (
+    useIsMutating({
+      mutationKey: [...getCourseWriteMutationKey(tripId), 'add'],
+    }) > 0
+  );
 }
 
 type AddCoursePlacesVariables = { courseId: number; placeIds: number[] };
 
-/** 장소 추가 요청의 이름표. 여행별로 나눕니다. */
-function getAddCoursePlacesMutationKey(tripId: number) {
-  return ['course', 'add', tripId];
+/**
+ * 일차에 장소들을 한 번에 추가합니다(고른 순서대로 그 일차 DINNER 끝).
+ * 한 곳만 담을 때도 placeIds 에 하나만 넣어 부릅니다.
+ * 성공하면 응답(추가된 그 일차)을 캐시에 넣어 일차 목록과 담긴 일차 배지가 함께 바뀝니다.
+ * 실패는 에러로 던집니다.
+ */
+export function useAddCoursePlaces(tripId: number) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationKey: [...getCourseWriteMutationKey(tripId), 'add'],
+    mutationFn: ({ courseId, placeIds }: AddCoursePlacesVariables) =>
+      addCoursePlaces(tripId, courseId, { place_ids: placeIds }),
+    onSuccess: added => putCourseByVersion(queryClient, tripId, added),
+    // 성공이면 다른 일차의 변경까지, 실패면 서버에 실제로 담겼는지(응답만 잃었을 수 있음)
+    // 다시 받아 옵니다. 시작만 하고 기다리지 않습니다. (잠금은 요청 동안만)
+    onSettled: () => {
+      void queryClient.invalidateQueries({
+        queryKey: getCoursesQueryKey(tripId),
+      });
+    },
+  });
 }
 
+type DeleteCoursePlaceVariables = { courseId: number; coursePlaceId: number };
+
 /**
- * 이 여행에서 장소 추가 요청이 하나라도 진행 중이면 true 입니다.
- * 코스 화면 북마크 탭, 일정 추가 화면, 장소 상세가 각자 요청을 보내므로
- * 화면별 isPending 대신 이 값으로 막아야, 한 화면에서 담는 중에 다른 화면에서 또 담지 못합니다.
+ * 일차에서 장소 한 줄을 뺍니다.
+ * 이미 지워진 장소(COURSE_PLACE_NOT_FOUND)는 성공으로 봅니다. 같은 요청이 두 번 갔거나 다른 멤버가 먼저 지운 경우입니다.
+ * 연결된 지출도 서버에서 함께 지워지므로(ON DELETE CASCADE) 지출도 다시 받아 옵니다.
+ * 요청 중 화면에서는 variables 로 그 줄을 미리 숨깁니다(캐시는 서버 값만 둡니다).
  */
-export function useIsAddingCoursePlaces(tripId: number) {
+export function useDeleteCoursePlace(tripId: number) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationKey: [...getCourseWriteMutationKey(tripId), 'delete'],
+    mutationFn: async ({
+      courseId,
+      coursePlaceId,
+    }: DeleteCoursePlaceVariables) => {
+      try {
+        return await deleteCoursePlace(tripId, courseId, coursePlaceId);
+      } catch (error) {
+        if (isCoursePlaceNotFound(error)) return null;
+        throw error;
+      }
+    },
+    onSuccess: (deleted, { courseId, coursePlaceId }) => {
+      if (deleted !== null) {
+        putCourseByVersion(queryClient, tripId, deleted);
+        return;
+      }
+      // 이미 없는 장소: 다시 조회가 올 때까지 그 줄이 다시 보이지 않게 캐시에서도 뺍니다.
+      // version 은 그대로 두므로 다시 조회 결과(같거나 큰 version)가 그대로 들어옵니다.
+      queryClient.setQueryData<GetCoursesResponse>(
+        getCoursesQueryKey(tripId),
+        courses =>
+          courses?.map(course =>
+            course.course_id === courseId
+              ? {
+                  ...course,
+                  places: course.places.filter(
+                    item => item.course_place_id !== coursePlaceId,
+                  ),
+                }
+              : course,
+          ),
+      );
+    },
+    // 실패(응답 없음 포함)여도 서버에서는 지워졌을 수 있으므로 코스·지출을 모두 다시 받아 옵니다.
+    onSettled: () => {
+      void queryClient.invalidateQueries({
+        queryKey: getCoursesQueryKey(tripId),
+      });
+      void queryClient.invalidateQueries({ queryKey: ['expense'] });
+    },
+  });
+}
+
+/** 옮기기 요청에 필요한 값과, 응답 전까지 화면에 미리 보여 줄 목록 */
+export type MoveCoursePlaceVariables = {
+  courseId: number;
+  coursePlaceId: number;
+  section: CourseSection;
+  position: number;
+  /** 옮긴 뒤의 그 일차 장소 목록(구간·순서대로). 응답 전까지 화면에만 씁니다. */
+  preview: CoursePlace[];
+};
+
+/**
+ * 같은 일차 안에서 장소 한 줄을 옮깁니다.
+ * 이미 지워진 장소(COURSE_PLACE_NOT_FOUND)면 에러로 던집니다. 화면이 안내하고, 코스는 여기서 다시 받아 옵니다.
+ * 요청 중 화면에서는 variables.preview 로 옮긴 결과를 미리 보여 줍니다(캐시는 서버 값만 둡니다).
+ */
+export function useMoveCoursePlace(tripId: number) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationKey: [...getCourseWriteMutationKey(tripId), 'move'],
+    mutationFn: ({
+      courseId,
+      coursePlaceId,
+      section,
+      position,
+    }: MoveCoursePlaceVariables) =>
+      moveCoursePlace(tripId, courseId, coursePlaceId, { section, position }),
+    onSuccess: moved => putCourseByVersion(queryClient, tripId, moved),
+    onSettled: () => {
+      void queryClient.invalidateQueries({
+        queryKey: getCoursesQueryKey(tripId),
+      });
+    },
+  });
+}
+
+/** 이미 지워졌거나 다른 일차·여행의 코스 장소라서 거절된 에러인지 확인합니다. */
+export function isCoursePlaceNotFound(error: unknown) {
   return (
-    useIsMutating({ mutationKey: getAddCoursePlacesMutationKey(tripId) }) > 0
+    error instanceof ApiError && error.code === ErrorCode.COURSE_PLACE_NOT_FOUND
   );
 }
 
 /**
- * 일차에 장소들을 한 번에 추가합니다(고른 순서대로 그 일차 DINNER 끝).
- * 한 곳만 담을 때도 placeIds 에 하나만 넣어 부릅니다.
- * 성공하면 응답(추가된 그 일차)을 캐시에 바로 넣어 일차 목록과 담긴 일차 배지가 함께 바뀝니다.
- * 실패는 에러로 던집니다. 요청 중에는 useIsAddingCoursePlaces 로 버튼을 막아 두 번 담기지 않게 합니다.
+ * 받은 일차 하나를 캐시에 넣습니다. 가진 것보다 version 이 클 때만 바꿉니다.
+ * 응답끼리, 또는 응답과 다시 조회가 뒤바뀌어 도착해도 옛 일차가 새 일차를 덮지 않습니다.
+ * (실시간 공동 편집에서 웹소켓으로 받은 일차도 이 함수로 넣습니다)
  */
-export function useAddCoursePlaces(tripId: number) {
-  const queryClient = useQueryClient();
-  const queryKey = ['course', tripId];
+function putCourseByVersion(
+  queryClient: QueryClient,
+  tripId: number,
+  received: Course,
+) {
+  queryClient.setQueryData<GetCoursesResponse>(
+    getCoursesQueryKey(tripId),
+    courses =>
+      courses?.map(course =>
+        course.course_id === received.course_id &&
+        received.version > course.version
+          ? received
+          : course,
+      ),
+  );
+}
 
-  return useMutation({
-    mutationKey: getAddCoursePlacesMutationKey(tripId),
-    mutationFn: ({ courseId, placeIds }: AddCoursePlacesVariables) =>
-      addCoursePlaces(tripId, courseId, { place_ids: placeIds }),
-    onSuccess: added => {
-      queryClient.setQueryData<GetCoursesResponse>(queryKey, courses =>
-        courses?.map(course =>
-          course.course_id === added.course_id ? added : course,
-        ),
-      );
-    },
-    // 성공이면 다른 일차의 변경까지, 실패면 서버에 실제로 담겼는지(응답만 잃었을 수 있음)
-    // 다시 받아 옵니다. 시작만 하고 기다리지 않습니다.
-    // 그래서 담는 중 잠금은 POST 동안만입니다. 최신 코스를 받기 전에 옛 version 으로
-    // [일정 수정]을 시작하지 않게 하는 일은 코스 화면이 조회 상태(조회 중·조회 실패)로 막습니다.
-    onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey });
-    },
+/** 다시 조회 결과에서 일차마다 version 이 큰 쪽을 남깁니다. 같으면 조회 결과를 씁니다. */
+function mergeCourses(
+  cached: GetCoursesResponse | undefined,
+  fetched: GetCoursesResponse,
+): GetCoursesResponse {
+  if (cached === undefined) return fetched;
+  return fetched.map(course => {
+    const current = cached.find(item => item.course_id === course.course_id);
+    return current !== undefined && current.version > course.version
+      ? current
+      : course;
   });
 }
 
@@ -180,11 +258,111 @@ export function getCourseDays(courses: Course[], placeId: number): number[] {
     .map(course => course.day);
 }
 
-/** 다른 멤버가 먼저 저장해서 거절된 에러인지 확인합니다. */
-function isCourseVersionConflict(error: unknown) {
-  return (
-    error instanceof ApiError && error.code === COURSE_VERSION_CONFLICT_CODE
+/**
+ * 일차 목록(드래그 목록)의 한 줄.
+ * 드래그 목록은 구간을 나누지 못하므로 구간 제목도 한 줄로 넣어 펼칩니다. 장소 줄만 끌 수 있습니다.
+ */
+export type CourseRow =
+  | { type: 'HEADER'; key: string; section: CourseSection }
+  | { type: 'EMPTY'; key: string; section: CourseSection }
+  | { type: 'PLACE'; key: string; place: CoursePlace };
+
+/** 장소 줄과 지도 마커가 함께 쓰는 키 */
+export function getCoursePlaceKey(coursePlace: CoursePlace) {
+  return String(coursePlace.course_place_id);
+}
+
+/**
+ * 정렬된 장소들을 구간 제목과 섞어 한 줄 목록으로 펼칩니다.
+ * 장소가 없는 구간에는 제목 아래에 빈 줄을 넣습니다(그 자리에도 끌어 놓을 수 있게).
+ */
+export function toCourseRows(places: CoursePlace[]): CourseRow[] {
+  return COURSE_SECTIONS.flatMap((section): CourseRow[] => {
+    const sectionPlaces = places.filter(place => place.section === section);
+    const header: CourseRow = {
+      type: 'HEADER',
+      key: `header-${section}`,
+      section,
+    };
+    if (sectionPlaces.length === 0) {
+      return [header, { type: 'EMPTY', key: `empty-${section}`, section }];
+    }
+    return [
+      header,
+      ...sectionPlaces.map((place): CourseRow => ({
+        type: 'PLACE',
+        key: getCoursePlaceKey(place),
+        place,
+      })),
+    ];
+  });
+}
+
+/**
+ * 드래그로 놓은 결과를 옮기기 요청 값으로 바꿉니다.
+ * from, to 는 toCourseRows(places) 목록의 위치입니다(드래그 목록이 알려 주는 값).
+ * 놓은 자리 바로 위 제목의 구간과 그 구간 안에서 몇 번째인지를 구합니다.
+ * 첫 제목보다 위에 놓으면 아침 1번째입니다. 제자리에 놓았으면 null 입니다.
+ */
+export function getMoveTarget(
+  places: CoursePlace[],
+  from: number,
+  to: number,
+): Omit<MoveCoursePlaceVariables, 'courseId'> | null {
+  const rows = toCourseRows(places);
+  const movingRow = rows[from];
+  if (movingRow?.type !== 'PLACE') return null;
+  const moving = movingRow.place;
+
+  const moved = fromCourseRows(reorderItems(rows, from, to));
+  const target = moved.find(
+    item => item.course_place_id === moving.course_place_id,
   );
+  if (target === undefined) return null;
+  const position =
+    moved.filter(item => item.section === target.section).indexOf(target) + 1;
+  const originalPosition =
+    places.filter(item => item.section === moving.section).indexOf(moving) + 1;
+  if (target.section === moving.section && position === originalPosition) {
+    return null;
+  }
+
+  return {
+    coursePlaceId: moving.course_place_id,
+    section: target.section,
+    position,
+    preview: renumberPlaces(moved),
+  };
+}
+
+/**
+ * 펼친 목록을 다시 장소들로 묶습니다.
+ * 위에서부터 읽으며, 장소는 바로 위에 있는 제목의 구간이 됩니다.
+ * 첫 제목보다 위에 놓인 장소는 아침이 됩니다.
+ */
+function fromCourseRows(rows: CourseRow[]): CoursePlace[] {
+  let currentSection: CourseSection = COURSE_SECTIONS[0];
+  return rows.flatMap(row => {
+    if (row.type === 'HEADER') {
+      currentSection = row.section;
+      return [];
+    }
+    if (row.type === 'EMPTY') return [];
+    return [{ ...row.place, section: currentSection }];
+  });
+}
+
+/** 구간마다 position 을 1부터 다시 매깁니다(서버가 하는 것과 같게). */
+function renumberPlaces(places: CoursePlace[]): CoursePlace[] {
+  const positions: Record<CourseSection, number> = {
+    MORNING: 0,
+    LUNCH: 0,
+    DINNER: 0,
+  };
+  return places.map(place => {
+    positions[place.section] += 1;
+    return { ...place, position: positions[place.section] };
+  });
 }
 
 function sortCourses(courses: GetCoursesResponse): Course[] {

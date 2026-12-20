@@ -4,8 +4,8 @@ import { StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/app-text';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 
-/** 버튼(Button, md)의 최소 높이와 같습니다. 버튼이 없는 제목 줄도 같은 높이가 됩니다. */
-const HEADER_ROW_HEIGHT = 48;
+/** 버튼(Button, sm)의 최소 높이와 같습니다. 버튼이 없는 제목 줄도 같은 높이가 됩니다. */
+const HEADER_ROW_HEIGHT = 40;
 
 type PanelHeaderProps = {
   title: string;
@@ -14,8 +14,9 @@ type PanelHeaderProps = {
 };
 
 /**
- * 코스 탭 아래 패널의 제목 줄(예: "1일차 [일정 수정]", "북마크 [장소 추가]").
+ * 코스 탭 아래 패널의 제목 줄(예: "1일차 [일정 추가]", "북마크 [장소 추가]").
  * 목록 밖에 두어 목록을 스크롤해도 고정되고, 일차·북마크 화면이 같은 높이를 갖습니다.
+ * 아래 목록이 더 보이도록 위아래 여백을 작게 둡니다. 버튼은 size="sm" 을 씁니다.
  */
 export function PanelHeader({ title, children }: PanelHeaderProps) {
   return (
@@ -35,7 +36,7 @@ export function PanelHeader({ title, children }: PanelHeaderProps) {
 const styles = StyleSheet.create({
   container: {
     paddingHorizontal: Spacing.md,
-    paddingTop: Spacing.md,
+    paddingTop: Spacing.sm,
     paddingBottom: Spacing.sm,
   },
   row: {

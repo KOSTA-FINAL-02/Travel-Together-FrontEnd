@@ -31,6 +31,7 @@ import {
   getCourseDays,
   useAddCoursePlaces,
   useIsAddingCoursePlaces,
+  useIsUpdatingCourse,
   useCourses,
 } from '@/hooks/use-course';
 import { usePlaces } from '@/hooks/use-place';
@@ -62,8 +63,10 @@ export default function CourseAddScreen() {
   } = useCourses(Number(tripId));
   const course = courses?.find(item => item.day === Number(day));
   const { mutate: addCoursePlaces } = useAddCoursePlaces(Number(tripId));
-  // 다른 화면에서 담는 중이어도 막습니다.
+  // 담는 중('담는 중…' 글자, 장소 줄 막기)
   const isAdding = useIsAddingCoursePlaces(Number(tripId));
+  // 이 여행의 코스를 바꾸는 중(다른 화면의 삭제·옮기기 포함)이면 담기를 막습니다.
+  const isUpdating = useIsUpdatingCourse(Number(tripId));
   const [keyword, setKeyword] = useState('');
   const [searchedKeyword, setSearchedKeyword] = useState('');
   const [filter, setFilter] = useState<PlaceFilter>('ALL');
@@ -104,7 +107,7 @@ export default function CourseAddScreen() {
   /** 고른 장소들을 그 일차 저녁 끝에 한 번에 담고, 성공하면 코스 화면으로 돌아갑니다. */
   function handleSubmit() {
     // 담는 중에 한 번 더 눌려도 두 번 담기지 않게 합니다.
-    if (course === undefined || selectedPlaceIds.length === 0 || isAdding) {
+    if (course === undefined || selectedPlaceIds.length === 0 || isUpdating) {
       return;
     }
     addCoursePlaces(
@@ -238,7 +241,7 @@ export default function CourseAddScreen() {
             ) : (
               <Button
                 title={getSubmitTitle(day, selectedPlaceIds.length, isAdding)}
-                disabled={selectedPlaceIds.length === 0 || isAdding}
+                disabled={selectedPlaceIds.length === 0 || isUpdating}
                 onPress={handleSubmit}
               />
             )}

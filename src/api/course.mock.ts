@@ -1,13 +1,16 @@
 import { ApiError } from '@/api/client';
+import { ErrorCode } from '@/api/error-code';
 import { MOCK_PLACES } from '@/api/place.mock';
 import type {
   AddCoursePlacesRequest,
   AddCoursePlacesResponse,
   Course,
   CoursePlace,
+  CourseSection,
+  DeleteCoursePlaceResponse,
   GetCoursesResponse,
-  UpdateCourseRequest,
-  UpdateCourseResponse,
+  MoveCoursePlaceRequest,
+  MoveCoursePlaceResponse,
 } from '@/types/course';
 
 /**
@@ -126,94 +129,27 @@ const MOCK_COURSES: GetCoursesResponse = [
   { course_id: 3, day: 3, date: '2026-12-22', version: 0, places: [] },
 ];
 
-/** 실제 서버처럼 기다리는 시간(ms). 로딩·저장 중 화면 확인용 */
+/** 실제 서버처럼 기다리는 시간(ms). 로딩·요청 중 화면 확인용 */
 const MOCK_DELAY_MS = 500;
 
-/**
- * 버전 충돌 시험용: 이 course_id(2일차)를 저장하면 항상
- * "다른 멤버가 먼저 저장한" 것처럼 40900 으로 거절합니다.
- */
-const CONFLICT_COURSE_ID = 2;
+/** 구간 순서. 다시 번호를 매길 때 씁니다. */
+const SECTIONS: CourseSection[] = ['MORNING', 'LUNCH', 'DINNER'];
 
-/**
- * 다시 조회 실패 시험용: 처음 저장에 성공한 직후, 처음 버전 충돌이 난 직후의 조회를 한 번씩 실패시킵니다.
- * 앱의 자동 재시도(2번)까지 모두 실패하도록 연속 3번 실패합니다. 앱을 Reload 하면 처음부터 다시입니다.
- */
-const FAILED_GET_COUNT = 3;
-let remainingGetFailures = 0;
-let hasFailedAfterSave = false;
-let hasFailedAfterConflict = false;
-
-/** 가짜 서버의 현재 데이터. 저장하면 새 배열로 바꿉니다(직접 고치지 않음). */
+/** 가짜 서버의 현재 데이터. 바꿀 때는 새 배열로 바꿉니다(직접 고치지 않음). */
 let mockCourses: GetCoursesResponse = MOCK_COURSES;
 
 /** 새로 추가된 장소에 줄 course_place_id */
 let nextCoursePlaceId = 1000;
 
-/** 저장 요청의 place_id 로 장소 정보를 찾는 가짜 장소 테이블 */
+/** place_id 로 장소 정보를 찾는 가짜 장소 테이블 */
 const MOCK_PLACE_TABLE = MOCK_COURSES.flatMap(course =>
   course.places.map(coursePlace => coursePlace.place),
 );
 
 /** 실제 서버처럼 잠깐 기다린 뒤 응답합니다. (로딩 화면 확인용) */
 export function getMockCourses(): Promise<GetCoursesResponse> {
-  // 매번 복사본을 줍니다. 같은 객체를 주면 저장 뒤에도 화면이 바뀌지 않을 수 있습니다.
-  return respondLater(() => {
-    if (remainingGetFailures > 0) {
-      remainingGetFailures -= 1;
-      throw new ApiError(0, '서버에 연결할 수 없습니다.');
-    }
-    return mockCourses.map(copyCourse);
-  });
-}
-
-/** 가짜 저장(PUT). 실제 서버처럼 version 을 비교하고, 통과하면 version 을 1 올립니다. */
-export function updateMockCourse(
-  courseId: number,
-  body: UpdateCourseRequest,
-): Promise<UpdateCourseResponse> {
-  return respondLater(() => {
-    const course = mockCourses.find(item => item.course_id === courseId);
-    if (course === undefined) {
-      throw new ApiError(40400, '코스를 찾을 수 없습니다.');
-    }
-
-    if (courseId === CONFLICT_COURSE_ID) {
-      // 다른 멤버가 먼저 저장한 상황을 흉내 냅니다.
-      replaceCourse({ ...course, version: course.version + 1 });
-      if (!hasFailedAfterConflict) {
-        hasFailedAfterConflict = true;
-        remainingGetFailures = FAILED_GET_COUNT;
-      }
-      throw new ApiError(40900, '다른 멤버가 먼저 수정했습니다.');
-    }
-    if (body.version !== course.version) {
-      throw new ApiError(40900, '다른 멤버가 먼저 수정했습니다.');
-    }
-
-    const places = body.places.map(item => {
-      const place = findMockPlace(item.place_id);
-      if (place === undefined) {
-        throw new ApiError(40400, '장소를 찾을 수 없습니다.');
-      }
-      const coursePlaceId = item.course_place_id ?? nextCoursePlaceId++;
-      return {
-        course_place_id: coursePlaceId,
-        section: item.section,
-        position: item.position,
-        description: item.description,
-        place,
-      };
-    });
-
-    const updated = { ...course, version: course.version + 1, places };
-    replaceCourse(updated);
-    if (!hasFailedAfterSave) {
-      hasFailedAfterSave = true;
-      remainingGetFailures = FAILED_GET_COUNT;
-    }
-    return copyCourse(updated);
-  });
+  // 매번 복사본을 줍니다. 같은 객체를 주면 바뀐 뒤에도 화면이 바뀌지 않을 수 있습니다.
+  return respondLater(() => mockCourses.map(copyCourse));
 }
 
 /**
@@ -226,18 +162,18 @@ export function addMockCoursePlaces(
   body: AddCoursePlacesRequest,
 ): Promise<AddCoursePlacesResponse> {
   return respondLater(() => {
-    const course = mockCourses.find(item => item.course_id === courseId);
-    if (course === undefined) {
-      throw new ApiError(40400, '코스를 찾을 수 없습니다.');
-    }
+    const course = findMockCourse(courseId);
     if (body.place_ids.length === 0) {
-      throw new ApiError(40000, '추가할 장소가 없습니다.');
+      throw new ApiError(ErrorCode.INVALID_INPUT, '추가할 장소가 없습니다.');
     }
     // 모두 찾은 뒤에 넣습니다. 중간에 못 찾으면 하나도 넣지 않습니다.
     const places = body.place_ids.map(placeId => {
       const place = findMockPlace(placeId);
       if (place === undefined) {
-        throw new ApiError(40400, '장소를 찾을 수 없습니다.');
+        throw new ApiError(
+          ErrorCode.PLACE_NOT_FOUND,
+          '장소를 찾을 수 없습니다.',
+        );
       }
       return place;
     });
@@ -255,14 +191,123 @@ export function addMockCoursePlaces(
       description: null,
       place,
     }));
-    const updated = {
-      ...course,
-      version: course.version + 1,
-      places: [...course.places, ...added],
-    };
-    replaceCourse(updated);
-    return copyCourse(updated);
+    return saveMockCourse(course, [...sortByOrder(course.places), ...added]);
   });
+}
+
+/**
+ * 가짜 장소 삭제. 실제 서버처럼 구간마다 position 을 다시 매기고 version 을 1 올립니다.
+ * 그 일차에 없는 장소(이미 삭제됨)면 COURSE_PLACE_NOT_FOUND 로 거절합니다.
+ */
+export function deleteMockCoursePlace(
+  courseId: number,
+  coursePlaceId: number,
+): Promise<DeleteCoursePlaceResponse> {
+  return respondLater(() => {
+    const course = findMockCourse(courseId);
+    findMockCoursePlace(course, coursePlaceId);
+    return saveMockCourse(
+      course,
+      sortByOrder(
+        course.places.filter(item => item.course_place_id !== coursePlaceId),
+      ),
+    );
+  });
+}
+
+/**
+ * 가짜 장소 옮기기(같은 일차 안). 실제 서버처럼 position 이 범위를 넘으면 맨 앞·맨 끝으로 맞추고,
+ * 구간마다 position 을 다시 매긴 뒤 version 을 1 올립니다.
+ * 그 일차에 없는 장소(이미 삭제됨)면 COURSE_PLACE_NOT_FOUND 로 거절합니다.
+ */
+export function moveMockCoursePlace(
+  courseId: number,
+  coursePlaceId: number,
+  body: MoveCoursePlaceRequest,
+): Promise<MoveCoursePlaceResponse> {
+  return respondLater(() => {
+    const course = findMockCourse(courseId);
+    const moving = findMockCoursePlace(course, coursePlaceId);
+    if (!SECTIONS.includes(body.section)) {
+      throw new ApiError(ErrorCode.INVALID_INPUT, '잘못된 입력값입니다.');
+    }
+
+    // 옮길 장소를 뺀 나머지를 구간·순서대로 놓고, 옮길 구간의 그 자리에 끼웁니다.
+    const others = sortByOrder(
+      course.places.filter(item => item.course_place_id !== coursePlaceId),
+    );
+    const target = others.filter(item => item.section === body.section);
+    const index = Math.min(Math.max(body.position, 1), target.length + 1) - 1;
+    target.splice(index, 0, { ...moving, section: body.section });
+    const places = SECTIONS.flatMap(section =>
+      section === body.section
+        ? target
+        : others.filter(item => item.section === section),
+    );
+    return saveMockCourse(course, places);
+  });
+}
+
+function findMockCourse(courseId: number): Course {
+  const course = mockCourses.find(item => item.course_id === courseId);
+  if (course === undefined) {
+    throw new ApiError(ErrorCode.COURSE_NOT_FOUND, '코스를 찾을 수 없습니다.');
+  }
+  return course;
+}
+
+function findMockCoursePlace(course: Course, coursePlaceId: number) {
+  const coursePlace = course.places.find(
+    item => item.course_place_id === coursePlaceId,
+  );
+  if (coursePlace === undefined) {
+    throw new ApiError(
+      ErrorCode.COURSE_PLACE_NOT_FOUND,
+      '코스 장소를 찾을 수 없습니다.',
+    );
+  }
+  return coursePlace;
+}
+
+/**
+ * 장소 목록을 저장하고 version 을 1 올립니다. 서버처럼 구간마다 position 을 1부터 빈칸 없이 다시 매깁니다.
+ * places 는 구간 안에서 원하는 순서대로 주어야 합니다.
+ */
+function saveMockCourse(course: Course, places: CoursePlace[]): Course {
+  const positions: Record<CourseSection, number> = {
+    MORNING: 0,
+    LUNCH: 0,
+    DINNER: 0,
+  };
+  const renumbered = sortBySection(places).map(item => {
+    positions[item.section] += 1;
+    return { ...item, position: positions[item.section] };
+  });
+  const updated = {
+    ...course,
+    version: course.version + 1,
+    places: renumbered,
+  };
+  mockCourses = mockCourses.map(item =>
+    item.course_id === updated.course_id ? updated : item,
+  );
+  return copyCourse(updated);
+}
+
+/** 구간 순서로만 모읍니다. 같은 구간 안에서는 주어진 순서를 지킵니다. */
+function sortBySection(places: CoursePlace[]): CoursePlace[] {
+  return SECTIONS.flatMap(section =>
+    places.filter(item => item.section === section),
+  );
+}
+
+/** 구간 순서, 같은 구간 안에서는 position 순으로 놓습니다. */
+function sortByOrder(places: CoursePlace[]): CoursePlace[] {
+  return SECTIONS.flatMap(section =>
+    places
+      .filter(item => item.section === section)
+      .sort((a, b) => a.position - b.position),
+  );
 }
 
 /**
@@ -286,12 +331,6 @@ function findMockPlace(placeId: number): CoursePlace['place'] | undefined {
     y: place.y,
     thumbnail_url: place.image_url,
   };
-}
-
-function replaceCourse(updated: Course) {
-  mockCourses = mockCourses.map(course =>
-    course.course_id === updated.course_id ? updated : course,
-  );
 }
 
 function copyCourse(course: Course): Course {
