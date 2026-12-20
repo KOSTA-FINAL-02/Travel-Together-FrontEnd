@@ -347,7 +347,7 @@ export default function CourseScreen() {
                 }}
                 asChild
               >
-                <Button title="일정 추가" variant="secondary" size="sm" />
+                <Button title="일정 추가" size="sm" />
               </Link>
             </PanelHeader>
             {places.length === 0 ? (
