@@ -1,10 +1,19 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { getRegions } from '@/api/place';
+import { getPlaces, getRegions } from '@/api/place';
 import { MOCK_PLACES } from '@/api/place.mock';
-import type { Place } from '@/types/place';
+import type { GetPlacesParams, Place } from '@/types/place';
 
 const PLACES_QUERY_KEY = ['place', 'list'];
+
+/** 검색어·카테고리로 장소를 찾습니다. 둘 다 비어 있으면 조회하지 않습니다. */
+export function useSearchPlaces({ keyword, categoryId }: GetPlacesParams) {
+  return useQuery({
+    queryKey: ['place', 'search', keyword, categoryId],
+    queryFn: ({ signal }) => getPlaces({ keyword, categoryId }, signal),
+    enabled: keyword !== '' || categoryId !== null,
+  });
+}
 
 export function useRegions() {
   return useQuery({
