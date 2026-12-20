@@ -26,16 +26,16 @@ src/
 
 도메인 이름은 백엔드 패키지와 맞춘다.
 
-| 도메인 | 내용 | 주요 라우트 |
-|---|---|---|
-| `member` | 로그인, 회원가입, 마이페이지 | `(auth)/*`, `(tabs)/my`, `profile/edit` |
-| `trip` | 홈, 여행 목록, 모임 생성, 초대, 날짜, 상세 | `(tabs)/index`, `(tabs)/trips`, `trips/new`, `invite/[code]`, `dates`, `detail` |
-| `course` | 일차별 코스, 일정 편집 | `course`, `course/edit`, `course/add` |
-| `place` | 장소 상세, 검색, 리뷰, 북마크 | `places/[placeId]` |
-| `expense` | 예산, 지출, 정산 | `expenses`, `expenses/new`, `expenses/settle` |
-| `chat` | 모임 채팅, AI 챗봇 | `chat`, `chatbot` |
-| `vote` | 투표 | `votes` |
-| `notification` | 알림 (2차 기능) | |
+| 도메인         | 내용                                       | 주요 라우트                                                                     |
+| -------------- | ------------------------------------------ | ------------------------------------------------------------------------------- |
+| `member`       | 로그인, 회원가입, 마이페이지               | `(auth)/*`, `(tabs)/my`, `profile/edit`                                         |
+| `trip`         | 홈, 여행 목록, 모임 생성, 초대, 날짜, 상세 | `(tabs)/index`, `(tabs)/trips`, `trips/new`, `invite/[code]`, `dates`, `detail` |
+| `course`       | 일차별 코스, 일정 편집                     | `course`, `course/edit`, `course/add`                                           |
+| `place`        | 장소 상세, 검색, 리뷰, 북마크              | `places/[placeId]`                                                              |
+| `expense`      | 예산, 지출, 정산                           | `expenses`, `expenses/new`, `expenses/settle`                                   |
+| `chat`         | 모임 채팅, AI 챗봇                         | `chat`, `chatbot`                                                               |
+| `vote`         | 투표                                       | `votes`                                                                         |
+| `notification` | 알림 (2차 기능)                            |                                                                                 |
 
 ## 2. 도메인 간 규칙
 
@@ -61,24 +61,24 @@ src/
 
 - 형식: `이모지 type: 한글 요약`. 예: `✨ feat: 카카오 로그인 추가`, `📝 docs: README 문서 작성`
 
-| Type | 이모지 | 설명 | 예시 |
-|---|---|---|---|
-| init | 🎉 | 초기 프로젝트 설정 | `🎉 init: 프로젝트 초기 설정` |
-| feat | ✨ | 새로운 기능 추가 / 기존 기능의 주요 변경 | `✨ feat: 음악 추천 기능 추가` |
-| remove | 🔥 | 코드나 파일 삭제 | `🔥 remove: 사용하지 않는 이미지 파일 삭제` |
-| bug | 🐛 | 버그 수정 | `🐛 bug: 추천 결과 중복 문제 수정` |
-| typo | ✏️ | 오타 수정 (코드 또는 문서) | `✏️ typo: 주석 오타 수정` |
-| docs | 📝 | 문서 수정 (README 등) | `📝 docs: README에 프로젝트 정보 추가` |
-| style | 💄 | CSS, UI 관련 수정 (기능 변경 없이 스타일만 변경) | `💄 style: 버튼 색상 변경` |
-| refactor | ♻️ | 코드 리팩토링 (동작 변화 없음) | `♻️ refactor: 조건문 구조 개선` |
-| test | 🧪 | 테스트 코드 추가, 수정, 삭제 | `🧪 test: 추천 기능 단위 테스트 추가` |
-| assets | 🍱 | 이미지, 아이콘 등 에셋 파일 추가 | `🍱 assets: 캐릭터 이미지 추가` |
-| chore | 🐳 | 기타 설정 작업 (패키지 설정, 환경 설정 등) | `🐳 chore: tsconfig 경로 수정` |
-| logic | 👔 | 비즈니스 로직 수정 | `👔 logic: 정산 금액 계산 방식 변경` |
-| merge | 🔀 | 브랜치 병합 | `🔀 merge: develop 브랜치 병합` |
-| comment | 💬 | 코드에 주석 추가 또는 변경 | `💬 comment: fetch 함수에 주석 추가` |
-| rename | 🚚 | 파일명, 폴더명 변경 | `🚚 rename: components 폴더명을 ui-components로 변경` |
-| deploy | 🚀 | 배포 | `🚀 deploy: 배포` |
+| Type     | 이모지 | 설명                                             | 예시                                                  |
+| -------- | ------ | ------------------------------------------------ | ----------------------------------------------------- |
+| init     | 🎉     | 초기 프로젝트 설정                               | `🎉 init: 프로젝트 초기 설정`                         |
+| feat     | ✨     | 새로운 기능 추가 / 기존 기능의 주요 변경         | `✨ feat: 음악 추천 기능 추가`                        |
+| remove   | 🔥     | 코드나 파일 삭제                                 | `🔥 remove: 사용하지 않는 이미지 파일 삭제`           |
+| bug      | 🐛     | 버그 수정                                        | `🐛 bug: 추천 결과 중복 문제 수정`                    |
+| typo     | ✏️     | 오타 수정 (코드 또는 문서)                       | `✏️ typo: 주석 오타 수정`                             |
+| docs     | 📝     | 문서 수정 (README 등)                            | `📝 docs: README에 프로젝트 정보 추가`                |
+| style    | 💄     | CSS, UI 관련 수정 (기능 변경 없이 스타일만 변경) | `💄 style: 버튼 색상 변경`                            |
+| refactor | ♻️     | 코드 리팩토링 (동작 변화 없음)                   | `♻️ refactor: 조건문 구조 개선`                       |
+| test     | 🧪     | 테스트 코드 추가, 수정, 삭제                     | `🧪 test: 추천 기능 단위 테스트 추가`                 |
+| assets   | 🍱     | 이미지, 아이콘 등 에셋 파일 추가                 | `🍱 assets: 캐릭터 이미지 추가`                       |
+| chore    | 🐳     | 기타 설정 작업 (패키지 설정, 환경 설정 등)       | `🐳 chore: tsconfig 경로 수정`                        |
+| logic    | 👔     | 비즈니스 로직 수정                               | `👔 logic: 정산 금액 계산 방식 변경`                  |
+| merge    | 🔀     | 브랜치 병합                                      | `🔀 merge: develop 브랜치 병합`                       |
+| comment  | 💬     | 코드에 주석 추가 또는 변경                       | `💬 comment: fetch 함수에 주석 추가`                  |
+| rename   | 🚚     | 파일명, 폴더명 변경                              | `🚚 rename: components 폴더명을 ui-components로 변경` |
+| deploy   | 🚀     | 배포                                             | `🚀 deploy: 배포`                                     |
 
 ### 3.4 이슈
 
@@ -100,21 +100,21 @@ src/
 
 ### 4.1 네이밍
 
-| 대상 | 규칙 | 예 |
-|---|---|---|
-| 파일·폴더 | kebab-case | `trip-card.tsx`, `use-trips.ts` |
-| 컴포넌트 | PascalCase | `TripCard` |
-| 화면 컴포넌트 | PascalCase + `Screen` | `CourseScreen` |
-| 훅 | `use` + 대상 | `useTrips()` |
-| store 훅 | `use{대상}Store` | `useAuthStore` |
-| 타입 | PascalCase | `TripMember` |
-| 요청·응답 타입 | `{동작}{대상}Request/Response` | `CreateTripRequest`, `GetTripResponse` |
-| API 함수 | `get / create / update / delete + 대상` | `getTrips()`, `createTrip()` |
-| 이벤트 | props는 `on~`, 처리 함수는 `handle~` | `onPress`, `handleSubmit` |
-| boolean | `is / has / can` 접두사 | `isLoading`, `hasError` |
-| 상수 | UPPER_SNAKE (테마 객체는 `Colors`처럼 PascalCase) | `MAX_MEMBER_COUNT` |
-| 라우트 파라미터 | camelCase | `[tripId]`, `[placeId]` |
-| 변수·필드 | camelCase, 약어 피하기 | `tripId` (`tId` ✗) |
+| 대상            | 규칙                                              | 예                                     |
+| --------------- | ------------------------------------------------- | -------------------------------------- |
+| 파일·폴더       | kebab-case                                        | `trip-card.tsx`, `use-trips.ts`        |
+| 컴포넌트        | PascalCase                                        | `TripCard`                             |
+| 화면 컴포넌트   | PascalCase + `Screen`                             | `CourseScreen`                         |
+| 훅              | `use` + 대상                                      | `useTrips()`                           |
+| store 훅        | `use{대상}Store`                                  | `useAuthStore`                         |
+| 타입            | PascalCase                                        | `TripMember`                           |
+| 요청·응답 타입  | `{동작}{대상}Request/Response`                    | `CreateTripRequest`, `GetTripResponse` |
+| API 함수        | `get / create / update / delete + 대상`           | `getTrips()`, `createTrip()`           |
+| 이벤트          | props는 `on~`, 처리 함수는 `handle~`              | `onPress`, `handleSubmit`              |
+| boolean         | `is / has / can` 접두사                           | `isLoading`, `hasError`                |
+| 상수            | UPPER_SNAKE (테마 객체는 `Colors`처럼 PascalCase) | `MAX_MEMBER_COUNT`                     |
+| 라우트 파라미터 | camelCase                                         | `[tripId]`, `[placeId]`                |
+| 변수·필드       | camelCase, 약어 피하기                            | `tripId` (`tId` ✗)                     |
 
 ### 4.2 포맷
 
@@ -153,6 +153,7 @@ src/
 ### 4.6 라우팅
 
 - 화면 이동은 `expo-router`의 `Link`, `router`를 쓴다. `@react-navigation/*`를 직접 import하지 않는다.
+- 로그인이 필요한 화면(여행 생성·상세 등)으로 가는 버튼과 카드는 `Link` 대신 `hooks/use-login-guard.ts`의 `useLoginGuard()`로 이동한다. 로그인하지 않았으면 안내 팝업이 뜬다. 탭 3개와 로그인·회원가입을 뺀 화면은 `src/app/_layout.tsx`의 `Stack.Protected`로도 막혀 있어, 가드 없이 이동하면 아무 반응 없이 무시된다.
 - 파라미터가 있는 경로는 객체로 쓴다. 예: `{ pathname: '/trips/[tripId]/course', params: { tripId } }`
 - 스택 화면을 추가하면 `src/app/_layout.tsx`에 헤더 제목을 등록한다.
 
@@ -167,18 +168,20 @@ src/
 
 ### 4.8 상태 관리
 
-| 데이터 | 담당 |
-|---|---|
-| 서버에서 온 것 (여행, 코스, 지출, 투표 등) | TanStack Query |
-| 여러 화면이 함께 쓰는 앱 값 (로그인 토큰, 모임 생성 중 입력값) | Zustand |
-| 한 화면에서만 쓰는 값 | `useState` |
+| 데이터                                                         | 담당           |
+| -------------------------------------------------------------- | -------------- |
+| 서버에서 온 것 (여행, 코스, 지출, 투표 등)                     | TanStack Query |
+| 여러 화면이 함께 쓰는 앱 값 (로그인 토큰, 모임 생성 중 입력값) | Zustand        |
+| 한 화면에서만 쓰는 값                                          | `useState`     |
 
 - **서버 데이터를 Zustand store에 복사하지 않는다.**
 - 조회는 `useQuery`, 생성·수정·삭제는 `useMutation`을 쓰고, 성공하면 관련 쿼리를 `invalidateQueries`로 갱신한다.
 - `queryKey`는 `[도메인, ...]`으로 시작한다. 예: `['trip', tripId]`, `['expense', 'list', tripId]`
 - 조회·변경 훅은 `hooks/use-<대상>.ts`에 두고, 그 안에서 `api/<도메인>.ts` 함수를 호출한다.
 - store는 대상별로 파일을 나눈다. 값을 꺼낼 때는 필요한 것만 고른다. 예: `useAuthStore(state => state.accessToken)`
-- 로그아웃할 때는 `clearAuth()`와 `queryClient.clear()`를 함께 호출한다.
+- 로그아웃할 때는 `clearAuth()`만 호출한다. 토큰이 지워지면 `api/query-client.ts`가 `queryClient.clear()`를 함께 실행한다. 서버가 401(`40101`)을 주면 `request()`가 같은 방식으로 로그아웃시킨다.
+- 로그인 토큰은 자동 로그인을 켠 경우에만 `expo-secure-store`에 저장한다(`stores/auth-store.ts`). 웹은 안전한 저장소가 없어 토큰을 저장하지 않으므로 자동 로그인과 이메일 기억하기를 지원하지 않는다(`stores/secure-storage.ts`). 저장·삭제는 `auth-store`의 `setAuth()`/`clearAuth()`가 순서를 지켜 끝까지 처리하고 결과를 돌려준다. 앱을 열 때 저장된 값을 읽어 만료됐거나 깨진 기록은 버리고, 다 읽은 뒤에 화면을 보여준다(`hooks/use-stores-hydrated.ts`).
+- 서버 에러 코드는 `api/error-code.ts`의 `ErrorCode`를 쓰고, 숫자를 화면에 직접 적지 않는다.
 
 ### 4.9 테스트
 
@@ -203,5 +206,4 @@ src/
 
 정해지면 위 해당 항목에 적는다.
 
-- 로그인 토큰 저장 방식 (예: `expo-secure-store`)
 - 카카오 로그인·지도 연동 방식

@@ -9,6 +9,8 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { queryClient } from '@/api/query-client';
 import { Colors, FontFamily } from '@/constants/theme';
 import { useAppStateFocus } from '@/hooks/use-app-state-focus';
+import { useStoresHydrated } from '@/hooks/use-stores-hydrated';
+import { useAuthStore } from '@/stores/auth-store';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -25,11 +27,14 @@ const theme = {
 
 export default function RootLayout() {
   useAppStateFocus();
+  const isLoggedIn = useAuthStore(state => state.accessToken !== null);
   const [isFontLoaded, fontError] = useFonts({
     [FontFamily.base]: require('@/assets/fonts/PretendardVariable.ttf'),
   });
   // 폰트를 못 불러와도 기본 글꼴로 앱은 열립니다.
-  const isReady = isFontLoaded || fontError !== null;
+  // 저장된 로그인 정보를 읽은 뒤에 화면을 보여줍니다.
+  const isHydrated = useStoresHydrated();
+  const isReady = (isFontLoaded || fontError !== null) && isHydrated;
 
   useEffect(() => {
     if (isReady) SplashScreen.hide();
@@ -63,51 +68,54 @@ export default function RootLayout() {
               name="(auth)/signup"
               options={{ headerShown: false }}
             />
-            <Stack.Screen
-              name="profile/edit"
-              options={{ title: '회원정보 수정' }}
-            />
-            <Stack.Screen
-              name="trips/new"
-              options={{ title: '새 여행 만들기' }}
-            />
-            <Stack.Screen name="invite/[code]" options={{ title: '초대' }} />
-            <Stack.Screen
-              name="trips/[tripId]/chatbot"
-              options={{ title: 'AI 비서' }}
-            />
-            <Stack.Screen
-              name="trips/[tripId]/course/add"
-              options={{ title: '일정 추가' }}
-            />
-            <Stack.Screen
-              name="trips/[tripId]/expenses/new"
-              options={{ title: '지출 등록' }}
-            />
-            <Stack.Screen
-              name="trips/[tripId]/expenses/settle"
-              options={{ title: '정산하기' }}
-            />
-            <Stack.Screen
-              name="trips/[tripId]/created"
-              options={{
-                title: '생성 완료',
-                headerBackVisible: false,
-                gestureEnabled: false,
-              }}
-            />
-            <Stack.Screen
-              name="trips/[tripId]/dates"
-              options={{ title: '날짜 선택하기' }}
-            />
-            <Stack.Screen
-              name="trips/[tripId]/votes"
-              options={{ title: '투표' }}
-            />
-            <Stack.Screen
-              name="places/[placeId]"
-              options={{ title: '장소 상세', headerShown: false }}
-            />
+            {/* 둘러보기는 로그인 없이, 나머지 화면은 로그인 뒤에만 열립니다. */}
+            <Stack.Protected guard={isLoggedIn}>
+              <Stack.Screen
+                name="profile/edit"
+                options={{ title: '회원정보 수정' }}
+              />
+              <Stack.Screen
+                name="trips/new"
+                options={{ title: '새 여행 만들기' }}
+              />
+              <Stack.Screen name="invite/[code]" options={{ title: '초대' }} />
+              <Stack.Screen
+                name="trips/[tripId]/chatbot"
+                options={{ title: 'AI 비서' }}
+              />
+              <Stack.Screen
+                name="trips/[tripId]/course/add"
+                options={{ title: '일정 추가' }}
+              />
+              <Stack.Screen
+                name="trips/[tripId]/expenses/new"
+                options={{ title: '지출 등록' }}
+              />
+              <Stack.Screen
+                name="trips/[tripId]/expenses/settle"
+                options={{ title: '정산하기' }}
+              />
+              <Stack.Screen
+                name="trips/[tripId]/created"
+                options={{
+                  title: '생성 완료',
+                  headerBackVisible: false,
+                  gestureEnabled: false,
+                }}
+              />
+              <Stack.Screen
+                name="trips/[tripId]/dates"
+                options={{ title: '날짜 선택하기' }}
+              />
+              <Stack.Screen
+                name="trips/[tripId]/votes"
+                options={{ title: '투표' }}
+              />
+              <Stack.Screen
+                name="places/[placeId]"
+                options={{ title: '장소 상세', headerShown: false }}
+              />
+            </Stack.Protected>
           </Stack>
         </ThemeProvider>
       </QueryClientProvider>
