@@ -87,7 +87,12 @@ export default function PlaceScreen() {
   }>();
   const { places } = usePlaces();
   // 북마크는 이 여행(tripId)의 서버 값입니다. 여행 밖에서 열면 조회하지 않고 버튼도 없습니다.
-  const { data: bookmarks } = useBookmarks(Number(tripId));
+  const {
+    data: bookmarks,
+    isError: hasBookmarksError,
+    isFetching: isFetchingBookmarks,
+    refetch: refetchBookmarks,
+  } = useBookmarks(Number(tripId));
   const { mutate: toggleBookmark } = useToggleBookmark(Number(tripId));
   // 담긴 일차와 담을 일차는 코스 데이터에서 가져옵니다. (tripId 가 없으면 조회하지 않습니다)
   const {
@@ -156,8 +161,13 @@ export default function PlaceScreen() {
 
   const reviews = [...addedReviews, ...place.reviews];
   const { place_id, place_name: placeName } = place;
+  // 북마크 목록을 받기 전(또는 받지 못함)에는 '북마크 안 함'과 구분합니다.
+  // 모르는 채로 누르면 이미 북마크한 장소에 추가 요청을 보내기 때문에, 받은 뒤에만 켜고 끕니다.
+  const isBookmarkLoaded = bookmarks !== undefined;
   const isBookmarked =
     bookmarks?.some(bookmark => bookmark.place_id === place_id) ?? false;
+  // 목록을 처음 받는 데 실패했으면 버튼이 다시 불러오기가 됩니다.
+  const isBookmarkRetry = !isBookmarkLoaded && hasBookmarksError;
   const days = courses === undefined ? [] : getCourseDays(courses, place_id);
   const isSelected = selectedPlaceIds?.includes(place_id) ?? false;
   const categoryLabel = getCategoryLabel(place.category_code);
@@ -304,13 +314,32 @@ export default function PlaceScreen() {
           <View style={styles.footerRow}>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={isBookmarked ? '북마크 해제' : '북마크'}
-              accessibilityState={{ selected: isBookmarked }}
+              accessibilityLabel={
+                isBookmarkRetry
+                  ? '북마크 다시 불러오기'
+                  : isBookmarked
+                    ? '북마크 해제'
+                    : '북마크'
+              }
+              accessibilityState={{
+                selected: isBookmarked,
+                disabled: !isBookmarkLoaded && !isBookmarkRetry,
+              }}
+              disabled={
+                isBookmarkRetry ? isFetchingBookmarks : !isBookmarkLoaded
+              }
               onPress={() =>
-                toggleBookmark({ placeId: place_id, isBookmarked })
+                isBookmarkRetry
+                  ? void refetchBookmarks()
+                  : toggleBookmark({ placeId: place_id, isBookmarked })
               }
             >
-              <View style={styles.bookmarkButton}>
+              <View
+                style={[
+                  styles.bookmarkButton,
+                  !isBookmarkLoaded && styles.bookmarkButtonUnknown,
+                ]}
+              >
                 <Pin
                   size={FontSize.lg}
                   color={Colors.blue}
@@ -517,6 +546,8 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
     padding: Spacing.md,
   },
+  // 북마크 여부를 아직 모를 때(받는 중·실패) 흐리게 보입니다.
+  bookmarkButtonUnknown: { opacity: 0.4 },
   bookmarkButton: {
     width: 48,
     height: 48,
