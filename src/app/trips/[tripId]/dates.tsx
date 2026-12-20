@@ -110,20 +110,11 @@ export default function DatesScreen() {
         </AppText>
       ) : null}
       <View style={styles.actions}>
-        <View style={styles.later}>
-          <Button
-            title="나중에"
-            variant="secondary"
-            onPress={() => router.back()}
-          />
-        </View>
-        <View style={styles.submit}>
-          <Button
-            title={update.isPending ? '저장하는 중...' : '날짜 선택'}
-            disabled={!canSubmit}
-            onPress={handleSubmit}
-          />
-        </View>
+        <Button
+          title={update.isPending ? '저장하는 중...' : '날짜 선택'}
+          disabled={!canSubmit}
+          onPress={handleSubmit}
+        />
       </View>
     </SafeAreaView>
   );
@@ -145,7 +136,5 @@ const styles = StyleSheet.create({
     fontSize: FontSize.body,
     color: Colors.errorText,
   },
-  actions: { flexDirection: 'row', gap: Spacing.sm, padding: Spacing.md },
-  later: { flex: 1 },
-  submit: { flex: 2 },
+  actions: { padding: Spacing.md },
 });
