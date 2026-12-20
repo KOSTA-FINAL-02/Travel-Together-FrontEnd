@@ -1,5 +1,6 @@
 import { request } from '@/api/client';
 import type {
+  GetPlaceResponse,
   GetPlacesParams,
   GetPlacesResponse,
   GetRegionResponse,
@@ -21,4 +22,9 @@ export function getPlaces(
   if (keyword !== '') query.set('keyword', keyword);
   if (categoryId !== null) query.set('category_id', String(categoryId));
   return request<GetPlacesResponse>(`/places?${query.toString()}`, { signal });
+}
+
+/** 장소 하나의 기본 정보와 실시간 정보(place_detail)를 받습니다. */
+export function getPlace(placeId: number, signal?: AbortSignal) {
+  return request<GetPlaceResponse>(`/places/${placeId}`, { signal });
 }
