@@ -69,3 +69,21 @@ export type GetTripResponse = TripListItem & {
   /** 방장에게만 내려옵니다. */
   invitation_code: string | null;
 };
+
+/** 내가 갈 수 있는 날짜 전체. 기존에 저장한 날짜를 이 값으로 바꿉니다. */
+export type UpdateAvailableDatesRequest = {
+  /** YYYY-MM-DD */
+  dates: string[];
+};
+
+/** 구성원 한 명이 갈 수 있다고 고른 날짜 */
+export type MemberAvailableDates = {
+  trip_member_id: number;
+  member_id: number;
+  nickname: string;
+  /** YYYY-MM-DD, 빠른 날부터 */
+  dates: string[];
+};
+
+/** 여행 구성원 전원의 가능한 날짜 */
+export type GetAvailableDatesResponse = MemberAvailableDates[];

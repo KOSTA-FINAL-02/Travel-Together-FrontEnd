@@ -1,7 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { createTrip, getTrip, getTrips, updateTrip } from '@/api/trip';
-import type { UpdateTripRequest } from '@/types/trip';
+import {
+  createTrip,
+  getAvailableDates,
+  getTrip,
+  getTrips,
+  updateAvailableDates,
+  updateTrip,
+} from '@/api/trip';
+import type {
+  UpdateAvailableDatesRequest,
+  UpdateTripRequest,
+} from '@/types/trip';
 
 const TRIP_LIST_KEY = ['trip', 'list'];
 
@@ -40,5 +50,26 @@ export function useUpdateTrip(tripId: string) {
         queryClient.invalidateQueries({ queryKey: ['trip', tripId] }),
         queryClient.invalidateQueries({ queryKey: TRIP_LIST_KEY }),
       ]),
+  });
+}
+
+/** 여행 구성원 전원의 가능한 날짜 */
+export function useAvailableDates(tripId: string) {
+  return useQuery({
+    queryKey: ['trip', tripId, 'available-dates'],
+    queryFn: ({ signal }) => getAvailableDates(tripId, signal),
+  });
+}
+
+export function useUpdateAvailableDates(tripId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (body: UpdateAvailableDatesRequest) =>
+      updateAvailableDates(tripId, body),
+    onSuccess: () =>
+      queryClient.invalidateQueries({
+        queryKey: ['trip', tripId, 'available-dates'],
+      }),
   });
 }
