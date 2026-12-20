@@ -347,7 +347,8 @@ export default function PlaceScreen() {
                       onPress={() => {
                         setOpenSheet('DAY');
                         // 고르는 순간 최신 일정이 필요합니다. 받아 오면 "가득" 표시가 열린 창에서 바뀝니다.
-                        void refetchCourses();
+                        // 실패하면 안내합니다("가득"이 옛 값일 수 있음을 알 수 있게).
+                        void refetchCoursesOrAlert(refetchCourses);
                       }}
                     />
                   )}

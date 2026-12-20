@@ -232,7 +232,8 @@ export default function CourseScreen() {
   /** 북마크 줄의 [일정 추가]: 일차 고르기 창을 열고, 최신 일정을 받아 "가득" 표시를 맞춥니다. */
   function handleOpenDayPicker(place: Place) {
     setPickingPlace(place);
-    void refetch();
+    // 실패하면 안내합니다("가득"이 옛 값일 수 있음을 알 수 있게).
+    void refetchCoursesOrAlert(refetch);
   }
 
   /** 장소 상세 열기. 북마크에서 열면 상세에 [일정 추가](일차 고르기)가 있고, 일차에서 열면 없습니다. */
