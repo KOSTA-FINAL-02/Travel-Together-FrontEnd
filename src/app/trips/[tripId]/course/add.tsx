@@ -7,9 +7,10 @@ import {
   Pressable,
   StyleSheet,
   TextInput,
+  useWindowDimensions,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
@@ -17,12 +18,13 @@ import { AddPlaceItem } from '@/components/course/add-place-item';
 import {
   PlaceCategoryChips,
   type PlaceCategoryFilter,
-} from '@/components/place/place-category-chips';
+} from '@/components/place-category-chips';
 import {
   type MapPlace,
   PlaceMap,
   type RoutePlace,
 } from '@/components/place-map';
+import { PlaceSearchSheet } from '@/components/place-search-sheet';
 import { PLACE_CATEGORIES } from '@/constants/place-category';
 import {
   Colors,
@@ -35,9 +37,9 @@ import {
 import {
   getCourseDays,
   useAddCoursePlaces,
+  useCourses,
   useIsAddingCoursePlaces,
   useIsUpdatingCourse,
-  useCourses,
 } from '@/hooks/use-course';
 import { useToggleBookmark, useTripPlaces } from '@/hooks/use-place';
 import {
@@ -46,6 +48,11 @@ import {
   useCourseAddStore,
 } from '@/stores/course-add-store';
 import type { TripPlaceSummary } from '@/types/place';
+
+/** 펼친 바텀시트의 높이(화면 높이 대비) */
+const SHEET_HEIGHT_RATIO = 0.45;
+/** 지도 위쪽을 덮는 검색창과 카테고리 칩의 높이. 마커가 그 밑에 깔리지 않게 띄웁니다. */
+const SEARCH_AREA_HEIGHT = 120;
 
 /** 칸이 아직 없을 때(첫 화면 그리기) 쓰는 빈 목록. 매번 새 배열을 만들면 다시 그리기가 반복됩니다. */
 const NO_SELECTION: number[] = [];
@@ -62,6 +69,11 @@ export default function CourseAddScreen() {
     day?: string;
   }>();
   const isSelectable = day !== undefined;
+  const insets = useSafeAreaInsets();
+  const { height: windowHeight } = useWindowDimensions();
+  const sheetHeight =
+    Math.round(windowHeight * SHEET_HEIGHT_RATIO) + insets.bottom;
+  const [isSheetExpanded, setIsSheetExpanded] = useState(true);
   const { mutate: toggleBookmark } = useToggleBookmark(Number(tripId));
   // 담긴 일차 배지와 담을 일차(course_id)는 코스 데이터에서 가져옵니다.
   const {
@@ -183,6 +195,9 @@ export default function CourseAddScreen() {
         <PlaceMap
           places={mapPlaces}
           routePlaces={routePlaces}
+          // 위쪽은 검색창·칩이, 아래쪽은 펼친 바텀시트가 덮으므로 마커가 그 밑에 깔리지 않게 띄웁니다.
+          topInset={SEARCH_AREA_HEIGHT}
+          bottomInset={sheetHeight}
           // 고른 장소의 마커는 노란색으로 보입니다.
           selectedIds={selectedPlaceIds.map(String)}
           onMarkerPress={handlePressMarker}
@@ -215,19 +230,27 @@ export default function CourseAddScreen() {
         </View>
       </View>
 
-      <SafeAreaView style={styles.panel} edges={['bottom']}>
+      <PlaceSearchSheet
+        expandedHeight={sheetHeight}
+        bottomInset={insets.bottom}
+        isExpanded={isSheetExpanded}
+        onExpandedChange={setIsSheetExpanded}
+        header={
+          <View style={styles.sheetHeader}>
+            <AppText accessibilityRole="header" style={styles.panelTitle}>
+              장소
+            </AppText>
+          </View>
+        }
+      >
         <FlatList
+          style={styles.list}
           data={places}
           keyExtractor={place => String(place.place_id)}
           keyboardShouldPersistTaps="handled"
           // 고른 장소·담긴 일차는 data 밖의 값이라 바뀌면 다시 그리도록 알려 줍니다.
           extraData={[selectedPlaceIds, courses]}
           contentContainerStyle={styles.listContent}
-          ListHeaderComponent={
-            <AppText accessibilityRole="header" style={styles.panelTitle}>
-              장소
-            </AppText>
-          }
           ListEmptyComponent={
             isPlacesPending && !hasPlacesError ? (
               <ActivityIndicator color={Colors.blue} />
@@ -304,7 +327,7 @@ export default function CourseAddScreen() {
             )}
           </View>
         )}
-      </SafeAreaView>
+      </PlaceSearchSheet>
     </View>
   );
 }
@@ -325,7 +348,7 @@ function getCategoryId(filter: PlaceCategoryFilter) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Colors.surface },
-  mapArea: { height: '43%' },
+  mapArea: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
   searchOverlay: {
     position: 'absolute',
     top: Spacing.md,
@@ -367,12 +390,11 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.surface,
     boxShadow: Shadow.card,
   },
-  panel: {
-    flex: 1,
-    marginTop: -Radius.lg,
-    borderTopLeftRadius: Radius.lg,
-    borderTopRightRadius: Radius.lg,
-    backgroundColor: Colors.surface,
+  list: { flex: 1 },
+  sheetHeader: {
+    paddingHorizontal: Spacing.md,
+    paddingTop: Spacing.sm,
+    paddingBottom: Spacing.md,
   },
   listContent: { padding: Spacing.md, gap: Spacing.md },
   footer: {
@@ -390,7 +412,6 @@ const styles = StyleSheet.create({
     fontSize: FontSize.lg,
     fontWeight: '700',
     color: Colors.black,
-    marginBottom: Spacing.sm,
   },
   errorBox: { gap: Spacing.sm },
   empty: {

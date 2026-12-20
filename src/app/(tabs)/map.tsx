@@ -14,23 +14,23 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
+import { type MapPlace, PlaceMap } from '@/components/place-map';
 import {
   type PlaceCategoryFilter,
   PlaceCategoryChips,
-} from '@/components/place/place-category-chips';
+} from '@/components/place-category-chips';
 import { PlaceSearchBar } from '@/components/place/place-search-bar';
 import { PlaceSearchItem } from '@/components/place/place-search-item';
-import { PlaceSearchSheet } from '@/components/place/place-search-sheet';
-import { type MapPlace, PlaceMap } from '@/components/place-map';
-import { Colors, FontSize, Radius, Shadow, Spacing } from '@/constants/theme';
+import { PlaceSearchSheet } from '@/components/place-search-sheet';
 import { PLACE_CATEGORIES } from '@/constants/place-category';
+import { Colors, FontSize, Radius, Shadow, Spacing } from '@/constants/theme';
 import { useRequireLogin } from '@/hooks/use-login-guard';
 import { useMyLocation } from '@/hooks/use-my-location';
 import { useSearchPlaces } from '@/hooks/use-place';
 import { useAuthStore } from '@/stores/auth-store';
 
 /** 펼친 바텀시트의 높이(화면 높이 대비) */
-const SHEET_HEIGHT_RATIO = 0.62;
+const SHEET_HEIGHT_RATIO = 0.35;
 
 export default function MapScreen() {
   const insets = useSafeAreaInsets();
