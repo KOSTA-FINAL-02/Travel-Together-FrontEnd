@@ -24,6 +24,7 @@ import {
   alertSelectionLimit,
   getAddablePlaceCount,
   getCourseDays,
+  refetchCoursesOrAlert,
   useAddCoursePlaces,
   useIsAddingCoursePlaces,
   useIsUpdatingCourse,
@@ -107,8 +108,13 @@ export default function CourseAddScreen() {
   /** 체크박스: 고를 수 있는 수를 넘으면 고르지 않고 안내합니다. */
   function handleToggleSelect(placeId: number) {
     if (!toggleSelected(selectionId, placeId, addableCount)) {
-      alertSelectionLimit(course);
+      alertSelectionLimit(course, handleRefetchCourses);
     }
+  }
+
+  /** 상한으로 막혔을 때 최신 일정을 받아 상한을 다시 계산합니다(다른 멤버가 장소를 뺐을 수 있음). */
+  function handleRefetchCourses() {
+    void refetchCoursesOrAlert(refetchCourses);
   }
 
   function handleSearch() {
@@ -266,9 +272,22 @@ export default function CourseAddScreen() {
             ) : (
               <>
                 {(addableCount === 0 || overCount > 0) && (
-                  <AppText style={styles.footerMessage}>
-                    {getOverLimitMessage(day, addableCount, overCount)}
-                  </AppText>
+                  <>
+                    <AppText style={styles.footerMessage}>
+                      {getOverLimitMessage(day, addableCount, overCount)}
+                    </AppText>
+                    {/* 다른 멤버가 장소를 뺐다면 다시 받아 상한이 늘 수 있습니다. */}
+                    <Button
+                      title={
+                        isFetchingCourses
+                          ? '다시 불러오는 중…'
+                          : '일정 다시 불러오기'
+                      }
+                      variant="secondary"
+                      disabled={isFetchingCourses}
+                      onPress={handleRefetchCourses}
+                    />
+                  </>
                 )}
                 <Button
                   title={getSubmitTitle(

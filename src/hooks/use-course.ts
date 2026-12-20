@@ -309,10 +309,30 @@ export function getFullDays(courses: Course[]) {
 }
 
 /**
+ * 코스를 다시 받고, 실패하면 안내합니다. 상한으로 막힌 화면의 [다시 불러오기]에서 씁니다.
+ * 상한은 받아 둔 코스로 판단하는데 코스는 주기적으로 다시 받지 않아, 다른 멤버가 장소를 빼도
+ * 한 화면에 머무는 동안에는 계속 막혀 보이기 때문입니다. (2-8 실시간 받기가 생기면 자동으로 풀립니다)
+ * 실패를 알리지 않으면 눌러도 그대로라 또 막힌 것처럼 보이므로 안내합니다.
+ */
+export async function refetchCoursesOrAlert(
+  refetch: () => Promise<{ isError: boolean }>,
+) {
+  const result = await refetch();
+  if (result.isError) {
+    Alert.alert('일정을 불러오지 못했어요', '잠시 후 다시 시도해 주세요.');
+  }
+}
+
+/**
  * 고를 수 있는 수를 넘겨 고르려 할 때의 안내.
  * 하루 상한 때문에 줄었으면 일차 기준으로, 아니면 한 번 상한 기준으로 알립니다.
+ * 하루 상한 때문일 때만 [다시 불러오기]를 줍니다. 다른 멤버가 장소를 뺐으면 상한이 늘 수 있습니다.
+ * (한 번 상한은 다시 받아도 같으므로 주지 않습니다)
  */
-export function alertSelectionLimit(course: Course | undefined) {
+export function alertSelectionLimit(
+  course: Course | undefined,
+  onRefresh: () => void,
+) {
   const addable =
     course === undefined ? MAX_PLACES_PER_ADD : getAddablePlaceCount(course);
   if (course === undefined || addable === MAX_PLACES_PER_ADD) {
@@ -327,6 +347,10 @@ export function alertSelectionLimit(course: Course | undefined) {
     addable === 0
       ? `${course.day}일차는 하루 ${MAX_PLACES_PER_DAY}곳이 다 찼어요.`
       : `${course.day}일차에는 ${addable}곳만 더 담을 수 있어요. (하루 ${MAX_PLACES_PER_DAY}곳)`,
+    [
+      { text: '닫기', style: 'cancel' },
+      { text: '다시 불러오기', onPress: onRefresh },
+    ],
   );
 }
 

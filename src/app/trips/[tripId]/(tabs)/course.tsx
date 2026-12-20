@@ -36,6 +36,7 @@ import {
   getFullDays,
   getMoveTarget,
   isCourseFull,
+  refetchCoursesOrAlert,
   toCourseRows,
   useAddCoursePlaces,
   useCourses,
@@ -62,7 +63,12 @@ const SECTION_ICONS: Record<CourseSection, typeof Sun> = {
 
 export default function CourseScreen() {
   const { tripId } = useLocalSearchParams<{ tripId: string }>();
-  const { data: courses, isPending, refetch } = useCourses(Number(tripId));
+  const {
+    data: courses,
+    isPending,
+    isFetching,
+    refetch,
+  } = useCourses(Number(tripId));
   const [selectedTab, setSelectedTab] = useState<CourseTab>(1);
   // 지도 마커나 장소 카드를 눌러 강조한 장소(카드·마커 키)
   const [pressedPlaceKey, setPressedPlaceKey] = useState<string | null>(null);
@@ -223,6 +229,12 @@ export default function CourseScreen() {
     });
   }
 
+  /** 북마크 줄의 [일정 추가]: 일차 고르기 창을 열고, 최신 일정을 받아 "가득" 표시를 맞춥니다. */
+  function handleOpenDayPicker(place: Place) {
+    setPickingPlace(place);
+    void refetch();
+  }
+
   /** 장소 상세 열기. 북마크에서 열면 상세에 [일정 추가](일차 고르기)가 있고, 일차에서 열면 없습니다. */
   function openPlace(placeId: number, isFromBookmark: boolean) {
     router.push({
@@ -364,7 +376,7 @@ export default function CourseScreen() {
             }
             isUpdatingCourse={isUpdating}
             onPressPlace={placeId => openPlace(placeId, true)}
-            onAddPlace={setPickingPlace}
+            onAddPlace={handleOpenDayPicker}
             onToggleBookmark={handleToggleBookmark}
             onPressAddPlace={handlePressAddPlace}
           />
@@ -388,9 +400,19 @@ export default function CourseScreen() {
               )}
             </PanelHeader>
             {isCourseFull(selectedCourse) && (
-              <AppText style={styles.limitHint}>
-                하루에 {MAX_PLACES_PER_DAY}곳까지 담을 수 있어요.
-              </AppText>
+              // 다른 멤버가 장소를 빼도 이 화면은 다시 받지 않으므로, 버튼이 막힌 동안 다시 받을 길을 둡니다.
+              <View style={styles.limitRow}>
+                <AppText style={styles.limitHint}>
+                  하루에 {MAX_PLACES_PER_DAY}곳까지 담을 수 있어요.
+                </AppText>
+                <Button
+                  title={isFetching ? '불러오는 중…' : '다시 불러오기'}
+                  size="sm"
+                  variant="secondary"
+                  disabled={isFetching}
+                  onPress={() => void refetchCoursesOrAlert(refetch)}
+                />
+              </View>
             )}
             {places.length === 0 ? (
               <View style={styles.panelBody}>
@@ -505,12 +527,15 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     paddingTop: Spacing.md,
   },
-  limitHint: {
-    fontSize: FontSize.sm,
-    color: Colors.textSecondary,
+  limitRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.sm,
     paddingHorizontal: Spacing.md,
     paddingBottom: Spacing.xs,
   },
+  limitHint: { flex: 1, fontSize: FontSize.sm, color: Colors.textSecondary },
   emptySection: {
     fontSize: FontSize.sm,
     color: Colors.textSecondary,

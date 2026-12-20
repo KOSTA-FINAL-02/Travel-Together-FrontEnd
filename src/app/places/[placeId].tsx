@@ -21,6 +21,7 @@ import {
   getCourseDays,
   getFullDays,
   isCourseFull,
+  refetchCoursesOrAlert,
   useAddCoursePlaces,
   useIsAddingCoursePlaces,
   useIsUpdatingCourse,
@@ -248,7 +249,11 @@ export default function PlaceScreen() {
                       size="lg"
                       // 코스를 받기 전에는 고를 일차를 모릅니다.
                       disabled={courses === undefined || isUpdating}
-                      onPress={() => setOpenSheet('DAY')}
+                      onPress={() => {
+                        setOpenSheet('DAY');
+                        // 고르는 순간 최신 일정이 필요합니다. 받아 오면 "가득" 표시가 열린 창에서 바뀝니다.
+                        void refetchCourses();
+                      }}
                     />
                   )}
                 </View>
@@ -267,7 +272,9 @@ export default function PlaceScreen() {
                         if (
                           !toggleSelected(selectionId, place_id, addableCount)
                         ) {
-                          alertSelectionLimit(selectingCourse);
+                          alertSelectionLimit(selectingCourse, () => {
+                            void refetchCoursesOrAlert(refetchCourses);
+                          });
                         }
                       }}
                     />
