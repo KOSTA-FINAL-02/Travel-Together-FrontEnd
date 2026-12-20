@@ -5,7 +5,6 @@ import {
   ActivityIndicator,
   Pressable,
   ScrollView,
-  Share,
   StyleSheet,
   View,
 } from 'react-native';
@@ -14,9 +13,12 @@ import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { RenameTripSheet } from '@/components/trip/rename-trip-sheet';
 import { getTripSchedule } from '@/components/trip/trip-schedule';
+import { InviteTripSheet } from '@/components/trip/invite-trip-sheet';
+import { MemberAvatar } from '@/components/trip/member-avatar';
 import { TripSummaryCard } from '@/components/trip/trip-summary-card';
 import { Colors, FontSize, Radius, Shadow, Spacing } from '@/constants/theme';
 import { useTrip } from '@/hooks/use-trip';
+import { useAuthStore } from '@/stores/auth-store';
 
 const MENUS = [
   { label: '날짜', Icon: CalendarDays, pathname: '/trips/[tripId]/dates' },
@@ -26,8 +28,9 @@ const MENUS = [
 export default function TripDetailScreen() {
   const { tripId } = useLocalSearchParams<{ tripId: string }>();
   const { data: trip, isPending, isError, error, refetch } = useTrip(tripId);
-  const [errorMessage, setErrorMessage] = useState('');
+  const [isInviting, setIsInviting] = useState(false);
   const [isRenaming, setIsRenaming] = useState(false);
+  const memberId = useAuthStore(state => state.memberId);
 
   if (isPending) {
     return (
@@ -50,19 +53,15 @@ export default function TripDetailScreen() {
     );
   }
 
-  // TODO: 카카오 연동 방식이 정해지면 카카오톡 공유로 바꿉니다.
+  const isHost = trip.trip_members.some(
+    member => member.member_id === memberId && member.role === 'HOST',
+  );
+  // 구성원 목록은 내가 맨 위에 옵니다.
+  const members = [
+    ...trip.trip_members.filter(member => member.member_id === memberId),
+    ...trip.trip_members.filter(member => member.member_id !== memberId),
+  ];
   const inviteCode = trip.invitation_code;
-  const handleInvite = async () => {
-    if (!inviteCode) return;
-    try {
-      await Share.share({
-        message: `'${trip.trip_name}'에 초대해요. 초대 코드: ${inviteCode}`,
-      });
-      setErrorMessage('');
-    } catch {
-      setErrorMessage(`공유하지 못했어요. 초대 코드: ${inviteCode}`);
-    }
-  };
 
   // TODO: 구성원·알림·모임 나가기는 관련 API 가 생기면 추가합니다.
   return (
@@ -71,22 +70,42 @@ export default function TripDetailScreen() {
         tripName={trip.trip_name}
         {...getTripSchedule(trip.start_date, trip.end_date)}
       >
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => setIsRenaming(true)}
-        >
-          {({ pressed }) => (
-            <View style={[styles.edit, pressed && styles.pressed]}>
-              <View style={styles.inviteIcon}>
-                <Pencil size={16} color={Colors.main} />
-              </View>
-              <AppText style={styles.label}>여행 이름 수정</AppText>
+        <View style={styles.members}>
+          {members.map(member => (
+            <View key={member.member_id} style={styles.member}>
+              <MemberAvatar
+                memberId={member.member_id}
+                nickname={member.nickname}
+              />
+              <AppText style={styles.label}>
+                {member.nickname}
+                {member.member_id === memberId ? ' (나)' : ''}
+              </AppText>
             </View>
-          )}
-        </Pressable>
+          ))}
+        </View>
+        {/* 여행 이름은 방장만 고칠 수 있습니다. */}
+        {isHost ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setIsRenaming(true)}
+          >
+            {({ pressed }) => (
+              <View style={[styles.edit, pressed && styles.pressed]}>
+                <View style={styles.inviteIcon}>
+                  <Pencil size={16} color={Colors.main} />
+                </View>
+                <AppText style={styles.label}>여행 이름 수정</AppText>
+              </View>
+            )}
+          </Pressable>
+        ) : null}
         {/* 초대 코드는 방장에게만 내려오므로 방장만 초대할 수 있습니다. */}
         {inviteCode ? (
-          <Pressable accessibilityRole="button" onPress={handleInvite}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setIsInviting(true)}
+          >
             {({ pressed }) => (
               <View style={[styles.invite, pressed && styles.pressed]}>
                 <View style={styles.inviteIcon}>
@@ -96,9 +115,6 @@ export default function TripDetailScreen() {
               </View>
             )}
           </Pressable>
-        ) : null}
-        {errorMessage ? (
-          <AppText style={styles.error}>{errorMessage}</AppText>
         ) : null}
       </TripSummaryCard>
 
@@ -119,7 +135,15 @@ export default function TripDetailScreen() {
         ))}
       </View>
 
-      {isRenaming && (
+      {inviteCode && isInviting && (
+        <InviteTripSheet
+          tripName={trip.trip_name}
+          inviteCode={inviteCode}
+          onClose={() => setIsInviting(false)}
+        />
+      )}
+
+      {isHost && isRenaming && (
         <RenameTripSheet
           tripId={tripId}
           initialName={trip.trip_name}
@@ -145,6 +169,8 @@ const styles = StyleSheet.create({
     fontSize: FontSize.body,
     color: Colors.textSecondary,
   },
+  members: { gap: Spacing.sm + Spacing.xs, marginBottom: Spacing.md },
+  member: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
   edit: {
     flexDirection: 'row',
     alignItems: 'center',
