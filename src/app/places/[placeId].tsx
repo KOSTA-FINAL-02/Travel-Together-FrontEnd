@@ -96,7 +96,7 @@ export default function PlaceScreen() {
   const toggleSelected = useCourseAddStore(state => state.toggleSelected);
   const {
     data: fetchedPlace,
-    isPending: isPlacePending,
+    isLoading: isPlaceLoading,
     isError: isPlaceError,
     refetch: refetchPlace,
   } = usePlaceDetail(Number(placeId));
@@ -110,7 +110,7 @@ export default function PlaceScreen() {
   if (place === undefined) {
     return (
       <View style={styles.center}>
-        {isPlacePending ? (
+        {isPlaceLoading ? (
           <ActivityIndicator color={Colors.blue} />
         ) : (
           <>
