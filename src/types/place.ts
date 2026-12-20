@@ -35,3 +35,33 @@ export type Place = {
   is_bookmarked: boolean;
   reviews: Review[];
 };
+
+/** 장소 검색 결과 한 줄. 북마크 여부·리뷰 같은 여행별 값은 없습니다. */
+export type PlaceSummary = {
+  place_id: number;
+  category_id: number;
+  /** 지역을 모르는 장소도 있습니다. */
+  region_id: number | null;
+  place_name: string;
+  region_name: string | null;
+  /** 경도 */
+  x: number;
+  /** 위도 */
+  y: number;
+  address: string;
+  /** 소분류. 없는 장소도 있습니다. */
+  detail: string | null;
+  image_url: string | null;
+  thumbnail_url: string | null;
+  source: string;
+  source_id: string;
+};
+
+export type GetPlacesResponse = PlaceSummary[];
+
+export type GetPlacesParams = {
+  /** 빈 문자열이면 이름 조건 없이 찾습니다. */
+  keyword: string;
+  /** null 이면 모든 카테고리 */
+  categoryId: number | null;
+};

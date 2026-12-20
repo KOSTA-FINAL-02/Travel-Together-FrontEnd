@@ -8,7 +8,7 @@
 
 - Expo SDK 58 / React Native / Expo Router / TypeScript. 패키지 매니저는 `npm`이다.
 - 디자인: [Figma](https://www.figma.com/design/IidEnC2wyVDdpjCSva6K1Z/Untitled?node-id=369-5027) / 기획: [Notion](https://app.notion.com/p/Travel-Together-4332d35b0a3d8041963ade27c476bb8c)
-- 디자인은 라이트 모드만 있다. 피그마 하단 바의 커뮤니티는 아직 기능이 없으므로 만들지 않는다. 하단 탭은 홈·여행·마이페이지다.
+- 디자인은 라이트 모드만 있다. 피그마 하단 바의 커뮤니티는 아직 기능이 없으므로 만들지 않는다. 하단 탭은 홈·여행·지도·마이페이지다.
 
 ```
 src/
@@ -153,7 +153,7 @@ src/
 ### 4.6 라우팅
 
 - 화면 이동은 `expo-router`의 `Link`, `router`를 쓴다. `@react-navigation/*`를 직접 import하지 않는다.
-- 로그인이 필요한 화면(여행 생성·상세 등)으로 가는 버튼과 카드는 `Link` 대신 `hooks/use-login-guard.ts`의 `useLoginGuard()`로 이동한다. 로그인하지 않았으면 안내 팝업이 뜬다. 탭 3개와 로그인·회원가입을 뺀 화면은 `src/app/_layout.tsx`의 `Stack.Protected`로도 막혀 있어, 가드 없이 이동하면 아무 반응 없이 무시된다.
+- 로그인이 필요한 화면(여행 생성·상세 등)으로 가는 버튼과 카드는 `Link` 대신 `hooks/use-login-guard.ts`의 `useLoginGuard()`로 이동한다. 로그인하지 않았으면 안내 팝업이 뜬다. 탭 4개와 로그인·회원가입을 뺀 화면은 `src/app/_layout.tsx`의 `Stack.Protected`로도 막혀 있어, 가드 없이 이동하면 아무 반응 없이 무시된다.
 - 파라미터가 있는 경로는 객체로 쓴다. 예: `{ pathname: '/trips/[tripId]/course', params: { tripId } }`
 - 스택 화면을 추가하면 `src/app/_layout.tsx`에 헤더 제목을 등록한다.
 

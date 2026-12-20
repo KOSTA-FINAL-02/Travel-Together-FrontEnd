@@ -2,6 +2,12 @@ import { Colors, FontSize } from '@/constants/theme';
 
 /** 번호 마커 동그라미의 지름(px). 테두리 2px 포함 */
 const MARKER_SIZE = 28;
+/** 내 위치 점의 지름(px). 테두리 3px 포함 */
+const MY_LOCATION_SIZE = 18;
+/** 내 위치로 옮길 때의 지도 확대 단계 */
+const MY_LOCATION_ZOOM = 15;
+/** 장소를 골라 옮길 때 이 단계보다 멀면 확대합니다. */
+const FOCUS_MIN_ZOOM = 16;
 
 /**
  * WebView 안에서 열리는 네이버 지도 페이지(HTML 문자열)를 만듭니다.
@@ -9,9 +15,12 @@ const MARKER_SIZE = 28;
  *
  * - RN → 지도: injectJavaScript 로 `window.drawPlaces(places, options)` 를 호출합니다.
  *   options.showRoute 가 false 면 번호와 경로 선 없이 마커만 그립니다.
+ *   options.fit 이 false 면 장소를 모두 보이게 맞추지 않고 지도 위치·확대를 그대로 둡니다.
  *   options.padding 은 장소를 모두 보이게 맞출 때 가장자리에서 띄우는 거리입니다.
  * - RN → 지도: `window.selectPlaces(placeId 배열)` 로 고른 마커들만 노란색으로 바꿉니다.
  *   다시 그리지 않으므로 지도 위치는 그대로입니다. 고른 값은 기억해 두고 다시 그릴 때도 씁니다.
+ * - RN → 지도: `window.setMyLocation(위도, 경도)` 로 내 위치 점을 그립니다. 마커가 없을 때 처음 한 번은 그 위치로 옮깁니다.
+ *   `window.recenter()` 는 내 위치로, `window.focusPlace(placeId)` 는 그 장소 마커로 지도를 옮깁니다.
  * - 지도 → RN: `window.ReactNativeWebView.postMessage(JSON 문자열)` 로 알립니다.
  *   { type: 'READY' } | { type: 'MARKER_PRESS', placeId } | { type: 'ERROR', message }
  */
@@ -38,6 +47,16 @@ export function createNaverMapHtml(clientId: string): string {
     display: flex;
     align-items: center;
     justify-content: center;
+  }
+  /* 내 위치: 파란 점과 연한 파란 테두리 */
+  .me {
+    box-sizing: border-box;
+    width: ${MY_LOCATION_SIZE}px;
+    height: ${MY_LOCATION_SIZE}px;
+    border-radius: ${MY_LOCATION_SIZE / 2}px;
+    border: 3px solid ${Colors.surface};
+    background: ${Colors.blue};
+    box-shadow: 0 0 0 4px ${Colors.blue}33;
   }
   .marker.muted { background: ${Colors.border}; }
   /* 흰 글자는 노랑 위에서 잘 안 보여서 짙은 글자를 씁니다. 흐린 마커여도 고르면 노랑입니다. */
@@ -146,6 +165,9 @@ export function createNaverMapHtml(clientId: string): string {
       });
     }
 
+    // 지도 위치를 그대로 두라고 했으면 맞추지 않습니다.
+    if (!options.fit) return;
+
     // 모든 장소가 보이게 맞춥니다. 장소가 하나일 때 너무 확대되지 않게 maxZoom 을 둡니다.
     map.fitBounds(path, {
       top: options.padding.top,
@@ -154,6 +176,59 @@ export function createNaverMapHtml(clientId: string): string {
       left: options.padding.left,
       maxZoom: 16,
     });
+  };
+
+  var myMarker = null;
+  var myPosition = null;
+  var hasCenteredOnMe = false;
+
+  // RN 이 injectJavaScript 로 호출합니다. 내 위치 점을 그리거나 옮깁니다.
+  window.setMyLocation = function (latitude, longitude) {
+    myPosition = new naver.maps.LatLng(latitude, longitude);
+    if (!map) return;
+    if (myMarker) {
+      myMarker.setPosition(myPosition);
+    } else {
+      myMarker = new naver.maps.Marker({
+        position: myPosition,
+        map: map,
+        zIndex: 200,
+        icon: {
+          content: '<div class="me"></div>',
+          size: new naver.maps.Size(${MY_LOCATION_SIZE}, ${MY_LOCATION_SIZE}),
+          anchor: new naver.maps.Point(${MY_LOCATION_SIZE / 2}, ${MY_LOCATION_SIZE / 2}),
+        },
+      });
+    }
+    // 처음 위치를 받았을 때, 보여줄 장소가 없으면 내 위치 중심으로 엽니다.
+    if (!hasCenteredOnMe && markers.length === 0) {
+      hasCenteredOnMe = true;
+      map.setCenter(myPosition);
+      map.setZoom(${MY_LOCATION_ZOOM});
+    }
+  };
+
+  window.recenter = function () {
+    if (!map || !myPosition) return;
+    map.setCenter(myPosition);
+    map.setZoom(${MY_LOCATION_ZOOM});
+  };
+
+  window.focusPlace = function (placeId) {
+    if (!map) return;
+    var item = markers.find(function (entry) {
+      return entry.place.id === placeId;
+    });
+    if (!item) return;
+    var position = item.marker.getPosition();
+    if (map.getZoom() >= ${FOCUS_MIN_ZOOM}) {
+      // 이미 가까우면 확대 없이 옮기기만 합니다. 같은 마커를 또 눌러도 움직이지 않습니다.
+      map.panTo(position);
+    } else {
+      // 멀면 애니메이션 없이 한 번에 옮깁니다. (확대·축소를 오가는 효과가 어지러워서)
+      map.setCenter(position);
+      map.setZoom(${FOCUS_MIN_ZOOM});
+    }
   };
 
   // RN 이 injectJavaScript 로 호출합니다. 마커 모양만 바꾸고 지도 위치는 건드리지 않습니다.
