@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { ChevronLeft, Pin } from 'lucide-react-native';
 import { useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
@@ -75,7 +75,11 @@ export default function PlaceScreen() {
   }
 
   const reviews = [...addedReviews, ...place.reviews];
-  const { place_id, is_bookmarked: isBookmarked } = place;
+  const {
+    place_id,
+    place_name: placeName,
+    is_bookmarked: isBookmarked,
+  } = place;
   const days = courses === undefined ? [] : getCourseDays(courses, place_id);
   const isSelected = selectedPlaceIds?.includes(place_id) ?? false;
   const categoryLabel = getCategoryLabel(place.category_code);
@@ -86,13 +90,13 @@ export default function PlaceScreen() {
     const course = courses?.find(item => item.day === day);
     // 담는 중에 한 번 더 눌려도 두 번 담기지 않게 합니다.
     if (course === undefined || isUpdating) return;
-    addCoursePlaces(
-      { courseId: course.course_id, placeIds: [place_id] },
-      {
-        onError: () =>
-          Alert.alert('일정에 담지 못했어요', '잠시 후 다시 시도해 주세요.'),
-      },
-    );
+    // 실패 안내는 훅이 띄웁니다(화면을 떠나도 뜨도록).
+    addCoursePlaces({
+      courseId: course.course_id,
+      placeIds: [place_id],
+      day,
+      placeNames: [placeName],
+    });
   }
 
   function handleSubmitReview(content: string, chips: string[]) {

@@ -5,6 +5,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
+import { Alert } from 'react-native';
 import { reorderItems } from 'react-native-reorderable-list';
 
 import { ApiError } from '@/api/client';
@@ -97,13 +98,41 @@ export function useIsAddingCoursePlaces(tripId: number) {
   );
 }
 
-type AddCoursePlacesVariables = { courseId: number; placeIds: number[] };
+/**
+ * 코스 쓰기 실패 안내. 요청을 보낸 화면이 아니라 훅(useMutation)에서 띄웁니다.
+ * mutate(변수, { onError }) 처럼 화면에서 넘긴 콜백은 화면이 사라지면 불리지 않아,
+ * 요청 중 여행 화면을 떠나면 실패를 알 수 없기 때문입니다. 훅의 콜백은 화면과 관계없이 요청마다 한 번 불립니다.
+ * 다른 화면에서 뜰 수 있으므로 어느 일차·장소의 동작인지 함께 적습니다.
+ * 로그인 만료(UNAUTHORIZED)는 자동으로 로그아웃되므로 안내하지 않습니다.
+ */
+function alertCourseWriteFailed(error: unknown, title: string, target: string) {
+  if (error instanceof ApiError && error.code === ErrorCode.UNAUTHORIZED) {
+    return;
+  }
+  Alert.alert(title, `${target}\n목록을 확인하고 다시 시도해 주세요.`);
+}
+
+/** 안내에 쓰는 동작 대상 이름. 예: "2일차 · 경복궁", "2일차 · 경복궁 외 2곳" */
+function getCourseWriteTarget(day: number, placeNames: string[]) {
+  const [first, ...rest] = placeNames;
+  if (first === undefined) return `${day}일차`;
+  const name = rest.length === 0 ? first : `${first} 외 ${rest.length}곳`;
+  return `${day}일차 · ${name}`;
+}
+
+/** 담기 요청 값. day·placeNames 는 실패 안내에만 씁니다. */
+type AddCoursePlacesVariables = {
+  courseId: number;
+  placeIds: number[];
+  day: number;
+  placeNames: string[];
+};
 
 /**
  * 일차에 장소들을 한 번에 추가합니다(고른 순서대로 그 일차 DINNER 끝).
  * 한 곳만 담을 때도 placeIds 에 하나만 넣어 부릅니다.
  * 성공하면 응답(추가된 그 일차)을 캐시에 넣어 일차 목록과 담긴 일차 배지가 함께 바뀝니다.
- * 실패는 에러로 던집니다.
+ * 실패하면 여기서 안내합니다(alertCourseWriteFailed). 화면은 실패 안내를 따로 띄우지 않습니다.
  */
 export function useAddCoursePlaces(tripId: number) {
   const queryClient = useQueryClient();
@@ -115,6 +144,12 @@ export function useAddCoursePlaces(tripId: number) {
     mutationFn: ({ courseId, placeIds }: AddCoursePlacesVariables) =>
       addCoursePlaces(tripId, courseId, { place_ids: placeIds }),
     onSuccess: added => putCourseByVersion(queryClient, tripId, added),
+    onError: (error, { day, placeNames }) =>
+      alertCourseWriteFailed(
+        error,
+        '일정에 담지 못했어요',
+        getCourseWriteTarget(day, placeNames),
+      ),
     // 성공이면 다른 일차의 변경까지, 실패면 서버에 실제로 담겼는지(응답만 잃었을 수 있음)
     // 다시 받아 옵니다. 시작만 하고 기다리지 않습니다. (잠금은 요청 동안만)
     onSettled: () => {
@@ -125,13 +160,20 @@ export function useAddCoursePlaces(tripId: number) {
   });
 }
 
-type DeleteCoursePlaceVariables = { courseId: number; coursePlaceId: number };
+/** 삭제 요청 값. day·placeName 은 실패 안내에만 씁니다. */
+type DeleteCoursePlaceVariables = {
+  courseId: number;
+  coursePlaceId: number;
+  day: number;
+  placeName: string;
+};
 
 /**
  * 일차에서 장소 한 줄을 뺍니다.
  * 이미 지워진 장소(COURSE_PLACE_NOT_FOUND)는 성공으로 봅니다. 같은 요청이 두 번 갔거나 다른 멤버가 먼저 지운 경우입니다.
  * 연결된 지출도 서버에서 함께 지워지므로(ON DELETE CASCADE) 지출도 다시 받아 옵니다.
  * 요청 중 화면에서는 variables 로 그 줄을 미리 숨깁니다(캐시는 서버 값만 둡니다).
+ * 실패하면 여기서 안내합니다(alertCourseWriteFailed).
  */
 export function useDeleteCoursePlace(tripId: number) {
   const queryClient = useQueryClient();
@@ -172,6 +214,12 @@ export function useDeleteCoursePlace(tripId: number) {
           ),
       );
     },
+    onError: (error, { day, placeName }) =>
+      alertCourseWriteFailed(
+        error,
+        '삭제하지 못했어요',
+        getCourseWriteTarget(day, [placeName]),
+      ),
     // 실패(응답 없음 포함)여도 서버에서는 지워졌을 수 있으므로 코스·지출을 모두 다시 받아 옵니다.
     onSettled: () => {
       void queryClient.invalidateQueries({
@@ -192,11 +240,14 @@ export type MoveCoursePlaceVariables = {
   position: number;
   /** 옮긴 뒤의 그 일차 장소 목록(구간·순서대로). 응답 전까지 화면에만 씁니다. */
   preview: CoursePlace[];
+  /** 실패 안내에만 씁니다. */
+  day: number;
+  placeName: string;
 };
 
 /**
  * 같은 일차 안에서 장소 한 줄을 옮깁니다.
- * 이미 지워진 장소(COURSE_PLACE_NOT_FOUND)면 에러로 던집니다. 화면이 안내하고, 코스는 여기서 다시 받아 옵니다.
+ * 실패하면 여기서 안내하고 코스를 다시 받아 옵니다. 이미 지워진 장소(COURSE_PLACE_NOT_FOUND)는 따로 안내합니다.
  * 요청 중 화면에서는 variables.preview 로 옮긴 결과를 미리 보여 줍니다(캐시는 서버 값만 둡니다).
  */
 export function useMoveCoursePlace(tripId: number) {
@@ -213,6 +264,14 @@ export function useMoveCoursePlace(tripId: number) {
     }: MoveCoursePlaceVariables) =>
       moveCoursePlace(tripId, courseId, coursePlaceId, { section, position }),
     onSuccess: moved => putCourseByVersion(queryClient, tripId, moved),
+    onError: (error, { day, placeName }) =>
+      alertCourseWriteFailed(
+        error,
+        isCoursePlaceNotFound(error)
+          ? '이미 삭제된 장소예요'
+          : '옮기지 못했어요',
+        getCourseWriteTarget(day, [placeName]),
+      ),
     onSettled: () => {
       void queryClient.invalidateQueries({
         queryKey: getCoursesQueryKey(tripId),
@@ -323,7 +382,7 @@ export function getMoveTarget(
   places: CoursePlace[],
   from: number,
   to: number,
-): Omit<MoveCoursePlaceVariables, 'courseId'> | null {
+): Omit<MoveCoursePlaceVariables, 'courseId' | 'day' | 'placeName'> | null {
   const rows = toCourseRows(places);
   const movingRow = rows[from];
   if (movingRow?.type !== 'PLACE') return null;

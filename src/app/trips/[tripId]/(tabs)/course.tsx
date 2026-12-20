@@ -6,7 +6,7 @@ import {
 } from 'expo-router';
 import { Moon, Sun, Sunrise } from 'lucide-react-native';
 import { useCallback, useReducer, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import ReorderableList from 'react-native-reorderable-list';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -33,7 +33,6 @@ import {
   getCourseDays,
   getCoursePlaceKey,
   getMoveTarget,
-  isCoursePlaceNotFound,
   toCourseRows,
   useAddCoursePlaces,
   useCourses,
@@ -211,13 +210,13 @@ export default function CourseScreen() {
     const course = courses?.find(item => item.day === day);
     // 다른 동작을 처리하는 중이면 담지 않습니다. (두 번 담기·옛 목록 기준 동작 방지)
     if (course === undefined || isUpdating) return;
-    addCoursePlaces(
-      { courseId: course.course_id, placeIds: [place.place_id] },
-      {
-        onError: () =>
-          Alert.alert('일정에 담지 못했어요', '잠시 후 다시 시도해 주세요.'),
-      },
-    );
+    // 실패 안내는 훅이 띄웁니다(화면을 떠나도 뜨도록).
+    addCoursePlaces({
+      courseId: course.course_id,
+      placeIds: [place.place_id],
+      day,
+      placeNames: [place.place_name],
+    });
   }
 
   /** 장소 상세 열기. 북마크에서 열면 상세에 [일정 추가](일차 고르기)가 있고, 일차에서 열면 없습니다. */
@@ -247,16 +246,13 @@ export default function CourseScreen() {
   function handleConfirmDelete(course: Course, coursePlace: CoursePlace) {
     setDeleteReadyKey(null);
     if (isUpdating) return;
-    deleteMutation.mutate(
-      {
-        courseId: course.course_id,
-        coursePlaceId: coursePlace.course_place_id,
-      },
-      {
-        onError: () =>
-          Alert.alert('삭제하지 못했어요', '잠시 후 다시 시도해 주세요.'),
-      },
-    );
+    // 실패 안내는 훅이 띄웁니다(화면을 떠나도 뜨도록).
+    deleteMutation.mutate({
+      courseId: course.course_id,
+      coursePlaceId: coursePlace.course_place_id,
+      day: course.day,
+      placeName: coursePlace.place.place_name,
+    });
   }
 
   /**
@@ -284,22 +280,25 @@ export default function CourseScreen() {
       isUpdating || !isSameCourse || dragStart === null
         ? null
         : getMoveTarget(dragStart.places, from, to);
-    if (dragStart === null || target === null) {
+    const movingPlace = dragStart?.places.find(
+      item => item.course_place_id === target?.coursePlaceId,
+    );
+    if (
+      dragStart === null ||
+      target === null ||
+      selectedCourse === null ||
+      movingPlace === undefined
+    ) {
       resetDrop();
       return;
     }
-    moveMutation.mutate(
-      { courseId: dragStart.courseId, ...target },
-      {
-        onError: error =>
-          isCoursePlaceNotFound(error)
-            ? Alert.alert(
-                '이미 삭제된 장소예요',
-                '최신 일정을 다시 불러올게요.',
-              )
-            : Alert.alert('옮기지 못했어요', '잠시 후 다시 시도해 주세요.'),
-      },
-    );
+    // 실패 안내는 훅이 띄웁니다(화면을 떠나도 뜨도록).
+    moveMutation.mutate({
+      courseId: dragStart.courseId,
+      ...target,
+      day: selectedCourse.day,
+      placeName: movingPlace.place.place_name,
+    });
   }
 
   /** 일차 목록의 한 줄: 구간 제목, 빈 구간 안내, 장소 카드 */
