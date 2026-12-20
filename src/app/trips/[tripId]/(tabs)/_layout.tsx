@@ -10,6 +10,7 @@ import { AppText } from '@/components/app-text';
 import { TopTabButton } from '@/components/top-tab-button';
 import { Colors, FontSize } from '@/constants/theme';
 import { confirmLeaveCourseDraft } from '@/hooks/use-course-draft';
+import { useSocketConnection } from '@/hooks/use-socket';
 import { useTrip } from '@/hooks/use-trip';
 
 const TABS = [
@@ -24,6 +25,8 @@ type Tab = (typeof TABS)[number];
 export default function TripTabsLayout() {
   const { tripId } = useLocalSearchParams<{ tripId: string }>();
   const { data: trip } = useTrip(tripId);
+  // 여행방에 있는 동안 실시간 기능(채팅 등)에 쓰는 웹소켓 연결을 유지합니다.
+  useSocketConnection();
 
   // 코스에 저장하지 않은 변경이 있으면 다른 탭으로 가기 전에 묻습니다.
   // [나가기]를 누르면 초안을 버리고 그 탭으로 이동합니다. (누르기·꾹 누르기 모두)

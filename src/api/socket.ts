@@ -1,0 +1,202 @@
+import {
+  Client,
+  ReconnectionTimeMode,
+  type IMessage,
+  type StompSubscription,
+} from '@stomp/stompjs';
+import { AppState } from 'react-native';
+
+import { ErrorCode } from '@/api/error-code';
+import { useAuthStore } from '@/stores/auth-store';
+import { isTokenExpired } from '@/stores/auth-token';
+import { useSocketStore } from '@/stores/socket-store';
+
+/**
+ * 웹소켓(STOMP) 연결. 앱 전체가 연결 하나를 함께 씁니다.
+ * 서버 주소: 연결 /ws, 보내기 /app/..., 받기 /topic/..., 나에게 오는 에러 /user/queue/errors
+ *
+ * 연결은 holdSocket() 을 부른 곳(여행방)이 하나라도 있고, 앱이 앞에 있고, 로그인했을 때만 유지합니다.
+ */
+
+const API_URL = process.env.EXPO_PUBLIC_API_URL;
+/** 나에게만 오는 에러. 보내기 실패, 여행에서 나가기·강퇴(40304) 알림이 옵니다. */
+const ERROR_QUEUE = '/user/queue/errors';
+const RECONNECT_DELAY_MS = 1000;
+const MAX_RECONNECT_DELAY_MS = 30_000;
+
+/** 서버가 보내는 에러. REST 실패 응답과 같은 { code, message, data } 형식입니다. */
+export type SocketError = {
+  code: number;
+  message: string;
+  data: unknown;
+};
+
+type Subscriber = {
+  destination: string;
+  onMessage: (body: unknown) => void;
+  /** 연결돼 있을 때만 있습니다. 끊기면 버리고, 다시 연결되면 새로 겁니다. */
+  subscription?: StompSubscription;
+};
+
+const subscribers = new Set<Subscriber>();
+const errorListeners = new Set<(error: SocketError) => void>();
+let holdCount = 0;
+let isAppActive = AppState.currentState !== 'background';
+
+const client = new Client({
+  // http(s)://... → ws(s)://.../ws
+  brokerURL: API_URL ? `${API_URL.replace(/^http/, 'ws')}/ws` : undefined,
+  reconnectDelay: RECONNECT_DELAY_MS,
+  reconnectTimeMode: ReconnectionTimeMode.EXPONENTIAL,
+  maxReconnectDelay: MAX_RECONNECT_DELAY_MS,
+  // RN 의 WebSocket 은 STOMP 프레임 끝의 NULL 문자를 잘라 먹을 수 있어 보정합니다.
+  appendMissingNULLonIncoming: true,
+  forceBinaryWSFrames: true,
+});
+
+// 연결할 때마다(다시 연결 포함) 그때의 토큰을 담습니다. 토큰이 없거나 만료됐으면 연결하지 않습니다.
+client.beforeConnect = async () => {
+  const { accessToken } = useAuthStore.getState();
+  if (!accessToken || isTokenExpired(accessToken)) {
+    await stopClient();
+    return;
+  }
+  client.connectHeaders = { Authorization: `Bearer ${accessToken}` };
+  useSocketStore.getState().setStatus('CONNECTING');
+};
+
+client.onConnect = () => {
+  useSocketStore.getState().setStatus('CONNECTED');
+  client.subscribe(ERROR_QUEUE, message => {
+    const error = parseBody(message);
+    if (isSocketError(error))
+      errorListeners.forEach(listener => listener(error));
+  });
+  subscribers.forEach(subscribe);
+};
+
+client.onWebSocketClose = () => {
+  // 끊긴 연결의 구독은 쓸 수 없습니다. 다시 연결되면 onConnect 에서 새로 겁니다.
+  subscribers.forEach(subscriber => {
+    subscriber.subscription = undefined;
+  });
+  useSocketStore
+    .getState()
+    .setStatus(client.active ? 'CONNECTING' : 'DISCONNECTED');
+};
+
+// 서버가 연결을 거절했습니다. (CONNECT 인증 실패, 허용되지 않은 구독 등) 서버는 이어서 연결을 끊습니다.
+client.onStompError = frame => {
+  const code = Number(frame.headers.code);
+  const { accessToken } = useAuthStore.getState();
+  // 토큰이 만료됐거나 잘못됐으면 REST(api/client.ts)와 같이 로그아웃합니다.
+  if (code === ErrorCode.UNAUTHORIZED && accessToken) {
+    void useAuthStore.getState().clearAuth();
+    return;
+  }
+  const error = {
+    code: Number.isNaN(code) ? 0 : code,
+    message: frame.headers.message ?? '연결에 실패했습니다.',
+    data: null,
+  };
+  errorListeners.forEach(listener => listener(error));
+};
+
+/** 연결해야 하는 상태면 연결하고, 아니면 끊습니다. */
+function syncConnection() {
+  const isLoggedIn = useAuthStore.getState().accessToken !== null;
+  if (holdCount > 0 && isAppActive && isLoggedIn && API_URL) {
+    client.activate();
+  } else if (client.active) {
+    void stopClient();
+  }
+}
+
+async function stopClient() {
+  await client.deactivate();
+  useSocketStore.getState().setStatus('DISCONNECTED');
+}
+
+function subscribe(subscriber: Subscriber) {
+  subscriber.subscription = client.subscribe(
+    subscriber.destination,
+    message => {
+      const body = parseBody(message);
+      if (body !== undefined) subscriber.onMessage(body);
+    },
+  );
+}
+
+function parseBody(message: IMessage): unknown {
+  try {
+    return JSON.parse(message.body) as unknown;
+  } catch {
+    return undefined;
+  }
+}
+
+function isSocketError(value: unknown): value is SocketError {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    typeof (value as { code?: unknown }).code === 'number'
+  );
+}
+
+// 앱이 백그라운드로 가면 끊고, 앞으로 돌아오면 다시 연결합니다.
+// iOS 의 inactive(알림 센터를 내린 순간 등)에는 끊지 않습니다.
+AppState.addEventListener('change', status => {
+  isAppActive = status !== 'background';
+  syncConnection();
+});
+
+// 로그아웃하면 끊고, 다른 계정으로 바뀌면 새 토큰으로 다시 연결합니다.
+useAuthStore.subscribe((state, previousState) => {
+  if (state.accessToken === previousState.accessToken) return;
+  void stopClient().then(syncConnection);
+});
+
+/**
+ * 연결을 유지해 달라고 요청합니다. 돌려준 함수를 부르면 요청을 거둡니다.
+ * 요청한 곳이 모두 거두면 연결을 끊습니다.
+ */
+export function holdSocket() {
+  holdCount += 1;
+  syncConnection();
+  let isReleased = false;
+  return () => {
+    if (isReleased) return;
+    isReleased = true;
+    holdCount -= 1;
+    syncConnection();
+  };
+}
+
+/**
+ * destination 을 구독합니다. 받은 JSON 본문을 onMessage 로 넘깁니다.
+ * 아직 연결 전이거나 다시 연결되면 그때 겁니다. 돌려준 함수를 부르면 구독을 해제합니다.
+ */
+export function subscribeSocket<T>(
+  destination: string,
+  onMessage: (body: T) => void,
+) {
+  const subscriber: Subscriber = {
+    destination,
+    onMessage: body => onMessage(body as T),
+  };
+  subscribers.add(subscriber);
+  if (client.connected) subscribe(subscriber);
+  return () => {
+    subscribers.delete(subscriber);
+    if (client.connected) subscriber.subscription?.unsubscribe();
+    subscriber.subscription = undefined;
+  };
+}
+
+/** 나에게 온 에러(/user/queue/errors)와 서버의 연결 거절을 받습니다. 돌려준 함수를 부르면 그만 받습니다. */
+export function subscribeSocketErrors(listener: (error: SocketError) => void) {
+  errorListeners.add(listener);
+  return () => {
+    errorListeners.delete(listener);
+  };
+}
