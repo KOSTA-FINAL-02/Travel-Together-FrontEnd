@@ -14,7 +14,8 @@ export type TripForm = {
   companion: TripCompanion;
   /** 여행 일수. 당일치기는 1 */
   duration: number;
-  destination: Destination;
+  /** 지금은 받지 않습니다. */
+  destination?: Destination;
   /** 1인 예산(만원). 정하지 않았으면 null */
   budget: number | null;
 };
@@ -22,7 +23,6 @@ export type TripForm = {
 export type CreateTripRequest = {
   trip_name: string;
   duration: number;
-  region_id: number;
 };
 
 export type CreateTripResponse = {
@@ -32,8 +32,9 @@ export type CreateTripResponse = {
   /** 날짜를 정하기 전에는 null */
   start_date: string | null;
   end_date: string | null;
-  region_id: number;
-  region_name: string;
+  /** 지역을 정하지 않았으면 null */
+  region_id: number | null;
+  region_name: string | null;
   invitation_code: string;
 };
 

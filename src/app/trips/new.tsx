@@ -16,7 +16,6 @@ import { Button } from '@/components/button';
 import { ChatBubble } from '@/components/chat-bubble';
 import { ChatInput } from '@/components/trip/chat-input';
 import { ChoiceChip } from '@/components/trip/choice-chip';
-import { RegionPicker } from '@/components/trip/region-picker';
 import { StepProgress } from '@/components/trip/step-progress';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 import { useCreateTrip } from '@/hooks/use-trip';
@@ -26,12 +25,14 @@ import type { TripCompanion, TripForm } from '@/types/trip';
 const COMPANIONS: TripCompanion[] = ['혼자', '친구와 함께'];
 const DURATIONS = [1, 2, 3, 4, 5];
 
-/** 질문 순서. 답하면 다음 질문이 나옵니다. */
+/**
+ * 질문 순서. 답하면 다음 질문이 나옵니다.
+ * 여행지는 나중에 받습니다. 다시 받으려면 destination 질문과 RegionPicker 를 추가합니다.
+ */
 const STEPS = [
   { key: 'tripName', question: '여행 이름을 정해 주세요.' },
   { key: 'companion', question: '인원을 선택해 주세요.' },
   { key: 'duration', question: '기간은 얼마나 되나요?' },
-  { key: 'destination', question: '여행지는 어디인가요?' },
   { key: 'budget', question: '1인 예산은 얼마인가요? (만원)' },
 ] as const;
 
@@ -39,15 +40,13 @@ function formatDuration(days: number) {
   return days === 1 ? '당일치기' : `${days - 1}박 ${days}일`;
 }
 
-function formatAnswer(key: keyof TripForm, answers: Partial<TripForm>) {
+function formatAnswer(
+  key: (typeof STEPS)[number]['key'],
+  answers: Partial<TripForm>,
+) {
   switch (key) {
     case 'duration':
       return answers.duration ? formatDuration(answers.duration) : '';
-    case 'destination': {
-      const { groupName, regionName } = answers.destination ?? {};
-      // 세종처럼 두 이름이 같으면 한 번만 보여 줍니다.
-      return [...new Set([groupName, regionName])].filter(Boolean).join(' ');
-    }
     case 'budget':
       return answers.budget ? `${answers.budget}만원` : '나중에 정할게요';
     default:
@@ -85,16 +84,12 @@ export default function NewTripScreen() {
   };
 
   const handleCreate = () => {
-    const { tripName, duration, destination } = answers;
-    if (!tripName || !duration || !destination) return;
+    const { tripName, duration } = answers;
+    if (!tripName || !duration) return;
 
     // TODO: 인원과 예산은 서버에 저장할 항목이 생기면 함께 보냅니다.
     mutate(
-      {
-        trip_name: tripName,
-        duration,
-        region_id: destination.regionId,
-      },
+      { trip_name: tripName, duration },
       {
         onSuccess: trip =>
           router.replace({
@@ -169,12 +164,6 @@ export default function NewTripScreen() {
                 />
               ))}
             </View>
-          )}
-
-          {stepKey === 'destination' && (
-            <RegionPicker
-              onSelect={destination => setAnswer('destination', destination)}
-            />
           )}
 
           {stepKey === 'budget' && (
