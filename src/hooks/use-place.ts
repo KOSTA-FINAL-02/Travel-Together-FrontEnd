@@ -1,9 +1,17 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 
-import { getPlace, getPlaces, getRegions } from '@/api/place';
+import { getPlace, getPlaces, getRegions, getTripPlaces } from '@/api/place';
 import { MOCK_PLACES } from '@/api/place.mock';
 import { useAuthStore } from '@/stores/auth-store';
-import type { GetPlacesParams, Place } from '@/types/place';
+import type {
+  GetPlacesParams,
+  GetTripPlacesParams,
+  Place,
+} from '@/types/place';
 
 const PLACES_QUERY_KEY = ['place', 'list'];
 
@@ -15,6 +23,22 @@ export function useSearchPlaces({ keyword, categoryId }: GetPlacesParams) {
     queryKey: ['place', 'search', keyword, categoryId],
     queryFn: ({ signal }) => getPlaces({ keyword, categoryId }, signal),
     enabled: isLoggedIn && (keyword !== '' || categoryId !== null),
+  });
+}
+
+/** 여행 안에서 장소를 찾습니다(일정 추가 화면). 검색어·카테고리는 서버가 거릅니다. */
+export function useTripPlaces(
+  tripId: number,
+  { keyword, categoryId }: GetTripPlacesParams,
+) {
+  const isLoggedIn = useAuthStore(state => state.accessToken !== null);
+  return useQuery({
+    queryKey: ['place', 'trip', tripId, keyword, categoryId],
+    queryFn: ({ signal }) =>
+      getTripPlaces(tripId, { keyword, categoryId }, signal),
+    enabled: isLoggedIn && Number.isInteger(tripId),
+    // 검색어를 바꿔 다시 받는 동안 이전 목록을 그대로 보여 줍니다.
+    placeholderData: keepPreviousData,
   });
 }
 

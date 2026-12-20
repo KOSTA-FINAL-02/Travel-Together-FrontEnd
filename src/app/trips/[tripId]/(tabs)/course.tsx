@@ -25,7 +25,11 @@ import {
   DayChipList,
 } from '@/components/course/day-chip-list';
 import { DayPickerSheet } from '@/components/day-picker-sheet';
-import { type MapPlace, PlaceMap } from '@/components/place-map';
+import {
+  type MapPlace,
+  PlaceMap,
+  type RoutePlace,
+} from '@/components/place-map';
 import { getCategoryLabel } from '@/constants/category';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 import {
@@ -140,26 +144,23 @@ export default function CourseScreen() {
       place => place.is_bookmarked || unpinnedPlaceIds.includes(place.place_id),
     )
     .map(place => ({ place, days: getCourseDays(courses, place.place_id) }));
-  // 지도는 일차 장소를 번호 순으로 그립니다.
-  // 북마크 칩이면 북마크 장소를 번호·경로 없이 그립니다.
-  const mapPlaces: MapPlace[] =
-    selectedTab === 'BOOKMARK'
-      ? bookmarkRows.map(({ place }, index) => ({
-          id: String(place.place_id),
-          order: index + 1,
-          name: place.place_name,
-          latitude: place.y,
-          longitude: place.x,
-          // 북마크를 푼 장소는 줄처럼 마커도 남기되 회색으로 구분합니다.
-          isMuted: !place.is_bookmarked,
-        }))
-      : places.map((place, index) => ({
-          id: getCoursePlaceKey(place),
-          order: index + 1,
-          name: place.place.place_name,
-          latitude: place.place.y,
-          longitude: place.place.x,
-        }));
+  // 일차 탭의 지도는 장소를 번호 순서대로 경로 선으로 잇습니다.
+  const courseMapPlaces: RoutePlace[] = places.map((place, index) => ({
+    id: getCoursePlaceKey(place),
+    order: index + 1,
+    name: place.place.place_name,
+    latitude: place.place.y,
+    longitude: place.place.x,
+  }));
+  // 북마크 탭의 지도는 북마크 장소를 번호·경로 없이 마커만 그립니다.
+  const bookmarkMapPlaces: MapPlace[] = bookmarkRows.map(({ place }) => ({
+    id: String(place.place_id),
+    name: place.place_name,
+    latitude: place.y,
+    longitude: place.x,
+    // 북마크를 푼 장소는 줄처럼 마커도 남기되 회색으로 구분합니다.
+    isMuted: !place.is_bookmarked,
+  }));
 
   /** 고른 일차의 장소들. 그 일차에 보낸 삭제·옮기기를 기다리는 중이면 그 결과를 미리 반영합니다. */
   function getShownPlaces(course: Course): CoursePlace[] {
@@ -332,8 +333,9 @@ export default function CourseScreen() {
     <View style={styles.screen}>
       <View style={styles.mapArea}>
         <PlaceMap
-          places={mapPlaces}
-          showRoute={selectedTab !== 'BOOKMARK'}
+          // 일차 탭은 번호·경로 선으로, 북마크 탭은 선 없이 마커만 그립니다.
+          routePlaces={selectedTab === 'BOOKMARK' ? undefined : courseMapPlaces}
+          places={selectedTab === 'BOOKMARK' ? bookmarkMapPlaces : undefined}
           // 칩 줄이 지도 위쪽을 덮으므로, 마커가 그 밑에 깔려 눌리지 않는 일이 없게 띄웁니다.
           topInset={CHIP_ROW_HEIGHT + Spacing.lg}
           // 누른 마커는 노란색으로, 목록의 그 카드는 하늘색으로 강조합니다.

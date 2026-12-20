@@ -1,7 +1,14 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { ChevronDown, Search } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import {
+  ActivityIndicator,
+  FlatList,
+  Pressable,
+  StyleSheet,
+  TextInput,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
@@ -11,7 +18,12 @@ import {
   type PlaceFilter,
   PlaceFilterChips,
 } from '@/components/course/place-filter-chips';
-import { type MapPlace, PlaceMap } from '@/components/place-map';
+import {
+  type MapPlace,
+  PlaceMap,
+  type RoutePlace,
+} from '@/components/place-map';
+import { PLACE_CATEGORIES } from '@/constants/place-category';
 import {
   Colors,
   FontFamily,
@@ -27,16 +39,20 @@ import {
   useIsUpdatingCourse,
   useCourses,
 } from '@/hooks/use-course';
-import { usePlaces } from '@/hooks/use-place';
+import { usePlaces, useTripPlaces } from '@/hooks/use-place';
 import {
   createSelectionId,
   getSelection,
   useCourseAddStore,
 } from '@/stores/course-add-store';
-import type { Place } from '@/types/place';
+import type { TripPlaceSummary } from '@/types/place';
 
 /** 칸이 아직 없을 때(첫 화면 그리기) 쓰는 빈 목록. 매번 새 배열을 만들면 다시 그리기가 반복됩니다. */
 const NO_SELECTION: number[] = [];
+/** 지도에서 코스 마커(경로 층)의 id 앞에 붙이는 글자. 검색 결과 마커 id(place_id)와 구분합니다. */
+const COURSE_MARKER_PREFIX = 'course-';
+/** 아직 못 받았을 때 쓰는 빈 목록 */
+const NO_PLACES: TripPlaceSummary[] = [];
 
 export default function CourseAddScreen() {
   // day 는 일차를 고르고 들어온 경우에만 있습니다. 그때는 장소를 여러 개 골라 그 일차에 한 번에 담습니다.
@@ -46,7 +62,8 @@ export default function CourseAddScreen() {
     day?: string;
   }>();
   const isSelectable = day !== undefined;
-  const { places, toggleBookmark } = usePlaces();
+  // 북마크 저장은 아직 서버와 연결 전이라 usePlaces 의 toggleBookmark 를 그대로 씁니다.
+  const { toggleBookmark } = usePlaces();
   // 담긴 일차 배지와 담을 일차(course_id)는 코스 데이터에서 가져옵니다.
   const {
     data: courses,
@@ -63,6 +80,17 @@ export default function CourseAddScreen() {
   const [keyword, setKeyword] = useState('');
   const [searchedKeyword, setSearchedKeyword] = useState('');
   const [filter, setFilter] = useState<PlaceFilter>('ALL');
+  // 검색어와 카테고리는 서버가 거르고, 북마크는 받은 목록에서 거릅니다.
+  const {
+    data: places = NO_PLACES,
+    isPending: isPlacesPending,
+    isError: hasPlacesError,
+    isFetching: isFetchingPlaces,
+    refetch: refetchPlaces,
+  } = useTripPlaces(Number(tripId), {
+    keyword: searchedKeyword,
+    categoryId: getCategoryId(filter),
+  });
   // 고른 장소들(고른 순서대로 담깁니다). 검색어·필터를 바꿔도 유지합니다.
   // 이 화면에서 연 장소 상세의 [선택하기]도 같은 목록을 바꾸므로 store 의 이 화면 칸에 둡니다.
   const [selectionId] = useState(createSelectionId);
@@ -80,18 +108,24 @@ export default function CourseAddScreen() {
     return () => closeSelection(selectionId);
   }, [selectionId, openSelection, closeSelection]);
 
-  const visiblePlaces = places.filter(
-    place =>
-      matchesFilter(place, filter) &&
-      place.place_name.includes(searchedKeyword),
-  );
-  const mapPlaces: MapPlace[] = visiblePlaces.map((place, index) => ({
+  const visiblePlaces = places.filter(place => matchesFilter(place, filter));
+  const mapPlaces: MapPlace[] = visiblePlaces.map(place => ({
     id: String(place.place_id),
-    order: index + 1,
     name: place.place_name,
     latitude: place.y,
     longitude: place.x,
   }));
+
+  // 담을 일차에 이미 있는 코스는 번호·경로 선으로 고정해 보여 주고, 검색 결과는 선 없이 따로 띄웁니다.
+  // 두 층의 마커 id 가 겹치지 않게 코스 쪽에는 접두어를 붙입니다.
+  const routePlaces: RoutePlace[] =
+    course?.places.map((coursePlace, index) => ({
+      id: `${COURSE_MARKER_PREFIX}${coursePlace.course_place_id}`,
+      order: index + 1,
+      name: coursePlace.place.place_name,
+      latitude: coursePlace.place.y,
+      longitude: coursePlace.place.x,
+    })) ?? [];
 
   function handleSearch() {
     setSearchedKeyword(keyword.trim());
@@ -122,6 +156,12 @@ export default function CourseAddScreen() {
     );
   }
 
+  function handlePressMarker(markerId: string) {
+    // 코스 마커는 보여 주기만 합니다. 검색 결과 마커만 장소 상세로 이동합니다.
+    if (markerId.startsWith(COURSE_MARKER_PREFIX)) return;
+    handlePressPlace(markerId);
+  }
+
   function handlePressPlace(placeId: string) {
     // 담는 중에는 상세로 가지 않습니다. 상세의 [선택하기]가 보내는 중인 목록을 바꾸고,
     // 성공 후 router.back()이 이 화면 대신 상세를 닫게 되기 때문입니다.
@@ -144,9 +184,10 @@ export default function CourseAddScreen() {
       <View style={styles.mapArea}>
         <PlaceMap
           places={mapPlaces}
+          routePlaces={routePlaces}
           // 고른 장소의 마커는 노란색으로 보입니다.
           selectedIds={selectedPlaceIds.map(String)}
-          onMarkerPress={handlePressPlace}
+          onMarkerPress={handlePressMarker}
         />
         <View style={styles.searchOverlay} pointerEvents="box-none">
           <View style={styles.searchRow}>
@@ -194,7 +235,23 @@ export default function CourseAddScreen() {
             </AppText>
           }
           ListEmptyComponent={
-            <AppText style={styles.empty}>검색 결과가 없어요.</AppText>
+            isPlacesPending && !hasPlacesError ? (
+              <ActivityIndicator color={Colors.blue} />
+            ) : hasPlacesError ? (
+              <View style={styles.errorBox}>
+                <AppText style={styles.empty}>
+                  장소를 불러오지 못했어요.
+                </AppText>
+                <Button
+                  title={isFetchingPlaces ? '다시 불러오는 중…' : '다시 시도'}
+                  variant="secondary"
+                  disabled={isFetchingPlaces}
+                  onPress={() => void refetchPlaces()}
+                />
+              </View>
+            ) : (
+              <AppText style={styles.empty}>검색 결과가 없어요.</AppText>
+            )
           }
           renderItem={({ item }) => (
             <AddPlaceItem
@@ -260,10 +317,17 @@ function getSubmitTitle(day: string, count: number, isAdding: boolean) {
   return `${day}일차에 ${count}곳 추가`;
 }
 
-function matchesFilter(place: Place, filter: PlaceFilter) {
-  if (filter === 'ALL') return true;
+/** 카테고리 칩은 서버에 category_id 로 보냅니다. 전체·북마크는 카테고리 조건이 없습니다. */
+function getCategoryId(filter: PlaceFilter) {
+  return (
+    PLACE_CATEGORIES.find(category => category.code === filter)?.id ?? null
+  );
+}
+
+/** 북마크 칩만 받은 목록에서 거릅니다. 카테고리는 서버가 이미 걸렀습니다. */
+function matchesFilter(place: TripPlaceSummary, filter: PlaceFilter) {
   if (filter === 'BOOKMARK') return place.is_bookmarked;
-  return place.category_code === filter;
+  return true;
 }
 
 const styles = StyleSheet.create({
@@ -337,6 +401,7 @@ const styles = StyleSheet.create({
     color: Colors.black,
     marginBottom: Spacing.sm,
   },
+  errorBox: { gap: Spacing.sm },
   empty: {
     fontSize: FontSize.md,
     color: Colors.textSecondary,

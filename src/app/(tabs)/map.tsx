@@ -69,9 +69,8 @@ export default function MapScreen() {
   const isSheetOpen =
     isLoggedIn && (searchedKeyword !== '' || category !== null);
   const mapPlaces: MapPlace[] = isSheetOpen
-    ? (data ?? []).map((place, index) => ({
+    ? (data ?? []).map(place => ({
         id: String(place.place_id),
-        order: index + 1,
         name: place.place_name,
         latitude: place.y,
         longitude: place.x,
@@ -138,7 +137,6 @@ export default function MapScreen() {
     <View style={styles.screen}>
       <PlaceMap
         places={mapPlaces}
-        showRoute={false}
         // 검색해도 시트를 올려도 지도 위치와 확대는 그대로 둡니다.
         fitToPlaces={false}
         myLocation={location}
