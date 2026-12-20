@@ -1,8 +1,15 @@
-import { Link, useLocalSearchParams } from 'expo-router';
-import { CalendarDays, Pencil, Plus, Vote } from 'lucide-react-native';
+import { Link, router, useLocalSearchParams } from 'expo-router';
+import {
+  CalendarDays,
+  Pencil,
+  Plus,
+  UserMinus,
+  Vote,
+} from 'lucide-react-native';
 import { useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -17,7 +24,14 @@ import { InviteTripSheet } from '@/components/trip/invite-trip-sheet';
 import { MemberAvatar } from '@/components/trip/member-avatar';
 import { TripSummaryCard } from '@/components/trip/trip-summary-card';
 import { Colors, FontSize, Radius, Shadow, Spacing } from '@/constants/theme';
-import { useTrip } from '@/hooks/use-trip';
+import { ErrorCode } from '@/api/error-code';
+import { ApiError } from '@/api/client';
+import {
+  useClearTripCache,
+  useKickTripMember,
+  useLeaveTrip,
+  useTrip,
+} from '@/hooks/use-trip';
 import { useAuthStore } from '@/stores/auth-store';
 
 const MENUS = [
@@ -31,6 +45,10 @@ export default function TripDetailScreen() {
   const [isInviting, setIsInviting] = useState(false);
   const [isRenaming, setIsRenaming] = useState(false);
   const memberId = useAuthStore(state => state.memberId);
+  const { mutate: leaveTrip, isPending: isLeaving } = useLeaveTrip(tripId);
+  const clearTripCache = useClearTripCache(tripId);
+  const { mutate: kickMember, isPending: isKicking } =
+    useKickTripMember(tripId);
 
   if (isPending) {
     return (
@@ -63,7 +81,44 @@ export default function TripDetailScreen() {
   ];
   const inviteCode = trip.invitation_code;
 
-  // TODO: 구성원·알림·모임 나가기는 관련 API 가 생기면 추가합니다.
+  /** 방장이 구성원을 내보내기 전에 한 번 확인합니다. */
+  function handlePressKick(targetId: number, nickname: string) {
+    Alert.alert('내보내기', `${nickname}님을 여행에서 내보낼까요?`, [
+      { text: '취소', style: 'cancel' },
+      {
+        text: '내보내기',
+        style: 'destructive',
+        onPress: () =>
+          kickMember(targetId, {
+            onError: error =>
+              Alert.alert('내보내지 못했어요', getMemberErrorMessage(error)),
+          }),
+      },
+    ]);
+  }
+
+  /** 여행에서 나가기 전에 한 번 확인합니다. 방장은 나갈 수 없어 버튼이 없습니다. */
+  function handlePressLeave() {
+    Alert.alert('여행 나가기', '이 여행에서 나갈까요? 다시 참여할 수 없어요.', [
+      { text: '취소', style: 'cancel' },
+      {
+        text: '나가기',
+        style: 'destructive',
+        onPress: () =>
+          leaveTrip(undefined, {
+            // 이 여행 화면은 더 볼 수 없으므로 내 여행 목록이 있는 홈으로 돌아갑니다.
+            onSuccess: () => {
+              router.replace('/');
+              // 화면을 벗어난 뒤에 이 여행의 상세·가능한 날짜 캐시를 지웁니다.
+              clearTripCache();
+            },
+            onError: error =>
+              Alert.alert('나가지 못했어요', getMemberErrorMessage(error)),
+          }),
+      },
+    ]);
+  }
+
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
       <TripSummaryCard
@@ -77,10 +132,33 @@ export default function TripDetailScreen() {
                 memberId={member.member_id}
                 nickname={member.nickname}
               />
-              <AppText style={styles.label}>
+              <AppText style={[styles.label, styles.memberName]}>
                 {member.nickname}
                 {member.member_id === memberId ? ' (나)' : ''}
               </AppText>
+              {/* 방장은 다른 구성원을 내보낼 수 있습니다. 방장 자신에게는 버튼이 없습니다. */}
+              {isHost && member.member_id !== memberId ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`${member.nickname} 내보내기`}
+                  disabled={isKicking}
+                  onPress={() =>
+                    handlePressKick(member.member_id, member.nickname)
+                  }
+                >
+                  {({ pressed }) => (
+                    <View
+                      style={[
+                        styles.kick,
+                        (pressed || isKicking) && styles.pressed,
+                      ]}
+                    >
+                      <UserMinus size={16} color={Colors.danger} />
+                      <AppText style={styles.kickLabel}>내보내기</AppText>
+                    </View>
+                  )}
+                </Pressable>
+              ) : null}
             </View>
           ))}
         </View>
@@ -135,6 +213,16 @@ export default function TripDetailScreen() {
         ))}
       </View>
 
+      {/* 방장은 여행에서 나갈 수 없습니다. */}
+      {!isHost ? (
+        <Button
+          title={isLeaving ? '나가는 중…' : '여행 나가기'}
+          variant="outline"
+          disabled={isLeaving}
+          onPress={handlePressLeave}
+        />
+      ) : null}
+
       {inviteCode && isInviting && (
         <InviteTripSheet
           tripName={trip.trip_name}
@@ -152,6 +240,23 @@ export default function TripDetailScreen() {
       )}
     </ScrollView>
   );
+}
+
+/** 나가기·내보내기 실패 안내. 서버 코드로 나눕니다. */
+function getMemberErrorMessage(error: unknown) {
+  if (error instanceof ApiError) {
+    if (error.code === ErrorCode.HOST_CANNOT_LEAVE) {
+      return '방장은 여행에서 나갈 수 없어요.';
+    }
+    if (error.code === ErrorCode.GUEST_CANNOT_KICK) {
+      return '방장만 구성원을 내보낼 수 있어요.';
+    }
+    if (error.code === ErrorCode.TRIP_MEMBER_NOT_FOUND) {
+      return '이미 여행에 없는 구성원이에요.';
+    }
+    return error.message;
+  }
+  return '잠시 후 다시 시도해 주세요.';
 }
 
 const styles = StyleSheet.create({
@@ -188,6 +293,18 @@ const styles = StyleSheet.create({
     borderColor: Colors.borderLight,
   },
   label: { fontSize: FontSize.body, fontWeight: '600', color: Colors.text },
+  // 이름이 남는 칸을 차지해 내보내기 버튼이 오른쪽 끝에 붙습니다.
+  memberName: { flex: 1 },
+  kick: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xs,
+  },
+  kickLabel: {
+    fontSize: FontSize.sm,
+    fontWeight: '600',
+    color: Colors.danger,
+  },
   error: {
     marginTop: Spacing.sm,
     fontSize: FontSize.sm,

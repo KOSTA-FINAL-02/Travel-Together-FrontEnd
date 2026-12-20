@@ -1,10 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { ApiError } from '@/api/client';
+import { ErrorCode } from '@/api/error-code';
 import {
   createTrip,
   getAvailableDates,
   getTrip,
   getTrips,
+  joinTrip,
+  kickTripMember,
+  leaveTrip,
   updateAvailableDates,
   updateTrip,
 } from '@/api/trip';
@@ -33,6 +38,16 @@ export function useCreateTrip() {
   });
 }
 
+/** 초대 코드로 여행에 참여합니다. 성공하면 내 여행 목록을 다시 받습니다. */
+export function useJoinTrip() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: joinTrip,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: TRIP_LIST_KEY }),
+  });
+}
+
 export function useTrip(tripId: string) {
   return useQuery({
     queryKey: ['trip', tripId],
@@ -46,6 +61,62 @@ export function useUpdateTrip(tripId: string) {
   return useMutation({
     mutationFn: (body: UpdateTripRequest) => updateTrip(tripId, body),
     onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['trip', tripId] }),
+        queryClient.invalidateQueries({ queryKey: TRIP_LIST_KEY }),
+      ]),
+  });
+}
+
+/**
+ * 여행에서 나갑니다. 성공하면 내 여행 목록을 다시 받습니다.
+ * 이미 구성원이 아니라는 응답(40404)은 나가기가 끝난 상태이므로 성공으로 봅니다.
+ * (서버는 반영했는데 응답을 잃어 다시 누른 경우가 여기에 해당합니다)
+ * 실패하면 서버에서 실제로 나갔는지 알 수 없으므로, 목록과 이 여행 정보를 다시 받아 맞춥니다.
+ */
+export function useLeaveTrip(tripId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async () => {
+      try {
+        await leaveTrip(tripId);
+      } catch (error) {
+        const isAlreadyLeft =
+          error instanceof ApiError &&
+          error.code === ErrorCode.TRIP_MEMBER_NOT_FOUND;
+        if (!isAlreadyLeft) throw error;
+      }
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: TRIP_LIST_KEY }),
+    onError: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: TRIP_LIST_KEY }),
+        queryClient.invalidateQueries({ queryKey: ['trip', tripId] }),
+      ]),
+  });
+}
+
+/**
+ * 나간 여행의 정보(상세·가능한 날짜)를 캐시에서 지웁니다.
+ * 그 여행 화면을 벗어난 뒤에 부릅니다. 화면이 열려 있는 동안 지우면 다시 받으려다 실패합니다.
+ */
+export function useClearTripCache(tripId: string) {
+  const queryClient = useQueryClient();
+
+  return function clearTripCache() {
+    queryClient.removeQueries({ queryKey: ['trip', tripId] });
+  };
+}
+
+/** 방장이 구성원을 내보냅니다. 성공하면 여행 정보를 다시 받습니다. */
+export function useKickTripMember(tripId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (memberId: number) => kickTripMember(tripId, memberId),
+    // 이미 나간 사람이어도(40404) 목록이 옛 값이므로 성공·실패 모두 다시 받습니다.
+    onSettled: () =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: ['trip', tripId] }),
         queryClient.invalidateQueries({ queryKey: TRIP_LIST_KEY }),
