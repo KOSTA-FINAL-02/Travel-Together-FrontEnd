@@ -20,12 +20,18 @@ function getGreeting(nickname: string | null, trips: TripListItem[]) {
   const first = trips[0];
   if (!first) return `${name}님, 새로운 여행을\n시작해보세요`;
 
-  const place = first.region_name ?? first.trip_name;
   const { dDay, start } = getTripSchedule(first.start_date, first.end_date);
-  if (dDay === 0) return `${name}님, ${place} 여행을\n오늘 떠나요`;
-  if (dDay !== undefined) return `${name}님, ${place}까지\n${dDay}일 남았어요`;
-  if (start) return `${name}님, ${place} 여행을\n즐기는 중이에요`;
-  return `${name}님, ${place} 여행을\n준비해볼까요`;
+  // 지역이 있으면 "제주 여행", 없으면 입력한 여행 이름을 그대로 보여줍니다.
+  const { region_name: region, trip_name: tripName } = first;
+  const subject = region ? `${region} 여행을` : `${tripName},`;
+
+  if (dDay === 0) return `${name}님, ${subject}\n오늘 떠나요`;
+  if (dDay !== undefined) {
+    const until = region ? `${region}까지` : `${tripName},`;
+    return `${name}님, ${until}\n${dDay}일 남았어요`;
+  }
+  if (start) return `${name}님, ${subject}\n즐기는 중이에요`;
+  return `${name}님, ${subject}\n준비해볼까요`;
 }
 
 /** 로그인한 사람의 홈. 내 여행 목록을 조회해 다가오는 여행을 보여줍니다. */
