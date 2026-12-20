@@ -1,6 +1,24 @@
 import { request } from '@/api/client';
-import type { GetRegionResponse } from '@/types/place';
+import type {
+  GetPlacesParams,
+  GetPlacesResponse,
+  GetRegionResponse,
+} from '@/types/place';
+
+/** 서버의 기본 한 번에 받는 수는 1개라, 항상 개수를 함께 보냅니다. */
+const SEARCH_PLACE_COUNT = 20;
 
 export function getRegions(signal?: AbortSignal) {
   return request<GetRegionResponse[]>('/regions', { signal });
+}
+
+/** 이름에 검색어가 들어가고 카테고리가 맞는 장소를 찾습니다. 둘 다 없으면 조건 없이 찾습니다. */
+export function getPlaces(
+  { keyword, categoryId }: GetPlacesParams,
+  signal?: AbortSignal,
+) {
+  const query = new URLSearchParams({ size: String(SEARCH_PLACE_COUNT) });
+  if (keyword !== '') query.set('keyword', keyword);
+  if (categoryId !== null) query.set('category_id', String(categoryId));
+  return request<GetPlacesResponse>(`/places?${query.toString()}`, { signal });
 }

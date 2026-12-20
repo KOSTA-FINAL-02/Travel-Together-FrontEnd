@@ -22,6 +22,12 @@ const MAP_EDGE_PADDING = 40;
 /** 고른 장소가 없을 때의 기본값 */
 const NO_SELECTED_IDS: string[] = [];
 
+/** 내 위치(위도·경도) */
+export type MapLocation = {
+  latitude: number;
+  longitude: number;
+};
+
 /** 지도에 그릴 장소 하나 */
 export type MapPlace = {
   /** 마커를 눌렀을 때 돌려받는 값. 새로 추가한 장소도 겹치지 않게 문자열입니다. */
@@ -53,6 +59,17 @@ type PlaceMapProps = {
    * 마커가 그 밑에 깔리지 않게 합니다. 기본은 다른 가장자리와 같은 거리입니다.
    */
   topInset?: number;
+  /** false 면 장소가 바뀌어도 지도 위치와 확대를 그대로 둡니다. 기본은 모두 보이게 맞춥니다. */
+  fitToPlaces?: boolean;
+  /** 지도 아래쪽을 바텀시트 같은 요소가 덮을 때, 그 높이만큼 띄웁니다. */
+  bottomInset?: number;
+  /** 있으면 내 위치를 파란 점으로 그립니다. 마커가 없으면 처음 한 번 그 위치로 엽니다. */
+  myLocation?: MapLocation | null;
+  /** 값이 바뀔 때마다 지도를 내 위치로 옮깁니다. (내 위치 버튼) */
+  recenterKey?: number;
+  /** 이 장소의 마커로 지도를 옮깁니다. 같은 장소를 다시 옮기려면 focusKey 도 바꿉니다. */
+  focusedId?: string | null;
+  focusKey?: number;
   /** 고른 장소들의 id. 그 마커만 노란색으로 그립니다. 바뀌어도 지도 위치는 그대로입니다. */
   selectedIds?: string[];
   onMarkerPress?: (placeId: string) => void;
@@ -67,6 +84,12 @@ export function PlaceMap({
   places,
   showRoute = true,
   topInset = MAP_EDGE_PADDING,
+  fitToPlaces = true,
+  bottomInset = MAP_EDGE_PADDING,
+  myLocation = null,
+  recenterKey = 0,
+  focusedId = null,
+  focusKey = 0,
   selectedIds = NO_SELECTED_IDS,
   onMarkerPress,
 }: PlaceMapProps) {
@@ -81,17 +104,44 @@ export function PlaceMap({
     if (!isReady) return;
     const options = {
       showRoute,
+      fit: fitToPlaces,
       padding: {
         top: topInset,
         right: MAP_EDGE_PADDING,
-        bottom: MAP_EDGE_PADDING,
+        bottom: bottomInset,
         left: MAP_EDGE_PADDING,
       },
     };
     webViewRef.current?.injectJavaScript(
       `window.drawPlaces(${JSON.stringify(places)}, ${JSON.stringify(options)}); true;`,
     );
-  }, [isReady, places, showRoute, topInset]);
+  }, [isReady, places, showRoute, fitToPlaces, topInset, bottomInset]);
+
+  // 내 위치가 바뀌면 점만 옮깁니다.
+  const myLatitude = myLocation?.latitude;
+  const myLongitude = myLocation?.longitude;
+  useEffect(() => {
+    if (!isReady || myLatitude === undefined || myLongitude === undefined) {
+      return;
+    }
+    webViewRef.current?.injectJavaScript(
+      `window.setMyLocation(${myLatitude}, ${myLongitude}); true;`,
+    );
+  }, [isReady, myLatitude, myLongitude]);
+
+  // 내 위치 버튼을 누르면(recenterKey 가 바뀌면) 내 위치로 옮깁니다.
+  useEffect(() => {
+    if (!isReady || recenterKey === 0) return;
+    webViewRef.current?.injectJavaScript('window.recenter(); true;');
+  }, [isReady, recenterKey]);
+
+  // 목록에서 장소를 고르면 그 마커로 옮깁니다.
+  useEffect(() => {
+    if (!isReady || focusedId === null) return;
+    webViewRef.current?.injectJavaScript(
+      `window.focusPlace(${JSON.stringify(focusedId)}); true;`,
+    );
+  }, [isReady, focusedId, focusKey]);
 
   // 고른 마커가 바뀌면 색만 바꾸라고 명령합니다. 다시 그리지 않아 지도가 움직이지 않습니다.
   // (지도 쪽이 고른 값을 기억하므로 places 가 바뀌어 다시 그려도 유지됩니다)

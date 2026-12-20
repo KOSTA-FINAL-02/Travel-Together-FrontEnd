@@ -24,6 +24,13 @@ export default function TabsLayout() {
           md="route"
         />
       </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="map">
+        <NativeTabs.Trigger.Label>지도</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon
+          sf={{ default: 'map', selected: 'map.fill' }}
+          md="map"
+        />
+      </NativeTabs.Trigger>
       <NativeTabs.Trigger name="my">
         <NativeTabs.Trigger.Label>마이페이지</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon
