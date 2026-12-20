@@ -1,6 +1,27 @@
-import { useInfiniteQuery } from '@tanstack/react-query';
+import {
+  useInfiniteQuery,
+  useQueryClient,
+  type InfiniteData,
+} from '@tanstack/react-query';
+import { useEffect, useRef } from 'react';
+import { Alert } from 'react-native';
 
-import { getMessages, MESSAGE_PAGE_SIZE } from '@/api/chat';
+import {
+  getMessages,
+  getMessageTopic,
+  MESSAGE_PAGE_SIZE,
+  sendMessage,
+} from '@/api/chat';
+import { ErrorCode } from '@/api/error-code';
+import { useSocketErrors, useSocketSubscription } from '@/hooks/use-socket';
+import { useSocketStore } from '@/stores/socket-store';
+import type { ChatMessage, GetMessagesResponse } from '@/types/chat';
+
+type MessagesData = InfiniteData<GetMessagesResponse, number | null>;
+
+function getMessagesKey(tripId: number) {
+  return ['chat', 'messages', tripId];
+}
 
 /**
  * 여행방의 이전 메시지를 조회합니다. fetchNextPage 는 더 오래된 메시지를 불러옵니다.
@@ -8,7 +29,7 @@ import { getMessages, MESSAGE_PAGE_SIZE } from '@/api/chat';
  */
 export function useMessages(tripId: number) {
   return useInfiniteQuery({
-    queryKey: ['chat', 'messages', tripId],
+    queryKey: getMessagesKey(tripId),
     queryFn: ({ pageParam, signal }) => getMessages(tripId, pageParam, signal),
     initialPageParam: null as number | null,
     // 다음 페이지는 지금까지 받은 것보다 오래된 쪽입니다.
@@ -21,4 +42,57 @@ export function useMessages(tripId: number) {
     // 페이지 순서는 그대로 두고 페이지 안만 뒤집어 최신 것부터 잇습니다.
     select: data => data.pages.flatMap(page => [...page].reverse()),
   });
+}
+
+/**
+ * 화면이 열려 있는 동안 새 메시지를 받아 useMessages 목록 맨 끝(최신)에 붙입니다.
+ * 내가 보낸 메시지도 이 구독으로 돌아옵니다. 이미 있는 메시지는 다시 붙이지 않습니다.
+ * 연결이 끊겼다가 다시 이어지면 그 사이에 놓친 메시지를 채우려고 목록을 다시 불러옵니다.
+ */
+export function useMessageSubscription(tripId: number) {
+  const queryClient = useQueryClient();
+  const status = useSocketStore(state => state.status);
+  const hasConnectedRef = useRef(false);
+
+  useSocketSubscription<ChatMessage>(getMessageTopic(tripId), message => {
+    queryClient.setQueryData<MessagesData>(getMessagesKey(tripId), data => {
+      // 아직 목록을 받기 전이면 붙이지 않습니다. 곧 받을 목록에 들어 있습니다.
+      if (!data) return data;
+      const hasMessage = data.pages.some(page =>
+        page.some(({ message_id }) => message_id === message.message_id),
+      );
+      if (hasMessage) return data;
+      // pages[0] 이 가장 최근 페이지이고, 페이지 안은 오래된 순이라 끝에 붙입니다.
+      const [latestPage = [], ...olderPages] = data.pages;
+      return { ...data, pages: [[...latestPage, message], ...olderPages] };
+    });
+  });
+
+  useEffect(() => {
+    if (status !== 'CONNECTED') return;
+    // 처음 연결될 때는 방금 불러온 목록이 있으므로 다시 부르지 않습니다.
+    if (hasConnectedRef.current) {
+      void queryClient.invalidateQueries({ queryKey: getMessagesKey(tripId) });
+    }
+    hasConnectedRef.current = true;
+  }, [status, queryClient, tripId]);
+}
+
+/**
+ * 메시지를 보내는 함수를 돌려줍니다. 보냈으면 true, 연결 전이라 못 보냈으면 안내하고 false 입니다.
+ * 서버가 보내기를 거절하면(빈 메시지 등) 서버 메시지로 안내합니다.
+ */
+export function useSendMessage(tripId: number) {
+  useSocketErrors((error, isConnectionError) => {
+    // 연결 거절은 보내기와 상관이 없고, 강퇴·로그아웃은 다른 곳에서 처리합니다.
+    if (isConnectionError) return;
+    if (error.code === ErrorCode.REMOVED_FROM_TRIP) return;
+    Alert.alert('메시지를 보내지 못했어요', error.message);
+  });
+
+  return (content: string) => {
+    const isSent = sendMessage(tripId, content);
+    if (!isSent) Alert.alert('연결 중이에요', '잠시 후 다시 보내 주세요.');
+    return isSent;
+  };
 }

@@ -7,6 +7,8 @@ export const ErrorCode = {
   LOGIN_FAILED: 40100,
   /** 토큰이 없거나 만료·변조됨 */
   UNAUTHORIZED: 40101,
+  /** 여행에서 나갔거나 강퇴됨. 웹소켓 에러 큐로 data.trip_id 와 함께 옵니다. */
+  REMOVED_FROM_TRIP: 40304,
   /** 장소가 없음 */
   PLACE_NOT_FOUND: 40405,
   /** 북마크가 없음(이미 해제됐거나 다른 여행의 북마크) */

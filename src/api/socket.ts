@@ -39,7 +39,13 @@ type Subscriber = {
 };
 
 const subscribers = new Set<Subscriber>();
-const errorListeners = new Set<(error: SocketError) => void>();
+/** isConnectionError: 서버가 연결을 거절한 것이면 true, 나에게 온 에러 큐로 온 것이면 false */
+type SocketErrorListener = (
+  error: SocketError,
+  isConnectionError: boolean,
+) => void;
+
+const errorListeners = new Set<SocketErrorListener>();
 let holdCount = 0;
 let isAppActive = AppState.currentState !== 'background';
 
@@ -70,7 +76,7 @@ client.onConnect = () => {
   client.subscribe(ERROR_QUEUE, message => {
     const error = parseBody(message);
     if (isSocketError(error))
-      errorListeners.forEach(listener => listener(error));
+      errorListeners.forEach(listener => listener(error, false));
   });
   subscribers.forEach(subscribe);
 };
@@ -99,7 +105,7 @@ client.onStompError = frame => {
     message: frame.headers.message ?? '연결에 실패했습니다.',
     data: null,
   };
-  errorListeners.forEach(listener => listener(error));
+  errorListeners.forEach(listener => listener(error, true));
 };
 
 /** 연결해야 하는 상태면 연결하고, 아니면 끊습니다. */
@@ -193,8 +199,18 @@ export function subscribeSocket<T>(
   };
 }
 
+/**
+ * destination 으로 body 를 JSON 으로 보냅니다. 연결돼 있지 않으면 보내지 않고 false 를 돌려줍니다.
+ * 보내기 실패는 서버가 나에게 온 에러(/user/queue/errors)로 알려 줍니다.
+ */
+export function publishSocket(destination: string, body: unknown) {
+  if (!client.connected) return false;
+  client.publish({ destination, body: JSON.stringify(body) });
+  return true;
+}
+
 /** 나에게 온 에러(/user/queue/errors)와 서버의 연결 거절을 받습니다. 돌려준 함수를 부르면 그만 받습니다. */
-export function subscribeSocketErrors(listener: (error: SocketError) => void) {
+export function subscribeSocketErrors(listener: SocketErrorListener) {
   errorListeners.add(listener);
   return () => {
     errorListeners.delete(listener);
