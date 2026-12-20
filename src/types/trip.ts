@@ -48,3 +48,30 @@ export type UpdateTripResponse = Pick<
   GetTripResponse,
   'trip_id' | 'trip_name' | 'start_date' | 'end_date'
 >;
+
+export type TripStatus = 'UPCOMING' | 'COMPLETED';
+
+export type TripRole = 'HOST' | 'GUEST';
+
+export type TripMemberSummary = {
+  member_id: number;
+  nickname: string;
+  role: TripRole;
+};
+
+/** 내 여행 목록의 한 항목 */
+export type TripListItem = {
+  trip_id: number;
+  trip_name: string;
+  duration: number;
+  /** 날짜를 정하기 전에는 null */
+  start_date: string | null;
+  end_date: string | null;
+  /** 지역을 정하지 않았으면 null */
+  region_id: number | null;
+  region_name: string | null;
+  status: TripStatus;
+  trip_members: TripMemberSummary[];
+};
+
+export type GetTripsResponse = TripListItem[];

@@ -1,8 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { createTrip, getTrip, updateTrip } from '@/api/trip';
+import { createTrip, getTrip, getTrips, updateTrip } from '@/api/trip';
 import { useAuthStore } from '@/stores/auth-store';
 import type { UpdateTripRequest } from '@/types/trip';
+
+const TRIP_LIST_KEY = ['trip', 'list'];
+
+/** 내 여행 목록. 로그인한 사람만 조회합니다. */
+export function useTrips() {
+  return useQuery({
+    queryKey: TRIP_LIST_KEY,
+    queryFn: ({ signal }) => getTrips(signal),
+  });
+}
 
 export function useCreateTrip() {
   const queryClient = useQueryClient();
@@ -16,6 +26,7 @@ export function useCreateTrip() {
       // 이전 계정의 데이터를 캐시에 넣지 않습니다.
       if (context?.memberId !== useAuthStore.getState().memberId) return;
       queryClient.setQueryData(['trip', String(trip.trip_id)], trip);
+      void queryClient.invalidateQueries({ queryKey: TRIP_LIST_KEY });
     },
   });
 }
@@ -33,6 +44,9 @@ export function useUpdateTrip(tripId: string) {
   return useMutation({
     mutationFn: (body: UpdateTripRequest) => updateTrip(tripId, body),
     onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: ['trip', tripId] }),
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['trip', tripId] }),
+        queryClient.invalidateQueries({ queryKey: TRIP_LIST_KEY }),
+      ]),
   });
 }

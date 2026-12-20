@@ -3,12 +3,17 @@ import type {
   CreateTripRequest,
   CreateTripResponse,
   GetTripResponse,
+  GetTripsResponse,
   UpdateTripRequest,
   UpdateTripResponse,
 } from '@/types/trip';
 
 export function createTrip(body: CreateTripRequest) {
   return request<CreateTripResponse>('/trips', { method: 'POST', body });
+}
+
+export function getTrips(signal?: AbortSignal) {
+  return request<GetTripsResponse>('/trips', { signal });
 }
 
 export function getTrip(tripId: string, signal?: AbortSignal) {
