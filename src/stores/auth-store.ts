@@ -1,7 +1,10 @@
 import { create } from 'zustand';
 
 import { isTokenExpired } from '@/stores/auth-token';
-import { secureStorage } from '@/stores/secure-storage';
+import {
+  isSecureStorageAvailable,
+  secureStorage,
+} from '@/stores/secure-storage';
 
 const STORAGE_KEY = 'auth';
 const ERASE_RETRY_COUNT = 3;
@@ -93,6 +96,11 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
   hydrate: () => {
     hydration ??= (async () => {
       try {
+        if (!isSecureStorageAvailable) {
+          // 웹은 토큰을 저장하지 않으므로 이전 버전이 남긴 기록만 지웁니다.
+          await enqueue(eraseStored).catch(() => undefined);
+          return;
+        }
         const raw = await enqueue(() => secureStorage.getItem(STORAGE_KEY));
         const stored = parseStored(raw);
         if (stored) {
@@ -110,7 +118,12 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
     return hydration;
   },
 
-  setAuth: async auth => {
+  setAuth: async requested => {
+    // 웹은 자동 로그인을 지원하지 않으므로 항상 이번 실행에서만 로그인합니다.
+    const auth = {
+      ...requested,
+      isAutoLogin: requested.isAutoLogin && isSecureStorageAvailable,
+    };
     let isSaved = !auth.isAutoLogin;
     if (auth.isAutoLogin) {
       try {

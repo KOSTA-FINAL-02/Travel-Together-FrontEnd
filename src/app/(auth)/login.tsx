@@ -17,6 +17,7 @@ import { Input } from '@/components/input';
 import { Checkbox } from '@/components/member/checkbox';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 import { useLogin } from '@/hooks/use-member';
+import { isSecureStorageAvailable } from '@/stores/secure-storage';
 import { useLoginPreferenceStore } from '@/stores/login-preference-store';
 
 const HERO_ROUTE = require('@/assets/images/auth/login-route.svg');
@@ -129,18 +130,21 @@ export default function LoginScreen() {
                   secureTextEntry
                 />
               </View>
-              <View style={styles.options}>
-                <Checkbox
-                  label="자동 로그인"
-                  isChecked={isAutoLogin}
-                  onChange={setIsAutoLogin}
-                />
-                <Checkbox
-                  label="이메일 기억하기"
-                  isChecked={isEmailSaved}
-                  onChange={setEmailSavedChoice}
-                />
-              </View>
+              {/* 웹에는 안전한 저장소가 없어 자동 로그인·이메일 저장을 지원하지 않습니다. */}
+              {isSecureStorageAvailable ? (
+                <View style={styles.options}>
+                  <Checkbox
+                    label="자동 로그인"
+                    isChecked={isAutoLogin}
+                    onChange={setIsAutoLogin}
+                  />
+                  <Checkbox
+                    label="이메일 기억하기"
+                    isChecked={isEmailSaved}
+                    onChange={setEmailSavedChoice}
+                  />
+                </View>
+              ) : null}
             </View>
 
             {notice ? <AppText style={styles.notice}>{notice}</AppText> : null}
