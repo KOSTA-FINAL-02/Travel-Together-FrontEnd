@@ -153,6 +153,7 @@ src/
 ### 4.6 라우팅
 
 - 화면 이동은 `expo-router`의 `Link`, `router`를 쓴다. `@react-navigation/*`를 직접 import하지 않는다.
+- 로그인이 필요한 화면(여행 생성·상세 등)으로 가는 버튼과 카드는 `Link` 대신 `hooks/use-login-guard.ts`의 `useLoginGuard()`로 이동한다. 로그인하지 않았으면 안내 팝업이 뜬다. 탭 3개와 로그인·회원가입을 뺀 화면은 `src/app/_layout.tsx`의 `Stack.Protected`로도 막혀 있어, 가드 없이 이동하면 아무 반응 없이 무시된다.
 - 파라미터가 있는 경로는 객체로 쓴다. 예: `{ pathname: '/trips/[tripId]/course', params: { tripId } }`
 - 스택 화면을 추가하면 `src/app/_layout.tsx`에 헤더 제목을 등록한다.
 
@@ -178,7 +179,9 @@ src/
 - `queryKey`는 `[도메인, ...]`으로 시작한다. 예: `['trip', tripId]`, `['expense', 'list', tripId]`
 - 조회·변경 훅은 `hooks/use-<대상>.ts`에 두고, 그 안에서 `api/<도메인>.ts` 함수를 호출한다.
 - store는 대상별로 파일을 나눈다. 값을 꺼낼 때는 필요한 것만 고른다. 예: `useAuthStore(state => state.accessToken)`
-- 로그아웃할 때는 `clearAuth()`와 `queryClient.clear()`를 함께 호출한다.
+- 로그아웃할 때는 `clearAuth()`만 호출한다. 토큰이 지워지면 `api/query-client.ts`가 `queryClient.clear()`를 함께 실행한다. 서버가 401(`40101`)을 주면 `request()`가 같은 방식으로 로그아웃시킨다.
+- 로그인 토큰은 자동 로그인을 켠 경우에만 `expo-secure-store`에 저장한다(`stores/auth-store.ts`). 앱을 열 때 저장된 값을 다 읽은 뒤에 화면을 보여준다(`hooks/use-stores-hydrated.ts`).
+- 서버 에러 코드는 `api/error-code.ts`의 `ErrorCode`를 쓰고, 숫자를 화면에 직접 적지 않는다.
 
 ### 4.9 테스트
 
@@ -203,5 +206,4 @@ src/
 
 정해지면 위 해당 항목에 적는다.
 
-- 로그인 토큰 저장 방식 (예: `expo-secure-store`)
 - 카카오 로그인·지도 연동 방식
