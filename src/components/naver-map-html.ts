@@ -176,8 +176,10 @@ export function createNaverMapHtml(clientId: string): string {
       map.setZoom(${SINGLE_PLACE_ZOOM});
       // 위·아래를 다른 요소가 덮고 있으면 남은 영역의 가운데로 옮깁니다.
       map.panBy(
-        (options.padding.right - options.padding.left) / 2,
-        (options.padding.bottom - options.padding.top) / 2
+        new naver.maps.Point(
+          (options.padding.right - options.padding.left) / 2,
+          (options.padding.bottom - options.padding.top) / 2
+        )
       );
       return;
     }
