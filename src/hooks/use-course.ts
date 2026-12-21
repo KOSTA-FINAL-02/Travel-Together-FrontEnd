@@ -5,7 +5,6 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
-import { router } from 'expo-router';
 import { Alert } from 'react-native';
 import { reorderItems } from 'react-native-reorderable-list';
 
@@ -234,27 +233,16 @@ export function useDeleteCoursePlace(tripId: number) {
     },
     onError: (error, { day, placeName }) => {
       const target = getCourseWriteTarget(day, [placeName]);
-      // 지출이 연결된 장소는 서버가 거절합니다. 다시 시도해도 같으므로 이유와 풀 방법을 알립니다.
-      // (지출은 결제자만 지울 수 있고, 지출 수정에서 장소 연결을 풀면 지출은 남긴 채 장소를 뺄 수 있습니다)
+      // 지출이 연결된 장소는 서버가 거절합니다. 다시 시도해도 같으므로 이유와 풀 조건을 알립니다.
+      // (지출은 등록한 사람만 지우거나 고칠 수 있고, 장소 연결을 풀면 지출은 남긴 채 장소를 뺄 수 있습니다)
+      // 앱의 지출 화면에 아직 지출 삭제·수정이 없어, 그 화면으로 보내는 버튼은 두지 않습니다.
       if (
         error instanceof ApiError &&
         error.code === ErrorCode.COURSE_PLACE_HAS_EXPENSE
       ) {
         Alert.alert(
           '지출이 연결된 장소예요',
-          `${target}\n지출을 지우거나 지출에서 장소 연결을 풀어야 뺄 수 있어요.`,
-          [
-            { text: '닫기', style: 'cancel' },
-            {
-              text: '지출 보기',
-              // 안내는 다른 화면에서 뜰 수 있으므로 이 여행의 지출 탭으로 갑니다.
-              onPress: () =>
-                router.navigate({
-                  pathname: '/trips/[tripId]/expenses',
-                  params: { tripId: String(tripId) },
-                }),
-            },
-          ],
+          `${target}\n이 장소에 연결된 지출을 지우거나, 지출에서 장소 연결을 풀어야 뺄 수 있어요. 지출은 등록한 사람만 바꿀 수 있어요.`,
         );
         return;
       }
@@ -414,14 +402,14 @@ function putCourseByVersion(
 }
 
 /**
- * 코스를 다시 받습니다(실시간 받기에서 놓친 것을 따라잡을 때).
- * 이미 받는 중이면 새로 보내지 않고 그 조회를 씁니다.
+ * 코스를 지금 시점 이후의 새 조회로 다시 받습니다(놓친 변경 따라잡기, 여행 날짜 수정 뒤).
+ * 진행 중인 조회가 있으면 취소하고 새로 보냅니다. 그 조회는 이 시점 전에 옛 목록을 읽었을 수 있어
+ * 재사용하면 그 사이의 변경(끊긴 동안의 변경, 방금 받은 메시지)이 빠지기 때문입니다.
  */
 export function refreshCourses(queryClient: QueryClient, tripId: number) {
-  return queryClient.invalidateQueries(
-    { queryKey: getCoursesQueryKey(tripId) },
-    { cancelRefetch: false },
-  );
+  return queryClient.invalidateQueries({
+    queryKey: getCoursesQueryKey(tripId),
+  });
 }
 
 /**
@@ -429,7 +417,9 @@ export function refreshCourses(queryClient: QueryClient, tripId: number) {
  * - 가진 version 보다 크면 교체, 같거나 작으면 무시합니다(내 동작은 HTTP 응답으로 이미 반영됨).
  * - 2 이상 건너뛰었으면 그 사이 메시지를 놓친 것이라(연결이 잠깐 끊김 등) 다른 일차도 옛 값일 수 있어 전체를 다시 받습니다.
  *   받은 일차는 그 일차 전체라 먼저 넣어 두고, 다시 받은 결과는 mergeCourses 가 version 으로 합칩니다.
- * - 아직 코스를 못 받았으면 넣지 않습니다(진행 중인 첫 조회가 최신을 가져옵니다). 모르는 일차면 전체를 다시 받습니다.
+ * - 아직 코스를 못 받았으면(첫 조회 중) 넣을 목록이 없으므로 새 조회를 보냅니다. 진행 중인 첫 조회는 이 메시지보다
+ *   먼저 옛 목록을 읽었을 수 있고, 서버는 커밋한 뒤에 보내므로 지금 시작한 조회는 이 변경을 포함합니다.
+ *   모르는 일차면 전체를 다시 받습니다.
  * 모양이 다른 메시지는 버립니다.
  */
 export function applyReceivedCourse(
@@ -441,7 +431,10 @@ export function applyReceivedCourse(
   const courses = queryClient.getQueryData<GetCoursesResponse>(
     getCoursesQueryKey(tripId),
   );
-  if (courses === undefined) return;
+  if (courses === undefined) {
+    void refreshCourses(queryClient, tripId);
+    return;
+  }
   const current = courses.find(course => course.course_id === body.course_id);
   if (current === undefined) {
     void refreshCourses(queryClient, tripId);

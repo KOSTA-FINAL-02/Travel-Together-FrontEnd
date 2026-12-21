@@ -210,14 +210,9 @@ export function addMockCoursePlaces(
 }
 
 /**
- * 지출이 연결된 것으로 보는 가짜 코스 장소(1일차 '정선 아리랑시장').
- * 목에는 지출과 코스의 연결이 없어, 서버의 40905 거절을 시험할 수 있게 하나를 정해 둡니다.
- */
-const MOCK_COURSE_PLACE_IDS_WITH_EXPENSE = [102];
-
-/**
  * 가짜 장소 삭제. 실제 서버처럼 구간마다 position 을 다시 매기고 version 을 1 올립니다.
- * 그 일차에 없는 장소(이미 삭제됨)면 COURSE_PLACE_NOT_FOUND, 지출이 연결된 장소면 COURSE_PLACE_HAS_EXPENSE 로 거절합니다.
+ * 그 일차에 없는 장소(이미 삭제됨)면 COURSE_PLACE_NOT_FOUND 로 거절합니다.
+ * 목에는 지출과 코스 장소의 연결이 없어, 지출 연결 거절(COURSE_PLACE_HAS_EXPENSE)은 흉내 내지 않습니다(실서버로 확인).
  */
 export function deleteMockCoursePlace(
   courseId: number,
@@ -226,12 +221,6 @@ export function deleteMockCoursePlace(
   return respondLater(() => {
     const course = findMockCourse(courseId);
     findMockCoursePlace(course, coursePlaceId);
-    if (MOCK_COURSE_PLACE_IDS_WITH_EXPENSE.includes(coursePlaceId)) {
-      throw new ApiError(
-        ErrorCode.COURSE_PLACE_HAS_EXPENSE,
-        '지출이 연결된 장소는 삭제할 수 없습니다.',
-      );
-    }
     return saveMockCourse(
       course,
       sortByOrder(
