@@ -2,6 +2,7 @@ import { request } from '@/api/client';
 import type {
   CreateBookmarkRequest,
   GetBookmarksResponse,
+  GetMyReviewsResponse,
   GetPlaceResponse,
   GetPlacesParams,
   GetPlacesResponse,
@@ -15,6 +16,11 @@ const SEARCH_PLACE_COUNT = 20;
 
 /** 일정 추가 화면이 한 번에 받는 장소 수 */
 const TRIP_PLACE_COUNT = 50;
+
+/** 내가 쓴 리뷰 전체 */
+export function getMyReviews(signal?: AbortSignal) {
+  return request<GetMyReviewsResponse>('/reviews/me', { signal });
+}
 
 export function getRegions(signal?: AbortSignal) {
   return request<GetRegionResponse[]>('/regions', { signal });

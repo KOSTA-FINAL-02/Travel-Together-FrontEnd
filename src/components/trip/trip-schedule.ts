@@ -46,3 +46,15 @@ export function getUpcomingTrips(trips: TripListItem[]) {
       return a.start_date < b.start_date ? -1 : 1;
     });
 }
+
+/** 지난 여행. 최근에 다녀온 순입니다. */
+export function getCompletedTrips(trips: TripListItem[]) {
+  return trips
+    .filter(trip => trip.status === 'COMPLETED')
+    .sort((a, b) => {
+      if (a.start_date === b.start_date) return b.trip_id - a.trip_id;
+      if (a.start_date === null) return 1;
+      if (b.start_date === null) return -1;
+      return a.start_date > b.start_date ? -1 : 1;
+    });
+}

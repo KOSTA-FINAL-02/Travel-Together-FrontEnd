@@ -5,13 +5,15 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
-import { PlaceholderScreen } from '@/components/placeholder-screen';
+import { MyPageContent } from '@/components/member/my-page-content';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 import { useLogout } from '@/hooks/use-member';
 import { useAuthStore } from '@/stores/auth-store';
 
 export default function MyScreen() {
   const isLoggedIn = useAuthStore(state => state.accessToken !== null);
+  const memberId = useAuthStore(state => state.memberId);
+  const nickname = useAuthStore(state => state.nickname);
 
   const logout = useLogout();
 
@@ -60,19 +62,31 @@ export default function MyScreen() {
   }
 
   return (
-    <PlaceholderScreen
-      safeTop
-      title="마이페이지"
-      description="여행 기록, 후기 (담당: 인증·마이)"
-      links={[{ label: '프로필 편집', href: '/profile/edit' }]}
-    >
-      <Button title="로그아웃" variant="muted" onPress={handleLogout} />
-    </PlaceholderScreen>
+    <SafeAreaView style={styles.safeArea} edges={['top']}>
+      <View style={styles.header}>
+        <AppText accessibilityRole="header" style={styles.headerTitle}>
+          마이페이지
+        </AppText>
+      </View>
+      {memberId !== null && nickname !== null ? (
+        <MyPageContent
+          memberId={memberId}
+          nickname={nickname}
+          onLogout={() => void handleLogout()}
+        />
+      ) : null}
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: Colors.background },
+  header: {
+    height: 50,
+    justifyContent: 'center',
+    paddingHorizontal: Spacing.md,
+  },
+  headerTitle: { fontSize: FontSize.lg, fontWeight: '700', color: Colors.text },
   content: { padding: Spacing.md, gap: Spacing.md },
   title: { fontSize: FontSize.lg, fontWeight: '700', color: Colors.text },
 });

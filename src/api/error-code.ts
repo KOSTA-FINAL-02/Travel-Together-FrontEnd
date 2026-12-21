@@ -32,4 +32,6 @@ export const ErrorCode = {
   ALREADY_JOINED: 40902,
   /** 이미 북마크한 장소 */
   ALREADY_BOOKMARKED_PLACE: 40903,
+  /** 마감된 투표에는 투표할 수 없음 */
+  VOTE_ENDED: 40904,
 } as const;
