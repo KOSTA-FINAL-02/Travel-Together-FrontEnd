@@ -1,5 +1,4 @@
-import { router, useFocusEffect } from 'expo-router';
-import { useRef } from 'react';
+import { router } from 'expo-router';
 import { Alert, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -17,12 +16,6 @@ export default function MyScreen() {
 
   const logout = useLogout();
 
-  function handleOpenLogin() {
-    // 자동 이동과 같이, 돌아왔을 때 다시 로그인 화면으로 보내지 않게 표시합니다.
-    isFromLogin.current = true;
-    router.push('/login');
-  }
-
   async function handleLogout() {
     const isErased = await logout();
     if (!isErased) {
@@ -33,29 +26,13 @@ export default function MyScreen() {
     }
   }
 
-  const isFromLogin = useRef(false);
-
-  // 이 탭을 열면 로그인 화면으로 보냅니다.
-  // 로그인 화면에서 뒤로 돌아온 때는 다시 보내지 않고 아래 안내를 보여줍니다.
-  useFocusEffect(() => {
-    if (isLoggedIn) {
-      isFromLogin.current = false;
-      return;
-    }
-    if (isFromLogin.current) {
-      isFromLogin.current = false;
-      return;
-    }
-    isFromLogin.current = true;
-    router.push('/login');
-  });
-
+  // 로그아웃하면 이 화면에 남습니다. 로그아웃 상태에서 탭을 누르는 것은 탭 바에서 막습니다.
   if (!isLoggedIn) {
     return (
       <SafeAreaView style={styles.safeArea} edges={['top']}>
         <View style={styles.content}>
           <AppText style={styles.title}>로그인이 필요해요</AppText>
-          <Button title="로그인" onPress={handleOpenLogin} />
+          <Button title="로그인" onPress={() => router.push('/login')} />
         </View>
       </SafeAreaView>
     );
