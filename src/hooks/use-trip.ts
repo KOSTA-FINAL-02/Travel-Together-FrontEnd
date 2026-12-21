@@ -111,10 +111,16 @@ export function useLeaveTrip(tripId: string) {
   });
 }
 
+/** 여행이 없다는 응답(40403)인지 확인합니다. */
+export function isTripNotFound(error: unknown) {
+  return error instanceof ApiError && error.code === ErrorCode.TRIP_NOT_FOUND;
+}
+
 /**
  * 방장이 여행을 삭제합니다. 성공하면 내 여행 목록을 다시 받습니다.
  * 여행이 없다는 응답(40403)은 이미 삭제된 상태이므로 성공으로 봅니다.
- * 실패하면 서버에서 실제로 삭제됐는지 알 수 없으므로, 목록과 이 여행 정보를 다시 받아 맞춥니다.
+ * 그 밖의 실패는 서버는 삭제했는데 응답을 잃은 것일 수 있어 한 번 조회해 보고, 없으면 성공으로 봅니다.
+ * 확인까지 실패하면 결과를 알 수 없으므로, 목록과 이 여행 정보를 다시 받아 맞춥니다.
  */
 export function useDeleteTrip(tripId: string) {
   const queryClient = useQueryClient();
@@ -124,9 +130,12 @@ export function useDeleteTrip(tripId: string) {
       try {
         await deleteTrip(tripId);
       } catch (error) {
-        const isAlreadyDeleted =
-          error instanceof ApiError && error.code === ErrorCode.TRIP_NOT_FOUND;
-        if (!isAlreadyDeleted) throw error;
+        if (isTripNotFound(error)) return;
+        const isDeleted = await getTrip(tripId).then(
+          () => false,
+          isTripNotFound,
+        );
+        if (!isDeleted) throw error;
       }
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: TRIP_LIST_KEY }),
@@ -148,6 +157,7 @@ export function useClearTripCache(tripId: string) {
   return function clearTripCache() {
     queryClient.removeQueries({ queryKey: ['trip', tripId] });
     clearAssistantCache(queryClient, Number(tripId));
+    void queryClient.invalidateQueries({ queryKey: TRIP_LIST_KEY });
   };
 }
 

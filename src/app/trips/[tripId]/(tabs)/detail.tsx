@@ -27,6 +27,7 @@ import { Colors, FontSize, Radius, Shadow, Spacing } from '@/constants/theme';
 import { ErrorCode } from '@/api/error-code';
 import { ApiError } from '@/api/client';
 import {
+  isTripNotFound,
   useClearTripCache,
   useDeleteTrip,
   useKickTripMember,
@@ -56,6 +57,23 @@ export default function TripDetailScreen() {
     return (
       <View style={styles.center}>
         <ActivityIndicator color={Colors.textSecondary} />
+      </View>
+    );
+  }
+
+  // 삭제된 여행은 다시 시도해도 같으므로, 삭제에 성공했을 때처럼 홈으로 보내고 캐시를 지웁니다.
+  if (isError && isTripNotFound(error)) {
+    return (
+      <View style={styles.center}>
+        <AppText style={styles.guide}>삭제된 여행이에요.</AppText>
+        <Button
+          title="홈으로"
+          variant="secondary"
+          onPress={() => {
+            router.replace('/');
+            clearTripCache();
+          }}
+        />
       </View>
     );
   }
