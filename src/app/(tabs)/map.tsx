@@ -65,6 +65,7 @@ export default function MapScreen() {
     hasNextPage,
     fetchNextPage,
     isFetchingNextPage,
+    isFetching,
     isFetchNextPageError,
   } = useSearchPlaces({ keyword: searchedKeyword, categoryId });
   const places = data?.pages.flat() ?? [];
@@ -241,11 +242,8 @@ export default function MapScreen() {
               // 끝에 가까워지면 다음 쪽을 받습니다. 실패한 뒤에는 버튼으로만 다시 시도합니다.
               onEndReachedThreshold={0.5}
               onEndReached={() => {
-                if (
-                  hasNextPage &&
-                  !isFetchingNextPage &&
-                  !isFetchNextPageError
-                ) {
+                // 북마크 뒤의 재조회 중에 다음 쪽을 받으면 재조회가 취소되어, 어떤 조회든 끝난 뒤에 받습니다.
+                if (hasNextPage && !isFetching && !isFetchNextPageError) {
                   void fetchNextPage();
                 }
               }}
@@ -256,6 +254,7 @@ export default function MapScreen() {
                   <Button
                     title="더 불러오기"
                     variant="secondary"
+                    disabled={isFetching}
                     onPress={() => void fetchNextPage()}
                   />
                 ) : undefined

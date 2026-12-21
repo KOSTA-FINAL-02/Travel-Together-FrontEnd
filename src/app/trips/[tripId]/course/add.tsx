@@ -309,10 +309,11 @@ export default function CourseAddScreen() {
           onEndReachedThreshold={0.5}
           onEndReached={() => {
             // 검색어를 바꿔 이전 목록을 보여 주는 동안에는 받지 않습니다.
+            // 북마크 뒤의 재조회 중에 다음 쪽을 받으면 재조회가 취소되어, 어떤 조회든 끝난 뒤에 받습니다.
             if (
               hasNextPage &&
               !isPlaceholderData &&
-              !isFetchingNextPage &&
+              !isFetchingPlaces &&
               !isFetchNextPageError
             ) {
               void fetchNextPage();
@@ -325,6 +326,7 @@ export default function CourseAddScreen() {
               <Button
                 title="더 불러오기"
                 variant="secondary"
+                disabled={isFetchingPlaces}
                 onPress={() => void fetchNextPage()}
               />
             ) : undefined
