@@ -76,7 +76,8 @@ function AssistantChat({ tripId }: AssistantChatProps) {
   const {
     messages,
     isLoadingHistory,
-    historyError,
+    hasHistoryError,
+    isReloadingHistory,
     reloadHistory,
     isPending,
     error,
@@ -120,6 +121,19 @@ function AssistantChat({ tripId }: AssistantChatProps) {
     return undefined;
   };
 
+  // 기록을 못 불러와도 질문은 할 수 있으므로, 안내만 위에 띄웁니다.
+  const renderHistoryError = () => (
+    <View style={styles.status}>
+      <AppText style={styles.guide}>지난 대화를 불러오지 못했어요.</AppText>
+      <Button
+        title={isReloadingHistory ? '불러오는 중…' : '다시 불러오기'}
+        variant="outline"
+        disabled={isPending || isReloadingHistory}
+        onPress={() => reloadHistory()}
+      />
+    </View>
+  );
+
   return (
     <SafeAreaView style={styles.screen} edges={['bottom']}>
       <KeyboardAvoidingView
@@ -131,53 +145,48 @@ function AssistantChat({ tripId }: AssistantChatProps) {
           <View style={styles.empty}>
             <ActivityIndicator color={Colors.main} />
           </View>
-        ) : historyError ? (
-          <View style={styles.empty}>
-            <AppText style={styles.guide}>{historyError.message}</AppText>
-            <Button
-              title="다시 불러오기"
-              variant="outline"
-              onPress={() => reloadHistory()}
-            />
-          </View>
         ) : messages.length === 0 ? (
           <View style={styles.empty}>
+            {hasHistoryError && renderHistoryError()}
             <AppText style={styles.guide}>
               여행 코스나 가고 싶은 곳을 물어보세요.
             </AppText>
           </View>
         ) : (
-          <FlatList
-            ref={listRef}
-            inverted
-            style={styles.screen}
-            contentContainerStyle={styles.messages}
-            data={messages}
-            keyExtractor={message => String(message.id)}
-            renderItem={({ item }) => (
-              <View>
-                <AssistantMessage message={item} />
-                {item.coursePlan && (
-                  <CoursePlanCard
-                    tripId={Number(tripId)}
-                    messageId={item.id}
-                    plan={item.coursePlan}
-                    isRegistered={item.isPlanRegistered ?? false}
-                    isUnconfirmed={item.isPlanUnconfirmed ?? false}
-                    onRegistered={() => markPlanRegistered(item.id)}
-                    onUnconfirmed={() => markPlanUnconfirmed(item.id)}
-                  />
-                )}
-              </View>
-            )}
-            ListHeaderComponent={renderStatus()}
-            keyboardShouldPersistTaps="handled"
-          />
+          <>
+            {hasHistoryError && renderHistoryError()}
+            <FlatList
+              ref={listRef}
+              inverted
+              style={styles.screen}
+              contentContainerStyle={styles.messages}
+              data={messages}
+              keyExtractor={message => String(message.id)}
+              renderItem={({ item }) => (
+                <View>
+                  <AssistantMessage message={item} />
+                  {item.coursePlan && (
+                    <CoursePlanCard
+                      tripId={Number(tripId)}
+                      messageId={item.id}
+                      plan={item.coursePlan}
+                      isRegistered={item.isPlanRegistered ?? false}
+                      isUnconfirmed={item.isPlanUnconfirmed ?? false}
+                      onRegistered={() => markPlanRegistered(item.id)}
+                      onUnconfirmed={() => markPlanUnconfirmed(item.id)}
+                    />
+                  )}
+                </View>
+              )}
+              ListHeaderComponent={renderStatus()}
+              keyboardShouldPersistTaps="handled"
+            />
+          </>
         )}
         <View style={styles.inputArea}>
           <QuestionInput
             onSubmit={handleSubmit}
-            isDisabled={isPending || isLoadingHistory || !!historyError}
+            isDisabled={isPending || isLoadingHistory}
           />
         </View>
       </KeyboardAvoidingView>

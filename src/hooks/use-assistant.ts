@@ -3,6 +3,7 @@ import {
   useMutationState,
   useQuery,
   useQueryClient,
+  skipToken,
   type MutationState,
   type QueryClient,
 } from '@tanstack/react-query';
@@ -36,22 +37,41 @@ function formatTime(date: Date) {
 }
 
 const getMessagesKey = (tripId: number) => ['assistant', 'messages', tripId];
+/** 지난 대화를 못 불러온 동안 주고받은 대화 */
+const getLocalKey = (tripId: number) => ['assistant', 'local', tripId];
 const getAskKey = (tripId: number) => ['assistant', 'ask', tripId];
 
 /** 여행에서 나갔거나 접근이 거부되면, 이 여행의 대화 기록과 받은 답을 버립니다. */
 export function clearAssistantCache(queryClient: QueryClient, tripId: number) {
   queryClient.removeQueries({ queryKey: getMessagesKey(tripId) });
+  queryClient.removeQueries({ queryKey: getLocalKey(tripId) });
   const mutationCache = queryClient.getMutationCache();
   mutationCache
     .findAll({ mutationKey: getAskKey(tripId) })
     .forEach(mutation => mutationCache.remove(mutation));
 }
 
-/** AI 비서와의 대화. 처음 열 때 지난 대화를 불러오고, 그 뒤는 앱 캐시에 이어 붙입니다. */
+/**
+ * AI 비서와의 대화. 처음 열 때 지난 대화를 불러오고, 그 뒤는 앱 캐시에 이어 붙입니다.
+ * 기록을 못 불러와도 질문은 할 수 있습니다. 그동안의 대화는 따로 두었다가, 기록을 불러오면 서버 값으로 바꿉니다.
+ */
 export function useAssistantChat(tripId: number) {
   const queryClient = useQueryClient();
   const messagesKey = getMessagesKey(tripId);
   const mutationKey = getAskKey(tripId);
+  const localKey = getLocalKey(tripId);
+
+  // 화면을 다시 열어도 답을 기다리는 중인지, 실패했는지 알 수 있게 합니다.
+  const states = useMutationState({
+    filters: { mutationKey },
+    select: mutation =>
+      mutation.state as MutationState<
+        CreateAssistantMessageResponse,
+        Error,
+        CreateAssistantMessageRequest
+      >,
+  });
+  const latest = states.at(-1);
 
   const history = useQuery({
     queryKey: messagesKey,
@@ -71,13 +91,21 @@ export function useAssistantChat(tripId: number) {
     // 다시 불러오면 답을 기다리는 질문이 사라질 수 있어 한 번만 가져옵니다.
     staleTime: Infinity,
     gcTime: Infinity,
+    // 실패하면 바로 알리고 사용자가 다시 부릅니다.
+    retry: false,
+    // 답을 기다리거나 실패한 질문이 있을 때 저절로 다시 받으면 그 질문이 화면에서 사라집니다.
+    enabled: latest?.status !== 'pending' && latest?.status !== 'error',
+  });
+  const local = useQuery<AssistantMessage[]>({
+    queryKey: localKey,
+    queryFn: skipToken,
+    staleTime: Infinity,
+    gcTime: Infinity,
   });
 
-  const addMessage = (message: AssistantMessage) =>
-    queryClient.setQueryData<AssistantMessage[]>(messagesKey, current => [
-      message,
-      ...(current ?? []),
-    ]);
+  /** 지금 대화를 쌓는 곳 */
+  const getChatKey = () =>
+    queryClient.getQueryData(messagesKey) ? messagesKey : localKey;
 
   const { mutate } = useMutation({
     mutationKey,
@@ -96,31 +124,21 @@ export function useAssistantChat(tripId: number) {
         answer.course_plan ?? undefined,
       );
       queryClient.setQueryData<AssistantMessage[]>(
-        messagesKey,
+        getChatKey(),
         current => current && [message, ...current],
       );
     },
   });
 
-  // 화면을 다시 열어도 답을 기다리는 중인지, 실패했는지 알 수 있게 합니다.
-  const states = useMutationState({
-    filters: { mutationKey },
-    select: mutation =>
-      mutation.state as MutationState<
-        CreateAssistantMessageResponse,
-        Error,
-        CreateAssistantMessageRequest
-      >,
-  });
-  const latest = states.at(-1);
-
   const updateMessage = (
     messageId: string,
     changes: Partial<AssistantMessage>,
   ) =>
-    queryClient.setQueryData<AssistantMessage[]>(messagesKey, current =>
-      current?.map(message =>
-        message.id === messageId ? { ...message, ...changes } : message,
+    [messagesKey, localKey].forEach(queryKey =>
+      queryClient.setQueryData<AssistantMessage[]>(queryKey, current =>
+        current?.map(message =>
+          message.id === messageId ? { ...message, ...changes } : message,
+        ),
       ),
     );
 
@@ -136,14 +154,24 @@ export function useAssistantChat(tripId: number) {
   return {
     markPlanRegistered,
     markPlanUnconfirmed,
-    messages: history.data ?? [],
-    isLoadingHistory: history.isPending,
-    historyError: history.data === undefined ? history.error : null,
+    messages: history.data ?? local.data ?? [],
+    // 처음 불러오는 동안만 입력을 막습니다. 한 번 실패한 뒤의 재시도는 막지 않습니다.
+    isLoadingHistory: history.isPending && history.errorUpdateCount === 0,
+    hasHistoryError: history.data === undefined && history.errorUpdateCount > 0,
+    isReloadingHistory: history.isFetching,
     reloadHistory: history.refetch,
     isPending: latest?.status === 'pending',
     error: latest?.status === 'error' ? latest.error : null,
     ask: (content: string) => {
-      addMessage(createMessage(content, true));
+      // 늦게 도착한 기록이 지금 보내는 질문을 덮지 않게 조회를 그만둡니다.
+      if (!queryClient.getQueryData(messagesKey)) {
+        void queryClient.cancelQueries({ queryKey: messagesKey });
+      }
+      const message = createMessage(content, true);
+      queryClient.setQueryData<AssistantMessage[]>(getChatKey(), current => [
+        message,
+        ...(current ?? []),
+      ]);
       mutate({ content });
     },
     /** 실패한 질문을 다시 보냅니다. 질문은 이미 목록에 있습니다. */
