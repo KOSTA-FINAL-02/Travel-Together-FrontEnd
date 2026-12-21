@@ -2,6 +2,7 @@ import { Image } from 'expo-image';
 import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
+import { RecommendedPlaces } from '@/components/assistant/recommended-places';
 import { ChatBubble } from '@/components/chat-bubble';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 import type { AssistantMessage as Message } from '@/types/assistant';
@@ -11,11 +12,12 @@ const AVATAR_SIZE = 35;
 
 type AssistantMessageProps = {
   message: Message;
+  tripId: number;
 };
 
 /** 내 질문은 오른쪽, AI 비서의 답은 왼쪽에 프로필과 함께 보여 줍니다. */
-export function AssistantMessage({ message }: AssistantMessageProps) {
-  const { isMine, content, sentAt } = message;
+export function AssistantMessage({ message, tripId }: AssistantMessageProps) {
+  const { isMine, content, sentAt, recommendedPlaces } = message;
   const time = <AppText style={styles.time}>{sentAt}</AppText>;
 
   return (
@@ -29,7 +31,15 @@ export function AssistantMessage({ message }: AssistantMessageProps) {
         {!isMine && <AppText style={styles.name}>챗봇</AppText>}
         <View style={styles.content}>
           {isMine && time}
-          <ChatBubble text={content} isMine={isMine} style={styles.bubble} />
+          <ChatBubble
+            text={content}
+            isMine={isMine}
+            style={[styles.bubble, recommendedPlaces && styles.wideBubble]}
+          >
+            {recommendedPlaces && (
+              <RecommendedPlaces tripId={tripId} places={recommendedPlaces} />
+            )}
+          </ChatBubble>
           {!isMine && time}
         </View>
       </View>
@@ -62,5 +72,7 @@ const styles = StyleSheet.create({
     maxWidth: '90%',
   },
   bubble: { flexShrink: 1, maxWidth: '100%' },
+  // 장소 목록이 있으면 글이 짧아도 넓게 씁니다.
+  wideBubble: { flexGrow: 1 },
   time: { fontSize: FontSize.xs, lineHeight: 22, color: Colors.textSecondary },
 });
