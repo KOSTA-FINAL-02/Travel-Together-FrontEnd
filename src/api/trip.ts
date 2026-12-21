@@ -41,6 +41,11 @@ export function leaveTrip(tripId: string) {
   return request<null>(`/trips/${tripId}/members/me`, { method: 'DELETE' });
 }
 
+/** 방장이 여행을 삭제합니다. 코스·지출·채팅 등 여행의 기록이 함께 지워집니다. */
+export function deleteTrip(tripId: string) {
+  return request<null>(`/trips/${tripId}`, { method: 'DELETE' });
+}
+
 /** 방장이 구성원을 내보냅니다. */
 export function kickTripMember(tripId: string, memberId: number) {
   return request<null>(`/trips/${tripId}/members/${memberId}`, {

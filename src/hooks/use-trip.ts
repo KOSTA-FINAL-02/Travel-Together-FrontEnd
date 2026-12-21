@@ -4,6 +4,7 @@ import { ApiError } from '@/api/client';
 import { ErrorCode } from '@/api/error-code';
 import {
   createTrip,
+  deleteTrip,
   getAvailableDates,
   getTrip,
   getTrips,
@@ -111,7 +112,34 @@ export function useLeaveTrip(tripId: string) {
 }
 
 /**
- * 나간 여행의 정보(상세·가능한 날짜)를 캐시에서 지웁니다.
+ * 방장이 여행을 삭제합니다. 성공하면 내 여행 목록을 다시 받습니다.
+ * 여행이 없다는 응답(40403)은 이미 삭제된 상태이므로 성공으로 봅니다.
+ * 실패하면 서버에서 실제로 삭제됐는지 알 수 없으므로, 목록과 이 여행 정보를 다시 받아 맞춥니다.
+ */
+export function useDeleteTrip(tripId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async () => {
+      try {
+        await deleteTrip(tripId);
+      } catch (error) {
+        const isAlreadyDeleted =
+          error instanceof ApiError && error.code === ErrorCode.TRIP_NOT_FOUND;
+        if (!isAlreadyDeleted) throw error;
+      }
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: TRIP_LIST_KEY }),
+    onError: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: TRIP_LIST_KEY }),
+        queryClient.invalidateQueries({ queryKey: ['trip', tripId] }),
+      ]),
+  });
+}
+
+/**
+ * 나갔거나 삭제한 여행의 정보(상세·가능한 날짜)를 캐시에서 지웁니다.
  * 그 여행 화면을 벗어난 뒤에 부릅니다. 화면이 열려 있는 동안 지우면 다시 받으려다 실패합니다.
  */
 export function useClearTripCache(tripId: string) {
