@@ -8,13 +8,13 @@ import { useEffect, useRef } from 'react';
 import { Alert } from 'react-native';
 
 import {
+  CHAT_ERROR_QUEUE,
   getMessages,
   getMessageTopic,
   MESSAGE_PAGE_SIZE,
   sendMessage,
 } from '@/api/chat';
-import { ErrorCode } from '@/api/error-code';
-import { useSocketErrors, useSocketSubscription } from '@/hooks/use-socket';
+import { useSocketErrorQueue, useSocketSubscription } from '@/hooks/use-socket';
 import { useSocketStore } from '@/stores/socket-store';
 import type { ChatMessage, GetMessagesResponse } from '@/types/chat';
 
@@ -115,13 +115,10 @@ function addMessages(data: MessagesData, messages: ChatMessage[]) {
 
 /**
  * 메시지를 보내는 함수를 돌려줍니다. 보냈으면 true, 연결 전이라 못 보냈으면 안내하고 false 입니다.
- * 서버가 보내기를 거절하면(빈 메시지 등) 서버 메시지로 안내합니다.
+ * 서버가 보내기를 거절하면(빈 메시지 등) 채팅 에러 큐로 오고, 서버 메시지로 안내합니다.
  */
 export function useSendMessage(tripId: number) {
-  useSocketErrors((error, isConnectionError) => {
-    // 연결 거절은 보내기와 상관이 없고, 강퇴·로그아웃은 다른 곳에서 처리합니다.
-    if (isConnectionError) return;
-    if (error.code === ErrorCode.REMOVED_FROM_TRIP) return;
+  useSocketErrorQueue(CHAT_ERROR_QUEUE, error => {
     Alert.alert('메시지를 보내지 못했어요', error.message);
   });
 

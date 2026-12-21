@@ -6,6 +6,7 @@ import { Alert } from 'react-native';
 import { ErrorCode } from '@/api/error-code';
 import {
   holdSocket,
+  isSocketError,
   subscribeSocket,
   subscribeSocketErrors,
   type SocketError,
@@ -36,7 +37,7 @@ export function useSocketSubscription<T>(
 }
 
 /**
- * 화면이 열려 있는 동안 나에게 온 에러(/user/queue/errors)와 서버의 연결 거절을 받습니다.
+ * 화면이 열려 있는 동안 나에게 온 공통 알림(/user/queue/errors)과 서버의 연결 거절을 받습니다.
  * onError 가 바뀌어도 다시 등록하지 않고, 항상 최신 함수를 부릅니다.
  */
 export function useSocketErrors(
@@ -51,6 +52,20 @@ export function useSocketErrors(
       ),
     [],
   );
+}
+
+/**
+ * 화면이 열려 있는 동안 기능별 에러 큐(/user/queue/{기능}-errors)를 구독합니다.
+ * 그 기능으로 보낸 것이 실패하면 서버가 이 큐로 알려 줍니다. 에러 형식이 아닌 메시지는 버립니다.
+ * 서버가 구독을 허용한 큐만 넘깁니다. 허용하지 않은 주소를 구독하면 서버가 연결을 끊습니다.
+ */
+export function useSocketErrorQueue(
+  destination: string,
+  onError: (error: SocketError) => void,
+) {
+  useSocketSubscription<unknown>(destination, body => {
+    if (isSocketError(body)) onError(body);
+  });
 }
 
 /**

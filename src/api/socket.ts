@@ -14,15 +14,19 @@ import { useSocketStore } from '@/stores/socket-store';
 
 /**
  * 웹소켓(STOMP) 연결. 앱 전체가 연결 하나를 함께 씁니다.
- * 서버 주소: 연결 /ws, 보내기 /app/..., 받기 /topic/..., 나에게 오는 에러 /user/queue/errors
+ * 서버 주소: 연결 /ws, 보내기 /app/..., 받기 /topic/...
+ * 나에게만 오는 것: 공통 알림(강퇴 등) /user/queue/errors, 기능별 보내기 실패 /user/queue/{기능}-errors
  *
  * 연결은 holdSocket() 을 부른 곳(여행방)이 하나라도 있고, 앱이 앞에 있고, 로그인했을 때만 유지합니다.
  */
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL;
-/** true 면 채팅도 목 데이터를 쓰므로 실제 서버에 연결하지 않습니다. (api/chat.ts 와 같은 값) */
+/** true 면 각 기능이 목 데이터를 쓰므로 실제 서버에 연결하지 않습니다. (api/<도메인>.ts 와 같은 값) */
 const USE_MOCK_API = process.env.EXPO_PUBLIC_USE_MOCK_API === 'true';
-/** 나에게만 오는 에러. 보내기 실패, 여행에서 나가기·강퇴(40304) 알림이 옵니다. */
+/**
+ * 나에게만 오는 공통 알림. 여행에서 나가기·강퇴(40304) 알림이 옵니다.
+ * 보내기 실패는 여기로 오지 않고 기능별 에러 큐(/user/queue/{기능}-errors)로 옵니다.
+ */
 const ERROR_QUEUE = '/user/queue/errors';
 const RECONNECT_DELAY_MS = 1000;
 const MAX_RECONNECT_DELAY_MS = 30_000;
@@ -157,7 +161,8 @@ function parseBody(message: IMessage): unknown {
   }
 }
 
-function isSocketError(value: unknown): value is SocketError {
+/** 서버가 보내는 에러 형식({ code, message, data })인지 확인합니다. */
+export function isSocketError(value: unknown): value is SocketError {
   return (
     typeof value === 'object' &&
     value !== null &&
@@ -217,7 +222,7 @@ export function subscribeSocket<T>(
 
 /**
  * destination 으로 body 를 JSON 으로 보냅니다. 연결돼 있지 않으면 보내지 않고 false 를 돌려줍니다.
- * 보내기 실패는 서버가 나에게 온 에러(/user/queue/errors)로 알려 줍니다.
+ * 보내기 실패는 서버가 그 기능의 에러 큐(/user/queue/{기능}-errors)로 알려 줍니다.
  */
 export function publishSocket(destination: string, body: unknown) {
   if (!client.connected) return false;
@@ -225,7 +230,7 @@ export function publishSocket(destination: string, body: unknown) {
   return true;
 }
 
-/** 나에게 온 에러(/user/queue/errors)와 서버의 연결 거절을 받습니다. 돌려준 함수를 부르면 그만 받습니다. */
+/** 나에게 온 공통 알림(/user/queue/errors)과 서버의 연결 거절을 받습니다. 돌려준 함수를 부르면 그만 받습니다. */
 export function subscribeSocketErrors(listener: SocketErrorListener) {
   errorListeners.add(listener);
   return () => {
