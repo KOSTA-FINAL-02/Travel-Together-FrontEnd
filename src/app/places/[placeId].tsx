@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { ChevronLeft, Pin } from 'lucide-react-native';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -161,6 +161,8 @@ export default function PlaceScreen() {
     useDeleteReview();
   // 수정 중인 리뷰. null 이면 새로 씁니다.
   const [editingReview, setEditingReview] = useState<Review | null>(null);
+  // 리뷰 창을 열 때마다 올립니다. 늦게 끝난 저장이 다른 창을 닫지 않게 합니다.
+  const reviewSheetIdRef = useRef(0);
   const [openSheet, setOpenSheet] = useState<'REVIEW' | 'VOTE' | 'DAY' | null>(
     null,
   );
@@ -257,6 +259,7 @@ export default function PlaceScreen() {
   }
 
   function openReviewSheet(review: Review | null) {
+    reviewSheetIdRef.current += 1;
     setEditingReview(review);
     setOpenSheet('REVIEW');
   }
@@ -264,8 +267,13 @@ export default function PlaceScreen() {
   /** 실패하면 안내만 띄우고 하단 창과 입력값은 그대로 둡니다. */
   function handleSubmitReview(body: CreateReviewRequest) {
     if (isCreatingReview || isUpdatingReview) return;
+    const sheetId = reviewSheetIdRef.current;
     const callbacks = {
-      onSuccess: () => setOpenSheet(null),
+      // 저장을 시작한 리뷰 창이 아직 열려 있을 때만 닫습니다.
+      onSuccess: () => {
+        if (reviewSheetIdRef.current !== sheetId) return;
+        setOpenSheet(current => (current === 'REVIEW' ? null : current));
+      },
       onError: (error: Error) =>
         Alert.alert('리뷰를 저장하지 못했어요', error.message),
     };
