@@ -83,6 +83,7 @@ function AssistantChat({ tripId }: AssistantChatProps) {
     ask,
     retry,
     markPlanRegistered,
+    markPlanUnconfirmed,
   } = useAssistantChat(Number(tripId));
 
   // 키보드가 올라오면 최신 메시지가 보이게 맨 아래(뒤집힌 목록의 처음)로 내립니다.
@@ -162,7 +163,9 @@ function AssistantChat({ tripId }: AssistantChatProps) {
                     messageId={item.id}
                     plan={item.coursePlan}
                     isRegistered={item.isPlanRegistered ?? false}
+                    isUnconfirmed={item.isPlanUnconfirmed ?? false}
                     onRegistered={() => markPlanRegistered(item.id)}
+                    onUnconfirmed={() => markPlanUnconfirmed(item.id)}
                   />
                 )}
               </View>

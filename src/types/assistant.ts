@@ -51,4 +51,6 @@ export type AssistantMessage = {
   coursePlan?: CoursePlan;
   /** 제안한 일정을 코스에 등록했으면 true */
   isPlanRegistered?: boolean;
+  /** 등록 요청을 보냈지만 서버에 반영됐는지 알 수 없는 상태 */
+  isPlanUnconfirmed?: boolean;
 };

@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { ChevronRight, Moon, Sun, Sunrise } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
@@ -28,8 +28,12 @@ type CoursePlanCardProps = {
   tripId: number;
   messageId: string;
   plan: CoursePlan;
+  /** 이 카드의 등록 요청이 성공했는지 */
   isRegistered: boolean;
+  /** 보낸 등록 요청의 결과를 알 수 없는지 */
+  isUnconfirmed: boolean;
   onRegistered: () => void;
+  onUnconfirmed: () => void;
 };
 
 /** AI 비서가 제안한 일정과 코스 등록 버튼. 여러 날이면 일차를 골라 봅니다. */
@@ -38,21 +42,30 @@ export function CoursePlanCard({
   messageId,
   plan,
   isRegistered,
+  isUnconfirmed,
   onRegistered,
+  onUnconfirmed,
 }: CoursePlanCardProps) {
   const [selectedIndex, setSelectedIndex] = useState(0);
   const { register, isRegistering } = useCreateCoursePlan(
     tripId,
     messageId,
     onRegistered,
+    onUnconfirmed,
   );
-  const { data: courses } = useCourses(tripId);
+  const {
+    data: courses,
+    isError: hasCourseError,
+    refetch: reloadCourses,
+  } = useCourses(tripId);
   const selected = plan.days[selectedIndex] ?? plan.days[0];
-  // 앱을 다시 켜면 등록 여부를 잊으므로, 제안한 장소가 모두 코스에 있는지로도 확인합니다.
+  // 지금 코스가 추천대로인지 봅니다. 요청의 성공 여부와는 별개이고, 일차·장소·구간이 모두 맞아야 합니다.
   const isInCourse = plan.days.every(day => {
     const course = courses?.find(item => item.course_id === day.course_id);
-    return day.places.every(({ place_id }) =>
-      course?.places.some(item => item.place.place_id === place_id),
+    return day.places.every(({ place_id, section }) =>
+      course?.places.some(
+        item => item.place.place_id === place_id && item.section === section,
+      ),
     );
   });
   const dayCount = plan.days.length;
@@ -69,6 +82,66 @@ export function CoursePlanCard({
         })),
       })),
     });
+
+  const openCourse = () =>
+    router.push({ pathname: '/trips/[tripId]/course', params: { tripId } });
+
+  // 먼저 결과를 확인하게 하고, 다시 보내는 것은 중복을 알린 뒤에 합니다.
+  const confirmRegisterAgain = () =>
+    Alert.alert(
+      '다시 등록할까요?',
+      '앞선 요청이 반영되면 같은 장소가 두 번 담길 수 있어요. 코스를 먼저 확인해 주세요.',
+      [
+        { text: '취소', style: 'cancel' },
+        { text: '다시 등록', onPress: handleRegister },
+      ],
+    );
+
+  const registerTitle =
+    dayCount > 1 ? `${dayCount}일 일정 코스에 등록` : '코스에 등록';
+
+  const renderAction = () => {
+    if (isRegistered || isInCourse) {
+      return (
+        <Button
+          title={isRegistered ? '등록한 코스 보기' : '코스에 있는 일정 보기'}
+          variant="outline"
+          onPress={openCourse}
+        />
+      );
+    }
+    if (isRegistering) {
+      return <Button title="등록 중…" disabled />;
+    }
+    // 코스를 모르면 추천대로 담겼는지 판정할 수 없어 등록을 막습니다.
+    if (!courses) {
+      return hasCourseError ? (
+        <Button
+          title="코스 다시 불러오기"
+          variant="outline"
+          onPress={() => reloadCourses()}
+        />
+      ) : (
+        <Button title="코스 확인 중…" disabled />
+      );
+    }
+    if (isUnconfirmed) {
+      return (
+        <>
+          <AppText style={styles.reason}>
+            앞선 등록 결과를 확인하지 못했어요.
+          </AppText>
+          <Button title="코스 확인하기" onPress={openCourse} />
+          <Button
+            title="다시 등록"
+            variant="outline"
+            onPress={confirmRegisterAgain}
+          />
+        </>
+      );
+    }
+    return <Button title={registerTitle} onPress={handleRegister} />;
+  };
 
   return (
     <View style={styles.card}>
@@ -150,30 +223,7 @@ export function CoursePlanCard({
         })}
       </View>
 
-      {isRegistered || isInCourse ? (
-        <Button
-          title="등록한 코스 보기"
-          variant="outline"
-          onPress={() =>
-            router.push({
-              pathname: '/trips/[tripId]/course',
-              params: { tripId },
-            })
-          }
-        />
-      ) : (
-        <Button
-          title={
-            isRegistering
-              ? '등록 중…'
-              : dayCount > 1
-                ? `${dayCount}일 일정 코스에 등록`
-                : '코스에 등록'
-          }
-          disabled={isRegistering}
-          onPress={handleRegister}
-        />
-      )}
+      {renderAction()}
     </View>
   );
 }

@@ -181,12 +181,13 @@ export function useAddCoursePlaces(tripId: number) {
 
 /**
  * AI 비서가 제안한 일정을 코스에 등록합니다. 메시지마다 따로 진행 상태를 가집니다.
- * onRegistered 는 화면을 벗어나도 불립니다.
+ * onRegistered, onUnconfirmed 는 화면을 벗어나도 불립니다.
  */
 export function useCreateCoursePlan(
   tripId: number,
   messageId: string,
   onRegistered: () => void,
+  onUnconfirmed: () => void,
 ) {
   const queryClient = useQueryClient();
   const mutationKey = [...getCourseWriteMutationKey(tripId), 'plan', messageId];
@@ -222,7 +223,26 @@ export function useCreateCoursePlan(
         );
         return;
       }
-      alertCourseWriteFailed(error, '코스에 등록하지 못했어요', 'AI 추천 일정');
+      // 4xx 는 서버가 담지 않았다고 답한 것입니다. 시간 초과·연결 끊김·5xx 는 담겼는지 알 수 없습니다.
+      const isRejected =
+        error instanceof ApiError && error.code >= 40000 && error.code < 50000;
+      if (isRejected) {
+        alertCourseWriteFailed(
+          error,
+          '코스에 등록하지 못했어요',
+          'AI 추천 일정',
+        );
+        return;
+      }
+      onUnconfirmed();
+      Alert.alert(
+        '등록됐는지 확인하지 못했어요',
+        'AI 추천 일정\n코스를 확인한 뒤 다시 시도해 주세요.',
+      );
+      // 코스를 다시 받을 때까지 등록 중으로 두어, 옛 목록을 보고 또 보내지 않게 합니다.
+      return queryClient.invalidateQueries({
+        queryKey: getCoursesQueryKey(tripId),
+      });
     },
     onSettled: () => {
       void queryClient.invalidateQueries({

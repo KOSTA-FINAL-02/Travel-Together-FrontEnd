@@ -114,17 +114,28 @@ export function useAssistantChat(tripId: number) {
   });
   const latest = states.at(-1);
 
-  const markPlanRegistered = (messageId: string) =>
+  const updateMessage = (
+    messageId: string,
+    changes: Partial<AssistantMessage>,
+  ) =>
     queryClient.setQueryData<AssistantMessage[]>(messagesKey, current =>
       current?.map(message =>
-        message.id === messageId
-          ? { ...message, isPlanRegistered: true }
-          : message,
+        message.id === messageId ? { ...message, ...changes } : message,
       ),
     );
 
+  const markPlanRegistered = (messageId: string) =>
+    updateMessage(messageId, {
+      isPlanRegistered: true,
+      isPlanUnconfirmed: false,
+    });
+
+  const markPlanUnconfirmed = (messageId: string) =>
+    updateMessage(messageId, { isPlanUnconfirmed: true });
+
   return {
     markPlanRegistered,
+    markPlanUnconfirmed,
     messages: history.data ?? [],
     isLoadingHistory: history.isPending,
     historyError: history.data === undefined ? history.error : null,
