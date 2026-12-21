@@ -1,5 +1,8 @@
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
 import { EmptyTripCard } from '@/components/trip/empty-trip-card';
@@ -10,6 +13,7 @@ import { useAuthStore } from '@/stores/auth-store';
 
 export default function HomeScreen() {
   const isLoggedIn = useAuthStore(state => state.accessToken !== null);
+  const insets = useSafeAreaInsets();
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
@@ -19,7 +23,13 @@ export default function HomeScreen() {
       {isLoggedIn ? (
         <HomeTripList />
       ) : (
-        <ScrollView contentContainerStyle={styles.content}>
+        <ScrollView
+          contentContainerStyle={[
+            styles.content,
+            // 하단 탭 바에 마지막 요소가 가리지 않게 그만큼 더 스크롤합니다.
+            { paddingBottom: Spacing.md + insets.bottom },
+          ]}
+        >
           <AppText accessibilityRole="header" style={styles.greeting}>
             새로운 여행을{'\n'}시작해보세요
           </AppText>
