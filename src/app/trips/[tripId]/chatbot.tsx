@@ -1,10 +1,106 @@
-import { PlaceholderScreen } from '@/components/placeholder-screen';
+import { useLocalSearchParams } from 'expo-router';
+import { useHeaderHeight } from 'expo-router/react-navigation';
+import { useEffect, useRef } from 'react';
+import {
+  ActivityIndicator,
+  FlatList,
+  Keyboard,
+  KeyboardAvoidingView,
+  StyleSheet,
+  View,
+  type FlatListInstance,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { AppText } from '@/components/app-text';
+import { AssistantMessage } from '@/components/assistant/assistant-message';
+import { QuestionInput } from '@/components/assistant/question-input';
+import { Button } from '@/components/button';
+import { Colors, FontSize, Spacing } from '@/constants/theme';
+import { useAssistantChat } from '@/hooks/use-assistant';
 
 export default function ChatbotScreen() {
+  const { tripId } = useLocalSearchParams<{ tripId: string }>();
+  const headerHeight = useHeaderHeight();
+  const listRef = useRef<FlatListInstance>(null);
+  const { messages, isPending, error, ask, retry } = useAssistantChat(
+    Number(tripId),
+  );
+
+  // 키보드가 올라오면 최신 메시지가 보이게 맨 아래(뒤집힌 목록의 처음)로 내립니다.
+  useEffect(() => {
+    const subscription = Keyboard.addListener('keyboardDidShow', () => {
+      listRef.current?.scrollToOffset({ offset: 0 });
+    });
+    return () => subscription.remove();
+  }, []);
+
+  const handleSubmit = (content: string) => {
+    listRef.current?.scrollToOffset({ offset: 0 });
+    ask(content);
+  };
+
+  // 뒤집힌 목록의 Header 라서 마지막 메시지 아래에 보입니다.
+  const renderStatus = () => {
+    if (isPending) {
+      return (
+        <View style={styles.status}>
+          <ActivityIndicator color={Colors.main} />
+          <AppText style={styles.guide}>답변을 작성하고 있어요.</AppText>
+        </View>
+      );
+    }
+    if (error) {
+      return (
+        <View style={styles.status}>
+          <AppText style={styles.guide}>{error.message}</AppText>
+          <Button title="다시 시도" variant="outline" onPress={retry} />
+        </View>
+      );
+    }
+    return undefined;
+  };
+
   return (
-    <PlaceholderScreen
-      title="AI 비서"
-      description="챗봇 코스 추천 (담당: 소통)"
-    />
+    <SafeAreaView style={styles.screen} edges={['bottom']}>
+      <KeyboardAvoidingView
+        style={styles.screen}
+        behavior="padding"
+        keyboardVerticalOffset={headerHeight}
+      >
+        {messages.length === 0 ? (
+          <View style={styles.empty}>
+            <AppText style={styles.guide}>
+              여행 코스나 가고 싶은 곳을 물어보세요.
+            </AppText>
+          </View>
+        ) : (
+          <FlatList
+            ref={listRef}
+            inverted
+            style={styles.screen}
+            contentContainerStyle={styles.messages}
+            data={messages}
+            keyExtractor={message => String(message.id)}
+            renderItem={({ item }) => <AssistantMessage message={item} />}
+            ListHeaderComponent={renderStatus()}
+            keyboardShouldPersistTaps="handled"
+          />
+        )}
+        <View style={styles.inputArea}>
+          <QuestionInput onSubmit={handleSubmit} isDisabled={isPending} />
+        </View>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
   );
 }
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: Colors.background },
+  // 뒤집힌 목록에서는 paddingTop 이 화면 아래쪽 여백이 됩니다.
+  messages: { paddingHorizontal: Spacing.md, paddingTop: Spacing.md },
+  empty: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  status: { alignItems: 'center', gap: Spacing.sm, paddingTop: Spacing.md },
+  guide: { fontSize: FontSize.body, color: Colors.textSecondary },
+  inputArea: { padding: Spacing.md },
+});
