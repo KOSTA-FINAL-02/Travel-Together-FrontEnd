@@ -20,6 +20,15 @@ function getVoteChoiceMutationKey(tripId: number) {
   return ['vote', 'choice', tripId];
 }
 
+/**
+ * 투표 쓰기(만들기·투표하기)의 네트워크 모드.
+ * 기본값('online')은 오프라인이면 요청을 멈춰 두었다가 다시 연결될 때 보냅니다. 그 사이 취소하거나
+ * 다른 계정으로 로그인해도 이전 요청이 그때의 토큰으로 나갑니다.
+ * 'always' 는 바로 보내 연결 실패로 끝내므로 실패 안내·되돌리기가 그대로 동작합니다.
+ * (지금 폰은 연결 감지를 설정하지 않아 항상 온라인으로 보고, 웹에서만 차이가 납니다)
+ */
+const VOTE_WRITE_NETWORK_MODE = 'always';
+
 /** 여행의 투표 목록. 진행 중(마감 가까운 순) 다음에 마감된 투표(최근 순)가 옵니다. */
 export function useVotes(tripId: number) {
   return useQuery({
@@ -39,6 +48,7 @@ export function useCreateVote(tripId: number) {
 
   return useMutation({
     mutationFn: (body: CreateVoteRequest) => createVote(tripId, body),
+    networkMode: VOTE_WRITE_NETWORK_MODE,
     onSuccess: () =>
       queryClient.invalidateQueries({ queryKey: getVotesKey(tripId) }),
     onError: error => {
@@ -72,6 +82,7 @@ export function useCreateVoteChoice(tripId: number) {
     mutationKey: getVoteChoiceMutationKey(tripId),
     mutationFn: ({ voteId, optionIds }: CreateVoteChoiceVariables) =>
       createVoteChoice(tripId, voteId, { vote_option_ids: optionIds }),
+    networkMode: VOTE_WRITE_NETWORK_MODE,
     onMutate: async ({ voteId, optionIds }) => {
       const { accessToken } = useAuthStore.getState();
       // 진행 중인 조회가 끝나며 먼저 바꾼 값을 덮어쓰지 않게 멈춥니다.
