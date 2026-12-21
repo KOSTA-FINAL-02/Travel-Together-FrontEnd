@@ -2,6 +2,8 @@ import { Colors, FontSize } from '@/constants/theme';
 
 /** 번호 마커 동그라미의 지름(px). 테두리 2px 포함 */
 const MARKER_SIZE = 28;
+/** 번호 없는 일반 마커의 지름(px). 테두리 2px 포함 */
+const PIN_SIZE = 18;
 /** 장소가 하나일 때 지도를 여는 확대 정도 (fitBounds 의 maxZoom 과 같습니다) */
 const SINGLE_PLACE_ZOOM = 16;
 /** 내 위치 점의 지름(px). 테두리 3px 포함 */
@@ -50,6 +52,11 @@ export function createNaverMapHtml(clientId: string): string {
     align-items: center;
     justify-content: center;
   }
+  .marker.pin {
+    width: ${PIN_SIZE}px;
+    height: ${PIN_SIZE}px;
+    border-radius: ${PIN_SIZE / 2}px;
+  }
   /* 내 위치: 파란 점과 연한 파란 테두리 */
   .me {
     box-sizing: border-box;
@@ -92,7 +99,8 @@ export function createNaverMapHtml(clientId: string): string {
   // 마커 모양(HTML). 고른 장소는 selected, 흐린 장소는 muted 를 붙입니다.
   // 경로 마커(isRoute)만 번호를 적습니다.
   function markerIcon(place, isRoute) {
-    var className = 'marker';
+    var className = isRoute ? 'marker' : 'marker pin';
+    var diameter = isRoute ? ${MARKER_SIZE} : ${PIN_SIZE};
     if (isSelected(place)) {
       className += ' selected';
     } else if (place.isMuted) {
@@ -103,8 +111,8 @@ export function createNaverMapHtml(clientId: string): string {
         '<div class="' + className + '">' +
         (isRoute ? place.order : '') +
         '</div>',
-      size: new naver.maps.Size(${MARKER_SIZE}, ${MARKER_SIZE}),
-      anchor: new naver.maps.Point(${MARKER_SIZE / 2}, ${MARKER_SIZE / 2}),
+      size: new naver.maps.Size(diameter, diameter),
+      anchor: new naver.maps.Point(diameter / 2, diameter / 2),
     };
   }
 
