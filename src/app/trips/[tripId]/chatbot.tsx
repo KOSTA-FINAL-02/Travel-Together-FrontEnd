@@ -14,6 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
 import { AssistantMessage } from '@/components/assistant/assistant-message';
+import { CoursePlanCard } from '@/components/assistant/course-plan-card';
 import { QuestionInput } from '@/components/assistant/question-input';
 import { Button } from '@/components/button';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
@@ -23,9 +24,17 @@ export default function ChatbotScreen() {
   const { tripId } = useLocalSearchParams<{ tripId: string }>();
   const headerHeight = useHeaderHeight();
   const listRef = useRef<FlatListInstance>(null);
-  const { messages, isPending, error, ask, retry } = useAssistantChat(
-    Number(tripId),
-  );
+  const {
+    messages,
+    isLoadingHistory,
+    historyError,
+    reloadHistory,
+    isPending,
+    error,
+    ask,
+    retry,
+    markPlanRegistered,
+  } = useAssistantChat(Number(tripId));
 
   // 키보드가 올라오면 최신 메시지가 보이게 맨 아래(뒤집힌 목록의 처음)로 내립니다.
   useEffect(() => {
@@ -68,7 +77,20 @@ export default function ChatbotScreen() {
         behavior="padding"
         keyboardVerticalOffset={headerHeight}
       >
-        {messages.length === 0 ? (
+        {isLoadingHistory ? (
+          <View style={styles.empty}>
+            <ActivityIndicator color={Colors.main} />
+          </View>
+        ) : historyError ? (
+          <View style={styles.empty}>
+            <AppText style={styles.guide}>{historyError.message}</AppText>
+            <Button
+              title="다시 불러오기"
+              variant="outline"
+              onPress={() => reloadHistory()}
+            />
+          </View>
+        ) : messages.length === 0 ? (
           <View style={styles.empty}>
             <AppText style={styles.guide}>
               여행 코스나 가고 싶은 곳을 물어보세요.
@@ -82,13 +104,29 @@ export default function ChatbotScreen() {
             contentContainerStyle={styles.messages}
             data={messages}
             keyExtractor={message => String(message.id)}
-            renderItem={({ item }) => <AssistantMessage message={item} />}
+            renderItem={({ item }) => (
+              <View>
+                <AssistantMessage message={item} />
+                {item.coursePlan && (
+                  <CoursePlanCard
+                    tripId={Number(tripId)}
+                    messageId={item.id}
+                    plan={item.coursePlan}
+                    isRegistered={item.isPlanRegistered ?? false}
+                    onRegistered={() => markPlanRegistered(item.id)}
+                  />
+                )}
+              </View>
+            )}
             ListHeaderComponent={renderStatus()}
             keyboardShouldPersistTaps="handled"
           />
         )}
         <View style={styles.inputArea}>
-          <QuestionInput onSubmit={handleSubmit} isDisabled={isPending} />
+          <QuestionInput
+            onSubmit={handleSubmit}
+            isDisabled={isPending || isLoadingHistory || !!historyError}
+          />
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -99,7 +137,12 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Colors.background },
   // 뒤집힌 목록에서는 paddingTop 이 화면 아래쪽 여백이 됩니다.
   messages: { paddingHorizontal: Spacing.md, paddingTop: Spacing.md },
-  empty: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  empty: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.sm,
+  },
   status: { alignItems: 'center', gap: Spacing.sm, paddingTop: Spacing.md },
   guide: { fontSize: FontSize.body, color: Colors.textSecondary },
   inputArea: { padding: Spacing.md },

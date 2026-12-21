@@ -1,5 +1,4 @@
 import {
-  skipToken,
   useMutation,
   useMutationState,
   useQuery,
@@ -7,42 +6,60 @@ import {
   type MutationState,
 } from '@tanstack/react-query';
 
-import { createAssistantMessage } from '@/api/assistant';
+import { createAssistantMessage, getAssistantMessages } from '@/api/assistant';
 import { useAuthStore } from '@/stores/auth-store';
 import type {
   AssistantMessage,
+  CoursePlan,
   CreateAssistantMessageRequest,
   CreateAssistantMessageResponse,
 } from '@/types/assistant';
 
-function createMessage(content: string, isMine: boolean): AssistantMessage {
+function createMessage(
+  content: string,
+  isMine: boolean,
+  coursePlan?: CoursePlan,
+): AssistantMessage {
   const now = new Date();
   return {
-    id: now.getTime(),
+    id: `local-${now.getTime()}-${isMine}`,
     isMine,
     content,
-    sentAt: now.toTimeString().slice(0, 5),
+    sentAt: formatTime(now),
+    coursePlan,
   };
 }
 
-/**
- * AI 비서와의 대화. 지난 대화를 조회하는 API 가 없어 앱 안의 캐시에 보관합니다.
- * 화면을 나갔다 들어와도 남고, 앱을 끄거나 로그아웃하면 사라집니다.
- */
+function formatTime(date: Date) {
+  return date.toTimeString().slice(0, 5);
+}
+
+/** AI 비서와의 대화. 처음 열 때 지난 대화를 불러오고, 그 뒤는 앱 캐시에 이어 붙입니다. */
 export function useAssistantChat(tripId: number) {
   const queryClient = useQueryClient();
   const messagesKey = ['assistant', 'messages', tripId];
   const mutationKey = ['assistant', 'ask', tripId];
 
-  // 서버에서 가져오지 않고, 아래에서 직접 채우는 캐시입니다.
-  const { data } = useQuery<AssistantMessage[]>({
+  const history = useQuery({
     queryKey: messagesKey,
-    queryFn: skipToken,
-    initialData: [],
+    // 최신 것부터 오래된 순입니다. (inverted 목록용)
+    queryFn: async ({ signal }): Promise<AssistantMessage[]> => {
+      const saved = await getAssistantMessages(tripId, signal);
+      return saved
+        .map(message => ({
+          id: message.message_id,
+          isMine: message.is_mine,
+          content: message.content,
+          sentAt: formatTime(new Date(message.created_at)),
+          coursePlan: message.course_plan ?? undefined,
+        }))
+        .reverse();
+    },
+    // 다시 불러오면 답을 기다리는 질문이 사라질 수 있어 한 번만 가져옵니다.
+    staleTime: Infinity,
     gcTime: Infinity,
   });
 
-  // 최신 것부터 오래된 순입니다. (inverted 목록용)
   const addMessage = (message: AssistantMessage) =>
     queryClient.setQueryData<AssistantMessage[]>(messagesKey, current => [
       message,
@@ -59,7 +76,9 @@ export function useAssistantChat(tripId: number) {
     onSuccess: (answer, _body, context) => {
       // 그 사이 로그아웃했다면 이전 계정의 답은 버립니다.
       if (context.accessToken !== useAuthStore.getState().accessToken) return;
-      addMessage(createMessage(answer.content, false));
+      addMessage(
+        createMessage(answer.content, false, answer.course_plan ?? undefined),
+      );
     },
   });
 
@@ -75,8 +94,21 @@ export function useAssistantChat(tripId: number) {
   });
   const latest = states.at(-1);
 
+  const markPlanRegistered = (messageId: string) =>
+    queryClient.setQueryData<AssistantMessage[]>(messagesKey, current =>
+      current?.map(message =>
+        message.id === messageId
+          ? { ...message, isPlanRegistered: true }
+          : message,
+      ),
+    );
+
   return {
-    messages: data ?? [],
+    markPlanRegistered,
+    messages: history.data ?? [],
+    isLoadingHistory: history.isPending,
+    historyError: history.data === undefined ? history.error : null,
+    reloadHistory: history.refetch,
     isPending: latest?.status === 'pending',
     error: latest?.status === 'error' ? latest.error : null,
     ask: (content: string) => {
