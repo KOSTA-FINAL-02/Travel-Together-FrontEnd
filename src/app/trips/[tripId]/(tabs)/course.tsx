@@ -31,7 +31,7 @@ import {
   type RoutePlace,
 } from '@/components/place-map';
 import { getCategoryLabel } from '@/constants/category';
-import { MAX_PLACES_PER_DAY } from '@/constants/course';
+import { MAX_PLACES_PER_DAY, SECTION_LABELS } from '@/constants/course';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 import {
   type CourseRow,
@@ -52,13 +52,7 @@ import { useBookmarks, useToggleBookmark } from '@/hooks/use-place';
 import type { Course, CoursePlace, CourseSection } from '@/types/course';
 import type { TripPlaceSummary } from '@/types/place';
 
-/** 구간 이름. 장소가 없어도 세 구간을 모두 보여 줍니다. */
-const SECTION_TITLES: Record<CourseSection, string> = {
-  MORNING: '아침',
-  LUNCH: '점심',
-  DINNER: '저녁',
-};
-
+// 장소가 없어도 세 구간을 모두 보여 줍니다.
 const SECTION_ICONS: Record<CourseSection, typeof Sun> = {
   MORNING: Sunrise,
   LUNCH: Sun,
@@ -500,7 +494,7 @@ function SectionHeader({ section }: SectionHeaderProps) {
   return (
     <View style={styles.sectionHeader}>
       <SectionIcon size={FontSize.title} color={Colors.text} />
-      <AppText style={styles.sectionTitle}>{SECTION_TITLES[section]}</AppText>
+      <AppText style={styles.sectionTitle}>{SECTION_LABELS[section]}</AppText>
       <View style={styles.sectionLine} />
     </View>
   );
