@@ -8,6 +8,7 @@ import { MyMenuItem } from '@/components/member/my-menu-item';
 import { MyProfileCard } from '@/components/member/my-profile-card';
 import { MyReviewCard } from '@/components/place/my-review-card';
 import { Colors, FontSize, Radius, Shadow, Spacing } from '@/constants/theme';
+import { useLoginGuard } from '@/hooks/use-login-guard';
 import { useMyReviews } from '@/hooks/use-place';
 import { useTrips } from '@/hooks/use-trip';
 
@@ -34,6 +35,7 @@ export function MyPageContent({
   // 여행 수는 부가 정보라, 받는 중이거나 실패하면 '-'로 둡니다. (화면은 그대로 보입니다)
   const { data: trips } = useTrips();
   const insets = useSafeAreaInsets();
+  const pushWithLogin = useLoginGuard();
 
   return (
     <FlatList
@@ -62,7 +64,17 @@ export function MyPageContent({
           </AppText>
         </View>
       }
-      renderItem={({ item }) => <MyReviewCard review={item} />}
+      renderItem={({ item }) => (
+        <MyReviewCard
+          review={item}
+          onPress={() =>
+            pushWithLogin({
+              pathname: '/places/[placeId]',
+              params: { placeId: String(item.place_id) },
+            })
+          }
+        />
+      )}
       ListEmptyComponent={
         isPending ? (
           <ActivityIndicator color={Colors.main} />
