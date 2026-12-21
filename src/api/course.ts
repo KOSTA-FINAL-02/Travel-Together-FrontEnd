@@ -8,6 +8,8 @@ import {
 import type {
   AddCoursePlacesRequest,
   AddCoursePlacesResponse,
+  CreateCoursePlanRequest,
+  CreateCoursePlanResponse,
   DeleteCoursePlaceResponse,
   GetCoursesResponse,
   MoveCoursePlaceRequest,
@@ -70,6 +72,27 @@ export function addCoursePlaces(
     response,
     COURSE_REQUEST_TIMEOUT_MS,
     '응답이 늦어 일정에 담지 못했어요.',
+    () => controller.abort(),
+  );
+}
+
+/**
+ * 여러 일차에 구간을 정해 장소를 한 번에 추가합니다. (AI 비서의 일정 등록)
+ * 시간 초과 처리는 addCoursePlaces 와 같습니다.
+ */
+export function createCoursePlan(
+  tripId: number,
+  body: CreateCoursePlanRequest,
+) {
+  const controller = new AbortController();
+  const response = request<CreateCoursePlanResponse>(
+    `/trips/${tripId}/courses/places`,
+    { method: 'POST', body, signal: controller.signal },
+  );
+  return withTimeout(
+    response,
+    COURSE_REQUEST_TIMEOUT_MS,
+    '응답이 늦어 코스에 등록하지 못했어요.',
     () => controller.abort(),
   );
 }

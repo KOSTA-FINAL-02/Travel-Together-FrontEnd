@@ -2,6 +2,10 @@
 export const ErrorCode = {
   /** 요청 값이 잘못됨(빈 배열, 없는 구간 등) */
   INVALID_INPUT: 40000,
+  /** 권한이 없음(여행 구성원이 아닌 경우 포함) */
+  FORBIDDEN: 40300,
+  /** 여행이 없음 */
+  TRIP_NOT_FOUND: 40403,
   /** 하루 일정에 담을 수 있는 장소 수(20곳)를 넘음 */
   COURSE_PLACE_LIMIT_EXCEEDED: 40003,
   /** 초대 코드가 없거나 맞지 않음 */
@@ -36,4 +40,6 @@ export const ErrorCode = {
   VOTE_ENDED: 40904,
   /** 지출이 연결된 코스 장소는 삭제할 수 없음(지출을 지우거나 연결을 풀어야 함) */
   COURSE_PLACE_HAS_EXPENSE: 40905,
+  /** AI 일정 카드를 만든 뒤 여행 날짜나 지역이 바뀜 */
+  COURSE_PLAN_OUTDATED: 40906,
 } as const;

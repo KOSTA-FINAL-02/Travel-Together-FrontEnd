@@ -11,6 +11,7 @@ import {
   subscribeSocketErrors,
   type SocketError,
 } from '@/api/socket';
+import { clearAssistantCache } from '@/hooks/use-assistant';
 
 /**
  * 이 화면이 열려 있는 동안 웹소켓 연결을 유지합니다. 여행방 레이아웃에서 부릅니다.
@@ -90,6 +91,8 @@ export function useRemovedFromTrip(tripId: string) {
           text: '확인',
           onPress: () => {
             router.dismissTo('/');
+            // 화면을 벗어난 뒤에 지워야 열린 화면이 다시 받으려 하지 않습니다.
+            clearAssistantCache(queryClient, Number(tripId));
             void queryClient.invalidateQueries({ queryKey: ['trip', 'list'] });
           },
         },
