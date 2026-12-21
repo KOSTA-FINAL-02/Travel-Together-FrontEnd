@@ -79,6 +79,8 @@ export type MoveCoursePlaceResponse = Course;
  * 여러 일차에 구간을 정해 한 번에 추가합니다. 하나라도 실패하면 전부 취소합니다.
  */
 export type CreateCoursePlanRequest = {
+  /** true면 요청한 일차를 이 일정으로 바꿉니다. 지출이 연결된 장소는 남습니다. */
+  replace: boolean;
   days: {
     course_id: number;
     /** 카드에서 보여 준 날짜. 서버의 지금 날짜와 다르면 등록하지 않습니다. */

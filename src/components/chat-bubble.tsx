@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { AppText } from '@/components/app-text';
@@ -10,6 +11,8 @@ type ChatBubbleProps = {
   /** 같은 사람이 이어 보낸 말풍선은 뾰족한 모서리 없이 둥글게 보입니다. */
   isFollowUp?: boolean;
   style?: StyleProp<ViewStyle>;
+  /** 글 아래 말풍선 안에 함께 보여 줄 내용 */
+  children?: ReactNode;
 };
 
 export function ChatBubble({
@@ -17,6 +20,7 @@ export function ChatBubble({
   isMine = false,
   isFollowUp = false,
   style,
+  children,
 }: ChatBubbleProps) {
   return (
     <View
@@ -28,6 +32,7 @@ export function ChatBubble({
       ]}
     >
       <AppText style={[styles.text, isMine && styles.mineText]}>{text}</AppText>
+      {children}
     </View>
   );
 }

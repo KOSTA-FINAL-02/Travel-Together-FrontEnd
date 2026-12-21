@@ -164,7 +164,7 @@ function AssistantChat({ tripId }: AssistantChatProps) {
               keyExtractor={message => String(message.id)}
               renderItem={({ item }) => (
                 <View>
-                  <AssistantMessage message={item} />
+                  <AssistantMessage message={item} tripId={Number(tripId)} />
                   {item.coursePlan && (
                     <CoursePlanCard
                       tripId={Number(tripId)}

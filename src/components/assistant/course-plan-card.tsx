@@ -66,20 +66,27 @@ export function CoursePlanCard({
     refetch: reloadCourses,
   } = useCourses(tripId);
   const selected = plan.days[selectedIndex] ?? plan.days[0];
+  const findCourse = (courseId: number) =>
+    courses?.find(item => item.course_id === courseId);
   // 지금 코스가 추천대로인지 봅니다. 요청의 성공 여부와는 별개이고, 일차·장소·구간이 모두 맞아야 합니다.
+  // 다른 장소가 더 있으면 교체할 수 있게 등록 버튼을 남깁니다.
   const isInCourse = plan.days.every(day => {
-    const course = courses?.find(item => item.course_id === day.course_id);
-    return day.places.every(({ place_id, section }) =>
-      course?.places.some(
-        item => item.place.place_id === place_id && item.section === section,
-      ),
+    const course = findCourse(day.course_id);
+    return (
+      course?.places.length === day.places.length &&
+      day.places.every(({ place_id, section }) =>
+        course.places.some(
+          item => item.place.place_id === place_id && item.section === section,
+        ),
+      )
     );
   });
   const dayCount = plan.days.length;
 
   // 보고 있는 일차와 관계없이 제안한 모든 일차를 등록합니다.
-  const handleRegister = () =>
+  const registerPlan = (replace: boolean) =>
     register({
+      replace,
       days: plan.days.map(day => ({
         course_id: day.course_id,
         date: day.date,
@@ -90,6 +97,30 @@ export function CoursePlanCard({
       })),
     });
 
+  // 등록할 일차에 담긴 장소가 있으면 더할지 바꿀지 고르게 합니다.
+  const handleRegister = () => {
+    const hasPlaces = plan.days.some(
+      day => (findCourse(day.course_id)?.places.length ?? 0) > 0,
+    );
+    if (!hasPlaces) {
+      registerPlan(false);
+      return;
+    }
+    Alert.alert(
+      '어떻게 등록할까요?',
+      '교체하면 추천받은 일차의 기존 장소와 메모가 사라져요. 지출이 연결된 장소는 남아요.',
+      [
+        { text: '취소', style: 'cancel' },
+        { text: '기존 일정에 추가', onPress: () => registerPlan(false) },
+        {
+          text: '새 일정으로 교체',
+          style: 'destructive',
+          onPress: () => registerPlan(true),
+        },
+      ],
+    );
+  };
+
   const openCourse = () =>
     router.push({ pathname: '/trips/[tripId]/course', params: { tripId } });
 
@@ -97,7 +128,7 @@ export function CoursePlanCard({
   const confirmRegisterAgain = () =>
     Alert.alert(
       '다시 등록할까요?',
-      '앞선 요청이 반영되면 같은 장소가 두 번 담길 수 있어요. 코스를 먼저 확인해 주세요.',
+      '앞선 요청이 이미 반영됐을 수 있어요. 코스를 먼저 확인해 주세요.',
       [
         { text: '취소', style: 'cancel' },
         { text: '다시 등록', onPress: handleRegister },
