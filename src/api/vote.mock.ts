@@ -41,41 +41,8 @@ function createProsCons(
   ];
 }
 
-/** 투표 API 대신 화면 확인용으로 쓰는 임시 값입니다. 서버와 같은 형식입니다. */
-let mockVotes: Vote[] = [
-  {
-    vote_id: 1,
-    vote_type: 'PROS_CONS',
-    title: '2일차 오후에 여기 어때',
-    description: '바다 보면서 쉬었다가 저녁 먹으러 가면 좋을 것 같아!',
-    place: HAMDEOK,
-    allow_multiple: false,
-    end_at: '2026-12-31T22:00:00',
-    is_ended: false,
-    participant_count: 3,
-    member_count: 4,
-    is_voted: true,
-    creator_nickname: '지민',
-    created_at: '2026-12-20T10:00:00',
-    options: createProsCons(1, 'CONS', [2, 1]),
-  },
-  {
-    vote_id: 2,
-    vote_type: 'PROS_CONS',
-    title: '여기 갈까말까',
-    description: null,
-    place: HAMDEOK,
-    allow_multiple: false,
-    end_at: '2026-12-19T22:00:00',
-    is_ended: true,
-    participant_count: 3,
-    member_count: 4,
-    is_voted: false,
-    creator_nickname: '서연',
-    created_at: '2026-12-18T10:00:00',
-    options: createProsCons(2, null, [1, 2]),
-  },
-];
+/** 목 모드의 투표 목록. 빈 목록으로 시작하고, 목 투표 만들기로 더한 투표가 쌓입니다. 서버와 같은 형식입니다. */
+let mockVotes: Vote[] = [];
 
 export function getMockVotes(): Promise<GetVotesResponse> {
   return new Promise(resolve =>
