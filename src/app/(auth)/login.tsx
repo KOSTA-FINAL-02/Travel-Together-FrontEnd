@@ -197,6 +197,8 @@ export default function LoginScreen() {
           <GlassView
             isInteractive
             glassEffectStyle="clear"
+            // 스크롤해 흰 본문 위에 와도 흰 화살표가 보이게 짙은 색을 살짝 입힙니다.
+            tintColor={`${Colors.navy}99`}
             style={styles.backCircle}
           >
             <ChevronLeft size={FontSize.display} color={Colors.surface} />
@@ -230,8 +232,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderRadius: Radius.pill,
   },
-  // 유리 효과를 못 쓰는 기기용: 흰색에 투명도(20%)
-  backFallback: { backgroundColor: `${Colors.surface}33` },
+  // 유리 효과를 못 쓰는 기기용: 파란 영역과 흰 본문 모두에서 보이게 짙은 색에 투명도(60%)
+  backFallback: { backgroundColor: `${Colors.navy}99` },
   route: { width: '100%', aspectRatio: 342 / 54 },
   titles: { gap: Spacing.md },
   appName: {
