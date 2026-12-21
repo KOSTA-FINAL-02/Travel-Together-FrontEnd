@@ -34,9 +34,12 @@ export function getMessageTopic(tripId: number) {
   return `/topic/trips/${tripId}/messages`;
 }
 
+/** 채팅 보내기 실패가 오는 나만의 에러 큐. 형식은 REST 실패 응답과 같습니다. */
+export const CHAT_ERROR_QUEUE = '/user/queue/chat-errors';
+
 /**
  * 여행방에 메시지를 보냅니다. 연결돼 있지 않으면 보내지 않고 false 를 돌려줍니다.
- * 보낸 메시지는 getMessageTopic() 구독으로 돌아오고, 실패는 나에게 온 에러로 옵니다.
+ * 보낸 메시지는 getMessageTopic() 구독으로 돌아오고, 실패는 CHAT_ERROR_QUEUE 로 옵니다.
  */
 export function sendMessage(tripId: number, content: string) {
   const body: CreateMessageRequest = { content };
