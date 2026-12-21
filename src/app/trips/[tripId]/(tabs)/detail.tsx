@@ -28,6 +28,7 @@ import { ErrorCode } from '@/api/error-code';
 import { ApiError } from '@/api/client';
 import {
   useClearTripCache,
+  useDeleteTrip,
   useKickTripMember,
   useLeaveTrip,
   useTrip,
@@ -46,6 +47,7 @@ export default function TripDetailScreen() {
   const [isRenaming, setIsRenaming] = useState(false);
   const memberId = useAuthStore(state => state.memberId);
   const { mutate: leaveTrip, isPending: isLeaving } = useLeaveTrip(tripId);
+  const { mutate: deleteTrip, isPending: isDeleting } = useDeleteTrip(tripId);
   const clearTripCache = useClearTripCache(tripId);
   const { mutate: kickMember, isPending: isKicking } =
     useKickTripMember(tripId);
@@ -97,7 +99,7 @@ export default function TripDetailScreen() {
     ]);
   }
 
-  /** 여행에서 나가기 전에 한 번 확인합니다. 방장은 나갈 수 없어 버튼이 없습니다. */
+  /** 여행에서 나가기 전에 한 번 확인합니다. 방장에게는 나가기 버튼이 없습니다. */
   function handlePressLeave() {
     Alert.alert('여행 나가기', '이 여행에서 나갈까요? 다시 참여할 수 없어요.', [
       { text: '취소', style: 'cancel' },
@@ -117,6 +119,31 @@ export default function TripDetailScreen() {
           }),
       },
     ]);
+  }
+
+  /** 방장이 여행을 삭제하기 전에 한 번 확인합니다. */
+  function handlePressDelete() {
+    Alert.alert(
+      '여행 삭제',
+      '이 여행을 삭제할까요? 모든 구성원의 코스·지출·채팅 기록이 함께 지워지고 되돌릴 수 없어요.',
+      [
+        { text: '취소', style: 'cancel' },
+        {
+          text: '삭제',
+          style: 'destructive',
+          onPress: () =>
+            deleteTrip(undefined, {
+              onSuccess: () => {
+                router.replace('/');
+                // 화면을 벗어난 뒤에 이 여행의 캐시를 지웁니다.
+                clearTripCache();
+              },
+              onError: error =>
+                Alert.alert('삭제하지 못했어요', getDeleteErrorMessage(error)),
+            }),
+        },
+      ],
+    );
   }
 
   return (
@@ -213,15 +240,22 @@ export default function TripDetailScreen() {
         ))}
       </View>
 
-      {/* 방장은 여행에서 나갈 수 없습니다. */}
-      {!isHost ? (
+      {/* 방장은 나갈 수 없는 대신 여행을 삭제합니다. */}
+      {isHost ? (
+        <Button
+          title={isDeleting ? '삭제하는 중…' : '여행 삭제'}
+          variant="outline"
+          disabled={isDeleting}
+          onPress={handlePressDelete}
+        />
+      ) : (
         <Button
           title={isLeaving ? '나가는 중…' : '여행 나가기'}
           variant="outline"
           disabled={isLeaving}
           onPress={handlePressLeave}
         />
-      ) : null}
+      )}
 
       {inviteCode && isInviting && (
         <InviteTripSheet
@@ -253,6 +287,17 @@ function getMemberErrorMessage(error: unknown) {
     }
     if (error.code === ErrorCode.TRIP_MEMBER_NOT_FOUND) {
       return '이미 여행에 없는 구성원이에요.';
+    }
+    return error.message;
+  }
+  return '잠시 후 다시 시도해 주세요.';
+}
+
+/** 여행 삭제 실패 안내. 서버 코드로 나눕니다. */
+function getDeleteErrorMessage(error: unknown) {
+  if (error instanceof ApiError) {
+    if (error.code === ErrorCode.FORBIDDEN) {
+      return '방장만 여행을 삭제할 수 있어요.';
     }
     return error.message;
   }
