@@ -8,7 +8,7 @@ import type { Review } from '@/types/place';
 
 type ReviewItemProps = {
   review: Review;
-  /** 내가 쓴 리뷰일 때만 넘깁니다. 있으면 수정·삭제 버튼이 보입니다. */
+  /** 내가 쓴 리뷰일 때만 넘깁니다. 각 버튼은 해당 함수가 있을 때만 보입니다. */
   onEdit?: () => void;
   onDelete?: () => void;
 };
@@ -37,12 +37,20 @@ export function ReviewItem({ review, onEdit, onDelete }: ReviewItemProps) {
       )}
       {(onEdit || onDelete) && (
         <View style={styles.actions}>
-          <Pressable accessibilityRole="button" hitSlop={8} onPress={onEdit}>
-            <AppText style={styles.edit}>수정</AppText>
-          </Pressable>
-          <Pressable accessibilityRole="button" hitSlop={8} onPress={onDelete}>
-            <AppText style={styles.delete}>삭제</AppText>
-          </Pressable>
+          {onEdit && (
+            <Pressable accessibilityRole="button" hitSlop={8} onPress={onEdit}>
+              <AppText style={styles.edit}>수정</AppText>
+            </Pressable>
+          )}
+          {onDelete && (
+            <Pressable
+              accessibilityRole="button"
+              hitSlop={8}
+              onPress={onDelete}
+            >
+              <AppText style={styles.delete}>삭제</AppText>
+            </Pressable>
+          )}
         </View>
       )}
     </View>
