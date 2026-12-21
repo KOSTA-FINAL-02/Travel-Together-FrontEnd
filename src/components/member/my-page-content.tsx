@@ -1,5 +1,6 @@
 import { LogOut } from 'lucide-react-native';
 import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
@@ -32,13 +33,18 @@ export function MyPageContent({
   } = useMyReviews();
   // 여행 수는 부가 정보라, 받는 중이거나 실패하면 '-'로 둡니다. (화면은 그대로 보입니다)
   const { data: trips } = useTrips();
+  const insets = useSafeAreaInsets();
 
   return (
     <FlatList
       style={styles.list}
       data={reviews ?? []}
       keyExtractor={review => String(review.review_id)}
-      contentContainerStyle={styles.content}
+      contentContainerStyle={[
+        styles.content,
+        // 하단 탭 바에 마지막 요소가 가리지 않게 그만큼 더 스크롤합니다.
+        { paddingBottom: Spacing.md + insets.bottom },
+      ]}
       ListHeaderComponent={
         <View style={styles.header}>
           <MyProfileCard

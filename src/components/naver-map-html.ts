@@ -2,6 +2,8 @@ import { Colors, FontSize } from '@/constants/theme';
 
 /** 번호 마커 동그라미의 지름(px). 테두리 2px 포함 */
 const MARKER_SIZE = 28;
+/** 번호 없는 일반 마커의 지름(px). 테두리 2px 포함 */
+const PIN_SIZE = 18;
 /** 장소가 하나일 때 지도를 여는 확대 정도 (fitBounds 의 maxZoom 과 같습니다) */
 const SINGLE_PLACE_ZOOM = 16;
 /** 내 위치 점의 지름(px). 테두리 3px 포함 */
@@ -22,7 +24,8 @@ const FOCUS_MIN_ZOOM = 16;
  * - RN → 지도: `window.selectPlaces(placeId 배열)` 로 고른 마커들만 노란색으로 바꿉니다.
  *   다시 그리지 않으므로 지도 위치는 그대로입니다. 고른 값은 기억해 두고 다시 그릴 때도 씁니다.
  * - RN → 지도: `window.setMyLocation(위도, 경도)` 로 내 위치 점을 그립니다. 마커가 없을 때 처음 한 번은 그 위치로 옮깁니다.
- *   `window.recenter()` 는 내 위치로, `window.focusPlace(placeId)` 는 그 장소 마커로 지도를 옮깁니다.
+ *   `window.recenter()` 는 내 위치로, `window.focusPlace(placeId, offsetY)` 는 그 장소 마커로 지도를 옮깁니다.
+ *   마커는 화면 가운데보다 offsetY(px)만큼 위에 옵니다. (아래를 시트가 덮을 때)
  * - 지도 → RN: `window.ReactNativeWebView.postMessage(JSON 문자열)` 로 알립니다.
  *   { type: 'READY' } | { type: 'MARKER_PRESS', placeId } | { type: 'ERROR', message }
  */
@@ -49,6 +52,11 @@ export function createNaverMapHtml(clientId: string): string {
     display: flex;
     align-items: center;
     justify-content: center;
+  }
+  .marker.pin {
+    width: ${PIN_SIZE}px;
+    height: ${PIN_SIZE}px;
+    border-radius: ${PIN_SIZE / 2}px;
   }
   /* 내 위치: 파란 점과 연한 파란 테두리 */
   .me {
@@ -92,7 +100,8 @@ export function createNaverMapHtml(clientId: string): string {
   // 마커 모양(HTML). 고른 장소는 selected, 흐린 장소는 muted 를 붙입니다.
   // 경로 마커(isRoute)만 번호를 적습니다.
   function markerIcon(place, isRoute) {
-    var className = 'marker';
+    var className = isRoute ? 'marker' : 'marker pin';
+    var diameter = isRoute ? ${MARKER_SIZE} : ${PIN_SIZE};
     if (isSelected(place)) {
       className += ' selected';
     } else if (place.isMuted) {
@@ -103,8 +112,8 @@ export function createNaverMapHtml(clientId: string): string {
         '<div class="' + className + '">' +
         (isRoute ? place.order : '') +
         '</div>',
-      size: new naver.maps.Size(${MARKER_SIZE}, ${MARKER_SIZE}),
-      anchor: new naver.maps.Point(${MARKER_SIZE / 2}, ${MARKER_SIZE / 2}),
+      size: new naver.maps.Size(diameter, diameter),
+      anchor: new naver.maps.Point(diameter / 2, diameter / 2),
     };
   }
 
@@ -237,7 +246,7 @@ export function createNaverMapHtml(clientId: string): string {
     map.setZoom(${MY_LOCATION_ZOOM});
   };
 
-  window.focusPlace = function (placeId) {
+  window.focusPlace = function (placeId, offsetY) {
     if (!map) return;
     var item = markers.find(function (entry) {
       return entry.place.id === placeId;
@@ -246,11 +255,15 @@ export function createNaverMapHtml(clientId: string): string {
     var position = item.marker.getPosition();
     if (map.getZoom() >= ${FOCUS_MIN_ZOOM}) {
       // 이미 가까우면 확대 없이 옮기기만 합니다. 같은 마커를 또 눌러도 움직이지 않습니다.
-      map.panTo(position);
+      var projection = map.getProjection();
+      var point = projection.fromCoordToOffset(position);
+      point.y += offsetY;
+      map.panTo(projection.fromOffsetToCoord(point));
     } else {
       // 멀면 애니메이션 없이 한 번에 옮깁니다. (확대·축소를 오가는 효과가 어지러워서)
       map.setCenter(position);
       map.setZoom(${FOCUS_MIN_ZOOM});
+      map.panBy(new naver.maps.Point(0, offsetY));
     }
   };
 

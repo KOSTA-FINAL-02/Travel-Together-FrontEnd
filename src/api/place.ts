@@ -12,10 +12,10 @@ import type {
 } from '@/types/place';
 
 /** 서버의 기본 한 번에 받는 수는 1개라, 항상 개수를 함께 보냅니다. */
-const SEARCH_PLACE_COUNT = 20;
+export const SEARCH_PLACE_COUNT = 20;
 
 /** 일정 추가 화면이 한 번에 받는 장소 수 */
-const TRIP_PLACE_COUNT = 50;
+export const TRIP_PLACE_COUNT = 50;
 
 /** 내가 쓴 리뷰 전체 */
 export function getMyReviews(signal?: AbortSignal) {
@@ -29,9 +29,14 @@ export function getRegions(signal?: AbortSignal) {
 /** 이름에 검색어가 들어가고 카테고리가 맞는 장소를 찾습니다. 둘 다 없으면 조건 없이 찾습니다. */
 export function getPlaces(
   { keyword, categoryId }: GetPlacesParams,
+  /** 0부터 세는 쪽 번호 */
+  page: number,
   signal?: AbortSignal,
 ) {
-  const query = new URLSearchParams({ size: String(SEARCH_PLACE_COUNT) });
+  const query = new URLSearchParams({
+    page: String(page),
+    size: String(SEARCH_PLACE_COUNT),
+  });
   if (keyword !== '') query.set('keyword', keyword);
   if (categoryId !== null) query.set('category_id', String(categoryId));
   return request<GetPlacesResponse>(`/places?${query.toString()}`, { signal });
@@ -46,9 +51,14 @@ export function getPlace(placeId: number, signal?: AbortSignal) {
 export function getTripPlaces(
   tripId: number,
   { keyword, categoryId }: GetTripPlacesParams,
+  /** 0부터 세는 쪽 번호 */
+  page: number,
   signal?: AbortSignal,
 ) {
-  const query = new URLSearchParams({ size: String(TRIP_PLACE_COUNT) });
+  const query = new URLSearchParams({
+    page: String(page),
+    size: String(TRIP_PLACE_COUNT),
+  });
   if (keyword !== '') query.set('keyword', keyword);
   if (categoryId !== null) query.set('category_id', String(categoryId));
   return request<GetTripPlacesResponse>(

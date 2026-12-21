@@ -6,7 +6,10 @@ import {
   StyleSheet,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
@@ -45,6 +48,7 @@ export default function TripsScreen() {
 /** 내 여행 전체. 다가오는 여행과 다녀온 여행을 나눠 보여줍니다. */
 function TripSections() {
   const { data, isPending, isError, error, refetch, isRefetching } = useTrips();
+  const insets = useSafeAreaInsets();
 
   if (isPending) {
     return (
@@ -80,7 +84,11 @@ function TripSections() {
     <SectionList
       sections={sections}
       keyExtractor={trip => String(trip.trip_id)}
-      contentContainerStyle={styles.content}
+      contentContainerStyle={[
+        styles.content,
+        // 하단 탭 바에 마지막 요소가 가리지 않게 그만큼 더 스크롤합니다.
+        { paddingBottom: Spacing.md + insets.bottom },
+      ]}
       stickySectionHeadersEnabled={false}
       refreshControl={
         <RefreshControl

@@ -4,7 +4,7 @@ import { Animated, PanResponder, StyleSheet, View } from 'react-native';
 import { Colors, Radius, Shadow, Spacing } from '@/constants/theme';
 
 /** 접었을 때 보이는 높이 (손잡이 + 제목 줄) */
-const PEEK_HEIGHT = 64;
+export const PEEK_HEIGHT = 64;
 /** 이 속도(px/ms)보다 빠르게 밀면 거리와 상관없이 그 방향으로 갑니다. */
 const FLING_VELOCITY = 0.5;
 /** 손가락이 이만큼 움직여야 끌기로 봅니다. 탭과 구분합니다. */

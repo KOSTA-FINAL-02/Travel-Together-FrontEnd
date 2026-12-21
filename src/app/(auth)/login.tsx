@@ -1,26 +1,33 @@
+import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
 import { Image } from 'expo-image';
 import { Link, router, useLocalSearchParams } from 'expo-router';
-import { MessageCircle } from 'lucide-react-native';
+import { ChevronLeft, MessageCircle } from 'lucide-react-native';
 import { useState } from 'react';
 import {
   Alert,
   KeyboardAvoidingView,
+  Pressable,
   ScrollView,
   StyleSheet,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { Input } from '@/components/input';
 import { Checkbox } from '@/components/member/checkbox';
-import { Colors, FontSize, Spacing } from '@/constants/theme';
+import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 import { useLogin } from '@/hooks/use-member';
 import { isSecureStorageAvailable } from '@/stores/secure-storage';
 import { useLoginPreferenceStore } from '@/stores/login-preference-store';
 
 const HERO_ROUTE = require('@/assets/images/auth/login-route.svg');
+/** 뒤로 가기 버튼이 있는 헤더의 높이 */
+const HEADER_HEIGHT = 56;
 
 export default function LoginScreen() {
   const { signedUp } = useLocalSearchParams<{ signedUp?: string }>();
@@ -37,6 +44,13 @@ export default function LoginScreen() {
   const [isAutoLogin, setIsAutoLogin] = useState(false);
   const [notice, setNotice] = useState('');
   const login = useLogin();
+  const insets = useSafeAreaInsets();
+
+  function handleBack() {
+    // 주소로 바로 열어 돌아갈 화면이 없으면 홈으로 갑니다.
+    if (router.canGoBack()) router.back();
+    else router.replace('/');
+  }
 
   function handleSubmit() {
     if (login.isPending) return;
@@ -71,7 +85,7 @@ export default function LoginScreen() {
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
       >
-        <SafeAreaView edges={{ top: 'maximum' }} style={styles.hero}>
+        <SafeAreaView edges={['top']} style={styles.hero}>
           <Image source={HERO_ROUTE} contentFit="fill" style={styles.route} />
           <View style={styles.titles}>
             <AppText style={styles.appName}>Travel Together</AppText>
@@ -169,6 +183,32 @@ export default function LoginScreen() {
           </View>
         </SafeAreaView>
       </ScrollView>
+
+      {/* 헤더 없이 뒤로 가기 버튼만 색 영역 위에 띄웁니다. */}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="뒤로 가기"
+        style={[styles.back, { top: insets.top + Spacing.xs }]}
+        onPress={handleBack}
+      >
+        {/* iOS 26 부터는 하단 네비바와 같은 유리(Liquid Glass) 효과를 씁니다. 그 밖에는 반투명 원입니다. */}
+        {isLiquidGlassAvailable() ? (
+          // regular 는 밝은 화면에서 거의 흰색으로 보여, 아래 색이 비치는 clear 를 씁니다.
+          <GlassView
+            isInteractive
+            glassEffectStyle="clear"
+            // 스크롤해 흰 본문 위에 와도 흰 화살표가 보이게 짙은 색을 살짝 입힙니다.
+            tintColor={`${Colors.navy}99`}
+            style={styles.backCircle}
+          >
+            <ChevronLeft size={FontSize.display} color={Colors.surface} />
+          </GlassView>
+        ) : (
+          <View style={[styles.backCircle, styles.backFallback]}>
+            <ChevronLeft size={FontSize.display} color={Colors.surface} />
+          </View>
+        )}
+      </Pressable>
     </KeyboardAvoidingView>
   );
 }
@@ -179,9 +219,21 @@ const styles = StyleSheet.create({
   hero: {
     backgroundColor: Colors.main,
     paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.xl + Spacing.sm,
+    // 위쪽은 투명 헤더(뒤로 가기)가 덮는 높이만큼 띄웁니다.
+    paddingTop: HEADER_HEIGHT,
+    paddingBottom: Spacing.xl + Spacing.sm,
     gap: Spacing.md,
   },
+  back: { position: 'absolute', left: Spacing.md },
+  backCircle: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: Radius.pill,
+  },
+  // 유리 효과를 못 쓰는 기기용: 파란 영역과 흰 본문 모두에서 보이게 짙은 색에 투명도(60%)
+  backFallback: { backgroundColor: `${Colors.navy}99` },
   route: { width: '100%', aspectRatio: 342 / 54 },
   titles: { gap: Spacing.md },
   appName: {

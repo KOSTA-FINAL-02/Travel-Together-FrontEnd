@@ -106,6 +106,12 @@ export default function CourseAddScreen() {
     isError: hasPlacesError,
     isFetching: isFetchingPlaces,
     refetch: refetchPlaces,
+    hasNextPage,
+    fetchNextPage,
+    isFetchingNextPage,
+    isFetchNextPageError,
+    isRefetchError,
+    isPlaceholderData,
   } = useTripPlaces(Number(tripId), {
     keyword: searchedKeyword,
     categoryId: getCategoryId(filter),
@@ -149,6 +155,13 @@ export default function CourseAddScreen() {
   // 고르는 사이 다른 멤버가 같은 일차에 담아 상한이 줄었으면 넘친 수만큼 빼야 보낼 수 있습니다.
   // 고른 목록은 지우지 않습니다(무엇을 뺄지는 사용자가 정함).
   const overCount = selectedPlaceIds.length - addableCount;
+
+  // 지금 지도에 그린 것이 어떤 조건의 결과인지. 받는 중(이전 목록을 보여 주는 동안 포함)은 따로 칩니다.
+  const searchKey =
+    isPlacesPending || isPlaceholderData
+      ? 'pending'
+      : `${searchedKeyword}|${filter}`;
+  const fitKey = `${searchKey}|${routePlaces.map(place => place.id).join()}`;
 
   /** 체크박스: 고를 수 있는 수를 넘으면 고르지 않고 안내합니다. */
   function handleToggleSelect(placeId: number) {
@@ -235,6 +248,8 @@ export default function CourseAddScreen() {
         <PlaceMap
           places={mapPlaces}
           routePlaces={routePlaces}
+          // 검색 조건이 바뀌면 지도를 맞추고, 같은 검색의 다음 쪽을 더 받을 때는 그대로 둡니다.
+          fitKey={fitKey}
           // 위쪽은 검색창·칩이, 아래쪽은 펼친 바텀시트가 덮으므로 마커가 그 밑에 깔리지 않게 띄웁니다.
           topInset={SEARCH_AREA_HEIGHT}
           bottomInset={sheetHeight}
@@ -291,6 +306,48 @@ export default function CourseAddScreen() {
           // 고른 장소·담긴 일차는 data 밖의 값이라 바뀌면 다시 그리도록 알려 줍니다.
           extraData={[selectedPlaceIds, courses]}
           contentContainerStyle={styles.listContent}
+          // 끝에 가까워지면 다음 쪽을 받습니다. 실패한 뒤에는 버튼으로만 다시 시도합니다.
+          onEndReachedThreshold={0.5}
+          onEndReached={() => {
+            // 검색어를 바꿔 이전 목록을 보여 주는 동안에는 받지 않습니다.
+            // 북마크 뒤의 재조회 중에 다음 쪽을 받으면 재조회가 취소되어, 어떤 조회든 끝난 뒤에 받습니다.
+            if (
+              hasNextPage &&
+              !isPlaceholderData &&
+              !isFetchingPlaces &&
+              !isFetchNextPageError
+            ) {
+              void fetchNextPage();
+            }
+          }}
+          // 받아 둔 목록은 그대로 두고, 다시 받기에 실패했다는 것과 재시도를 위에 보여줍니다.
+          ListHeaderComponent={
+            isRefetchError && places.length > 0 ? (
+              <View style={styles.errorBox}>
+                <AppText accessibilityRole="alert" style={styles.empty}>
+                  목록을 새로 불러오지 못했어요.
+                </AppText>
+                <Button
+                  title={isFetchingPlaces ? '다시 불러오는 중…' : '다시 시도'}
+                  variant="secondary"
+                  disabled={isFetchingPlaces}
+                  onPress={() => void refetchPlaces()}
+                />
+              </View>
+            ) : undefined
+          }
+          ListFooterComponent={
+            isFetchingNextPage ? (
+              <ActivityIndicator color={Colors.blue} />
+            ) : isFetchNextPageError ? (
+              <Button
+                title="더 불러오기"
+                variant="secondary"
+                disabled={isFetchingPlaces}
+                onPress={() => void fetchNextPage()}
+              />
+            ) : undefined
+          }
           ListEmptyComponent={
             isPlacesPending && !hasPlacesError ? (
               <ActivityIndicator color={Colors.blue} />

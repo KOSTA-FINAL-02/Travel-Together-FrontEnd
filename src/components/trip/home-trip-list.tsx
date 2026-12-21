@@ -1,4 +1,5 @@
 import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
@@ -38,6 +39,7 @@ function getGreeting(nickname: string | null, trips: TripListItem[]) {
 /** 로그인한 사람의 홈. 내 여행 목록을 조회해 다가오는 여행을 보여줍니다. */
 export function HomeTripList() {
   const nickname = useAuthStore(state => state.nickname);
+  const insets = useSafeAreaInsets();
   const { data, isPending, isError, error, refetch, isRefetching } = useTrips();
 
   if (isPending) {
@@ -71,7 +73,11 @@ export function HomeTripList() {
     <FlatList
       data={trips}
       keyExtractor={trip => String(trip.trip_id)}
-      contentContainerStyle={styles.content}
+      contentContainerStyle={[
+        styles.content,
+        // 하단 탭 바에 마지막 요소가 가리지 않게 그만큼 더 스크롤합니다.
+        { paddingBottom: Spacing.md + insets.bottom },
+      ]}
       refreshing={isRefetching}
       onRefresh={() => void refetch()}
       ListHeaderComponent={
