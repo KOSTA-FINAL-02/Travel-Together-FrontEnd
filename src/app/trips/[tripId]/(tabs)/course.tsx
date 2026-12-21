@@ -210,6 +210,10 @@ export default function CourseScreen() {
     setDeleteReadyKey(null);
     // 북마크를 푼 장소는 다음에 북마크 칩을 고를 때 목록에서 빠집니다.
     setUnpinnedPlaces([]);
+    // 끄는 중에 칩을 바꾸면(특히 북마크 칩은 드래그 목록이 사라짐) 라이브러리가 놓았다는 신호를
+    // 주지 않아 고정이 남을 수 있어 여기서 풉니다. 일차가 바뀌면 원래도 옮기기를 보내지 않으므로 결과는 같습니다.
+    dragStartRef.current = null;
+    setDraggingCourse(null);
   }
 
   function handleMarkerPress(key: string) {

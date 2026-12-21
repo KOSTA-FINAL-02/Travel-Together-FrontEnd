@@ -506,14 +506,18 @@ export function refreshCourses(queryClient: QueryClient, tripId: number) {
  * - 아직 코스를 못 받았으면(첫 조회 중) 넣을 목록이 없으므로 새 조회를 보냅니다. 진행 중인 첫 조회는 이 메시지보다
  *   먼저 옛 목록을 읽었을 수 있고, 서버는 커밋한 뒤에 보내므로 지금 시작한 조회는 이 변경을 포함합니다.
  *   모르는 일차면 전체를 다시 받습니다.
- * 모양이 다른 메시지는 버립니다.
+ * 모양이 다른 메시지는 넣지 않고 서버 목록을 다시 받습니다.
  */
 export function applyReceivedCourse(
   queryClient: QueryClient,
   tripId: number,
   body: unknown,
 ) {
-  if (!isCourseMessage(body)) return;
+  // 형식이 틀리면 캐시에 넣지 않습니다. 그 메시지가 알리려던 변경을 놓치지 않게 서버 목록을 다시 받습니다.
+  if (!isCourseMessage(body)) {
+    void refreshCourses(queryClient, tripId);
+    return;
+  }
   const courses = queryClient.getQueryData<GetCoursesResponse>(
     getCoursesQueryKey(tripId),
   );
@@ -555,8 +559,22 @@ function isCoursePlaceMessage(value: unknown): value is CoursePlace {
     typeof coursePlace.position === 'number' &&
     typeof coursePlace.section === 'string' &&
     COURSE_SECTIONS.includes(coursePlace.section as CourseSection) &&
-    typeof coursePlace.place === 'object' &&
-    coursePlace.place !== null
+    isCoursePlaceInfo(coursePlace.place)
+  );
+}
+
+/** 코스 장소 안의 장소 정보. 화면이 그대로 쓰는 필드(이름·좌표·대분류 등)의 자료형을 확인합니다. */
+function isCoursePlaceInfo(value: unknown): value is CoursePlace['place'] {
+  if (typeof value !== 'object' || value === null) return false;
+  const place = value as Partial<Record<keyof CoursePlace['place'], unknown>>;
+  return (
+    typeof place.place_id === 'number' &&
+    typeof place.place_name === 'string' &&
+    typeof place.category_name === 'string' &&
+    typeof place.x === 'number' &&
+    typeof place.y === 'number' &&
+    (place.detail === null || typeof place.detail === 'string') &&
+    (place.thumbnail_url === null || typeof place.thumbnail_url === 'string')
   );
 }
 
