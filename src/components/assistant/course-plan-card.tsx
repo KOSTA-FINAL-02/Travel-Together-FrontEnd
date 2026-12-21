@@ -5,9 +5,10 @@ import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
-import { SECTION_LABELS } from '@/constants/course';
+import { CourseSectionHeader } from '@/components/course-section-header';
 import { Colors, FontSize, Radius, Shadow, Spacing } from '@/constants/theme';
 import {
+  COURSE_SECTIONS,
   useCourses,
   useCreateCoursePlan,
   useIsUpdatingCourse,
@@ -106,6 +107,49 @@ export function CoursePlanCard({
   const registerTitle =
     dayCount > 1 ? `${dayCount}일 일정 코스에 등록` : '코스에 등록';
 
+  const renderPlace = (
+    place: CoursePlan['days'][number]['places'][number],
+    index: number,
+    places: CoursePlan['days'][number]['places'],
+  ) => {
+    const SectionIcon = SECTION_ICONS[place.section];
+    // 세로선은 같은 구간의 장소끼리만 잇습니다.
+    const isLast = index === places.length - 1;
+    return (
+      <View key={`${place.place_id}-${index}`} style={styles.place}>
+        <View style={styles.rail}>
+          <View style={styles.marker}>
+            <SectionIcon size={FontSize.title} color={Colors.brand} />
+          </View>
+          {!isLast && <View style={styles.line} />}
+        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${place.place_name} 상세 보기`}
+          onPress={() =>
+            router.push({
+              pathname: '/places/[placeId]',
+              params: { placeId: String(place.place_id), tripId },
+            })
+          }
+          style={({ pressed }) => [
+            styles.info,
+            !isLast && styles.infoSpacing,
+            pressed && styles.pressed,
+          ]}
+        >
+          <View style={styles.nameRow}>
+            <AppText style={styles.name}>{place.place_name}</AppText>
+            <ChevronRight size={FontSize.title} color={Colors.textHint} />
+          </View>
+          {place.reason ? (
+            <AppText style={styles.reason}>{place.reason}</AppText>
+          ) : null}
+        </Pressable>
+      </View>
+    );
+  };
+
   const renderAction = () => {
     if (isRegistered || isInCourse) {
       return (
@@ -189,48 +233,19 @@ export function CoursePlanCard({
         <AppText style={styles.date}>{formatDate(selected.date)}</AppText>
       ) : null}
 
+      {/* 코스 화면처럼 장소가 없어도 세 구간을 모두 보여 줍니다. */}
       <View>
-        {selected?.places.map((place, index) => {
-          const SectionIcon = SECTION_ICONS[place.section];
-          const isLast = index === selected.places.length - 1;
+        {COURSE_SECTIONS.map(section => {
+          const places =
+            selected?.places.filter(place => place.section === section) ?? [];
           return (
-            <View key={`${place.place_id}-${index}`} style={styles.place}>
-              <View style={styles.rail}>
-                <View style={styles.marker}>
-                  <SectionIcon size={FontSize.title} color={Colors.brand} />
-                </View>
-                {!isLast && <View style={styles.line} />}
-              </View>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`${place.place_name} 상세 보기`}
-                onPress={() =>
-                  router.push({
-                    pathname: '/places/[placeId]',
-                    params: { placeId: String(place.place_id), tripId },
-                  })
-                }
-                style={({ pressed }) => [
-                  styles.info,
-                  !isLast && styles.infoSpacing,
-                  pressed && styles.pressed,
-                ]}
-              >
-                <AppText style={styles.section}>
-                  {/* 점심 구간의 두 번째 곳부터는 식사 뒤 일정입니다. */}
-                  {place.section === 'LUNCH' &&
-                  selected.places[index - 1]?.section === 'LUNCH'
-                    ? '오후'
-                    : SECTION_LABELS[place.section]}
-                </AppText>
-                <View style={styles.nameRow}>
-                  <AppText style={styles.name}>{place.place_name}</AppText>
-                  <ChevronRight size={FontSize.title} color={Colors.textHint} />
-                </View>
-                {place.reason ? (
-                  <AppText style={styles.reason}>{place.reason}</AppText>
-                ) : null}
-              </Pressable>
+            <View key={section} style={styles.group}>
+              <CourseSectionHeader section={section} />
+              {places.length > 0 ? (
+                <View>{places.map(renderPlace)}</View>
+              ) : (
+                <AppText style={styles.emptySection}>장소가 없어요.</AppText>
+              )}
             </View>
           );
         })}
@@ -260,6 +275,13 @@ const styles = StyleSheet.create({
   selectedTab: { backgroundColor: Colors.navy },
   tabLabel: { fontSize: FontSize.sm, fontWeight: '600', color: Colors.navy },
   selectedLabel: { color: Colors.surface },
+  group: { gap: Spacing.sm },
+  emptySection: {
+    fontSize: FontSize.sm,
+    color: Colors.textSecondary,
+    paddingBottom: Spacing.sm,
+    paddingLeft: Spacing.sm,
+  },
   date: {
     fontSize: FontSize.title,
     fontWeight: '700',
@@ -280,7 +302,6 @@ const styles = StyleSheet.create({
   infoSpacing: { paddingBottom: Spacing.md },
   pressed: { opacity: 0.6 },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.xs },
-  section: { fontSize: FontSize.xs, color: Colors.textHint },
   name: {
     flexShrink: 1,
     fontSize: FontSize.md,

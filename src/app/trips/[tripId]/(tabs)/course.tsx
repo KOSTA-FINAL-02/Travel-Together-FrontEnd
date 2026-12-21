@@ -4,7 +4,6 @@ import {
   useFocusEffect,
   useLocalSearchParams,
 } from 'expo-router';
-import { Moon, Sun, Sunrise } from 'lucide-react-native';
 import { useCallback, useReducer, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import ReorderableList from 'react-native-reorderable-list';
@@ -24,6 +23,7 @@ import {
   type CourseTab,
   DayChipList,
 } from '@/components/course/day-chip-list';
+import { CourseSectionHeader } from '@/components/course-section-header';
 import { DayPickerSheet } from '@/components/day-picker-sheet';
 import {
   type MapPlace,
@@ -31,7 +31,7 @@ import {
   type RoutePlace,
 } from '@/components/place-map';
 import { getCategoryLabel } from '@/constants/category';
-import { MAX_PLACES_PER_DAY, SECTION_LABELS } from '@/constants/course';
+import { MAX_PLACES_PER_DAY } from '@/constants/course';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 import {
   type CourseRow,
@@ -49,15 +49,8 @@ import {
   useMoveCoursePlace,
 } from '@/hooks/use-course';
 import { useBookmarks, useToggleBookmark } from '@/hooks/use-place';
-import type { Course, CoursePlace, CourseSection } from '@/types/course';
+import type { Course, CoursePlace } from '@/types/course';
 import type { TripPlaceSummary } from '@/types/place';
-
-// 장소가 없어도 세 구간을 모두 보여 줍니다.
-const SECTION_ICONS: Record<CourseSection, typeof Sun> = {
-  MORNING: Sunrise,
-  LUNCH: Sun,
-  DINNER: Moon,
-};
 
 export default function CourseScreen() {
   const { tripId } = useLocalSearchParams<{ tripId: string }>();
@@ -335,7 +328,8 @@ export default function CourseScreen() {
 
   /** 일차 목록의 한 줄: 구간 제목, 빈 구간 안내, 장소 카드 */
   function renderRow(course: Course, row: CourseRow) {
-    if (row.type === 'HEADER') return <SectionHeader section={row.section} />;
+    if (row.type === 'HEADER')
+      return <CourseSectionHeader section={row.section} />;
     if (row.type === 'EMPTY') {
       return <AppText style={styles.emptySection}>장소가 없어요.</AppText>;
     }
@@ -486,20 +480,6 @@ export default function CourseScreen() {
   );
 }
 
-type SectionHeaderProps = { section: CourseSection };
-
-/** 구간 제목 한 줄: 아이콘, 이름, 가로선 */
-function SectionHeader({ section }: SectionHeaderProps) {
-  const SectionIcon = SECTION_ICONS[section];
-  return (
-    <View style={styles.sectionHeader}>
-      <SectionIcon size={FontSize.title} color={Colors.text} />
-      <AppText style={styles.sectionTitle}>{SECTION_LABELS[section]}</AppText>
-      <View style={styles.sectionLine} />
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Colors.background },
   center: {
@@ -527,20 +507,6 @@ const styles = StyleSheet.create({
   // 제목 줄(PanelHeader) 아래 남은 공간만 스크롤됩니다.
   list: { flex: 1 },
   listContent: { paddingHorizontal: Spacing.md, paddingBottom: Spacing.md },
-  sectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm,
-    // 점심·저녁 제목 위에는 앞 카드의 점선이 있어 간격을 좁게 둡니다. 아침도 같게 맞춥니다.
-    marginTop: Spacing.xs / 2,
-    // 제목과 첫 카드 사이 간격은 카드의 위 여백(Spacing.xs)이 맡습니다.
-  },
-  sectionTitle: { fontSize: FontSize.body, color: Colors.text },
-  sectionLine: {
-    flex: 1,
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: Colors.border,
-  },
   hint: {
     fontSize: FontSize.sm,
     color: Colors.textSecondary,
