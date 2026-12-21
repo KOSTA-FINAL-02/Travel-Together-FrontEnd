@@ -133,7 +133,10 @@ async function stopClient() {
   // 서버 답(RECEIPT)을 기다리지 않고 바로 끊습니다.
   // 네트워크가 죽어 있으면 답이 오지 않아 끊기가 끝나지 않을 수 있습니다.
   await client.deactivate({ force: true });
-  useSocketStore.getState().setStatus('DISCONNECTED');
+  // 끊기를 기다리는 사이 다시 연결이 시작됐다면 그 연결의 상태를 덮어쓰지 않습니다.
+  if (client.state === ActivationState.INACTIVE) {
+    useSocketStore.getState().setStatus('DISCONNECTED');
+  }
 }
 
 function subscribe(subscriber: Subscriber) {
