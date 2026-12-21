@@ -1,9 +1,15 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query';
 
 import { ApiError } from '@/api/client';
 import { ErrorCode } from '@/api/error-code';
 import {
   createTrip,
+  deleteTrip,
   getAvailableDates,
   getTrip,
   getTrips,
@@ -101,7 +107,51 @@ export function useLeaveTrip(tripId: string) {
         if (!isAlreadyLeft) throw error;
       }
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: TRIP_LIST_KEY }),
+    // 화면을 닫아도 실행되도록, 캐시 정리는 호출하는 쪽이 아니라 여기서 겁니다.
+    onSuccess: () => {
+      clearTripCacheWhenClosed(queryClient, tripId);
+      return queryClient.invalidateQueries({ queryKey: TRIP_LIST_KEY });
+    },
+    onError: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: TRIP_LIST_KEY }),
+        queryClient.invalidateQueries({ queryKey: ['trip', tripId] }),
+      ]),
+  });
+}
+
+/** 여행이 없다는 응답(40403)인지 확인합니다. */
+export function isTripNotFound(error: unknown) {
+  return error instanceof ApiError && error.code === ErrorCode.TRIP_NOT_FOUND;
+}
+
+/**
+ * 방장이 여행을 삭제합니다. 성공하면 내 여행 목록을 다시 받습니다.
+ * 여행이 없다는 응답(40403)은 이미 삭제된 상태이므로 성공으로 봅니다.
+ * 그 밖의 실패는 서버는 삭제했는데 응답을 잃은 것일 수 있어 한 번 조회해 보고, 없으면 성공으로 봅니다.
+ * 확인까지 실패하면 결과를 알 수 없으므로, 목록과 이 여행 정보를 다시 받아 맞춥니다.
+ */
+export function useDeleteTrip(tripId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async () => {
+      try {
+        await deleteTrip(tripId);
+      } catch (error) {
+        if (isTripNotFound(error)) return;
+        const isDeleted = await getTrip(tripId).then(
+          () => false,
+          isTripNotFound,
+        );
+        if (!isDeleted) throw error;
+      }
+    },
+    // 화면을 닫아도 실행되도록, 캐시 정리는 호출하는 쪽이 아니라 여기서 겁니다.
+    onSuccess: () => {
+      clearTripCacheWhenClosed(queryClient, tripId);
+      return queryClient.invalidateQueries({ queryKey: TRIP_LIST_KEY });
+    },
     onError: () =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: TRIP_LIST_KEY }),
@@ -111,15 +161,43 @@ export function useLeaveTrip(tripId: string) {
 }
 
 /**
- * 나간 여행의 정보(상세·가능한 날짜)를 캐시에서 지웁니다.
- * 그 여행 화면을 벗어난 뒤에 부릅니다. 화면이 열려 있는 동안 지우면 다시 받으려다 실패합니다.
+ * 나갔거나 삭제한 여행의 정보(상세·가능한 날짜·비서 대화)를 캐시에서 지웁니다.
+ * 열려 있는 화면의 캐시를 지우면 다시 받으려다 실패하므로, 보는 화면이 있으면 모두 닫힌 뒤에 지웁니다.
  */
+function clearTripCacheWhenClosed(queryClient: QueryClient, tripId: string) {
+  const queryCache = queryClient.getQueryCache();
+  const isOpen = () =>
+    queryCache
+      .findAll({ queryKey: ['trip', tripId] })
+      .some(query => query.getObserversCount() > 0);
+  const clear = () => {
+    queryClient.removeQueries({ queryKey: ['trip', tripId] });
+    clearAssistantCache(queryClient, Number(tripId));
+    void queryClient.invalidateQueries({ queryKey: TRIP_LIST_KEY });
+  };
+
+  if (!isOpen()) {
+    clear();
+    return;
+  }
+  let isCleared = false;
+  const unsubscribe = queryCache.subscribe(event => {
+    if (event.type !== 'observerRemoved') return;
+    // 화면이 바뀌며 잠깐 비는 경우를 거르려고, 한 박자 뒤에 다시 확인합니다.
+    setTimeout(() => {
+      if (isCleared || isOpen()) return;
+      isCleared = true;
+      unsubscribe();
+      clear();
+    }, 0);
+  });
+}
+
 export function useClearTripCache(tripId: string) {
   const queryClient = useQueryClient();
 
   return function clearTripCache() {
-    queryClient.removeQueries({ queryKey: ['trip', tripId] });
-    clearAssistantCache(queryClient, Number(tripId));
+    clearTripCacheWhenClosed(queryClient, tripId);
   };
 }
 

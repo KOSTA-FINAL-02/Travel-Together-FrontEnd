@@ -1,8 +1,9 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { ChevronLeft, Pin } from 'lucide-react-native';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Image,
   Pressable,
   ScrollView,
@@ -40,17 +41,27 @@ import {
 } from '@/hooks/use-course';
 import {
   useBookmarks,
+  useCreateReview,
+  useDeleteReview,
   usePlaceDetail,
   usePlaces,
+  useReviews,
   useToggleBookmark,
+  useUpdateReview,
 } from '@/hooks/use-place';
 import { useCreateVote } from '@/hooks/use-vote';
+import { useAuthStore } from '@/stores/auth-store';
 import { getSelection, useCourseAddStore } from '@/stores/course-add-store';
-import type { GetPlaceResponse, Place, Review } from '@/types/place';
+import type {
+  CreateReviewRequest,
+  GetPlaceResponse,
+  Place,
+  Review,
+} from '@/types/place';
 
 /**
- * 서버에서 받은 장소 정보와 앱이 들고 있는 값(북마크·리뷰)을 합칩니다.
- * 북마크·리뷰 API 가 생기기 전까지 그 둘은 앱 값(목 데이터)을 씁니다.
+ * 서버에서 받은 장소 정보를 화면의 모양으로 바꿉니다.
+ * 받기 전이나 실패하면 앱이 들고 있는 값(목 데이터)을 씁니다.
  */
 function mergePlace(
   stored: Place | undefined,
@@ -70,7 +81,6 @@ function mergePlace(
     y: fetched.y,
     image_url: fetched.image_url,
     place_detail: fetched.place_detail,
-    reviews: stored?.reviews ?? [],
   };
 }
 
@@ -135,7 +145,24 @@ export default function PlaceScreen() {
   } = usePlaceDetail(Number(placeId));
   const storedPlace = places.find(item => item.place_id === Number(placeId));
   const place = mergePlace(storedPlace, fetchedPlace);
-  const [addedReviews, setAddedReviews] = useState<Review[]>([]);
+  const memberId = useAuthStore(state => state.memberId);
+  const {
+    data: reviews,
+    isError: hasReviewsError,
+    refetch: refetchReviews,
+  } = useReviews(Number(placeId));
+  const { mutate: createReview, isPending: isCreatingReview } = useCreateReview(
+    Number(placeId),
+  );
+  const { mutate: updateReview, isPending: isUpdatingReview } = useUpdateReview(
+    Number(placeId),
+  );
+  const { mutate: deleteReview, isPending: isDeletingReview } =
+    useDeleteReview();
+  // 수정 중인 리뷰. null 이면 새로 씁니다.
+  const [editingReview, setEditingReview] = useState<Review | null>(null);
+  // 리뷰 창을 열 때마다 올립니다. 늦게 끝난 저장이 다른 창을 닫지 않게 합니다.
+  const reviewSheetIdRef = useRef(0);
   const [openSheet, setOpenSheet] = useState<'REVIEW' | 'VOTE' | 'DAY' | null>(
     null,
   );
@@ -166,7 +193,8 @@ export default function PlaceScreen() {
     );
   }
 
-  const reviews = [...addedReviews, ...place.reviews];
+  // 리뷰 칩은 서버 장소의 카테고리로 조회하므로, 받은 뒤에만 쓸 수 있습니다.
+  const categoryId = fetchedPlace?.category_id;
   const { place_id, place_name: placeName } = place;
   // 북마크 목록을 받기 전(또는 받지 못함)에는 '북마크 안 함'과 구분합니다.
   // 모르는 채로 누르면 이미 북마크한 장소에 추가 요청을 보내기 때문에, 받은 뒤에만 켜고 끕니다.
@@ -230,18 +258,46 @@ export default function PlaceScreen() {
     });
   }
 
-  function handleSubmitReview(content: string, chips: string[]) {
-    setAddedReviews(current => [
-      {
-        review_id: -(current.length + 1),
-        member_name: '나',
-        content,
-        chips,
-        created_at: new Date().toISOString().slice(0, 10),
+  function openReviewSheet(review: Review | null) {
+    reviewSheetIdRef.current += 1;
+    setEditingReview(review);
+    setOpenSheet('REVIEW');
+  }
+
+  /** 실패하면 안내만 띄우고 하단 창과 입력값은 그대로 둡니다. */
+  function handleSubmitReview(body: CreateReviewRequest) {
+    if (isCreatingReview || isUpdatingReview) return;
+    const sheetId = reviewSheetIdRef.current;
+    const callbacks = {
+      // 저장을 시작한 리뷰 창이 아직 열려 있을 때만 닫습니다.
+      onSuccess: () => {
+        if (reviewSheetIdRef.current !== sheetId) return;
+        setOpenSheet(current => (current === 'REVIEW' ? null : current));
       },
-      ...current,
+      onError: (error: Error) =>
+        Alert.alert('리뷰를 저장하지 못했어요', error.message),
+    };
+    if (editingReview === null) {
+      createReview(body, callbacks);
+    } else {
+      updateReview({ reviewId: editingReview.review_id, body }, callbacks);
+    }
+  }
+
+  function handlePressDeleteReview(reviewId: number) {
+    if (isDeletingReview) return;
+    Alert.alert('리뷰 삭제', '이 리뷰를 삭제할까요?', [
+      { text: '취소', style: 'cancel' },
+      {
+        text: '삭제',
+        style: 'destructive',
+        onPress: () =>
+          deleteReview(reviewId, {
+            onError: error =>
+              Alert.alert('리뷰를 삭제하지 못했어요', error.message),
+          }),
+      },
     ]);
-    setOpenSheet(null);
   }
 
   return (
@@ -319,21 +375,53 @@ export default function PlaceScreen() {
               <AppText accessibilityRole="header" style={styles.reviewTitle}>
                 리뷰
               </AppText>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => setOpenSheet('REVIEW')}
-              >
-                <View style={styles.writeButton}>
-                  <AppText style={styles.writeLabel}>리뷰 쓰기</AppText>
-                </View>
-              </Pressable>
+              {categoryId !== undefined && (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => openReviewSheet(null)}
+                >
+                  <View style={styles.writeButton}>
+                    <AppText style={styles.writeLabel}>리뷰 쓰기</AppText>
+                  </View>
+                </Pressable>
+              )}
             </View>
-            {reviews.length === 0 ? (
+            {reviews === undefined ? (
+              hasReviewsError ? (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => void refetchReviews()}
+                >
+                  <AppText style={styles.empty}>
+                    리뷰를 불러오지 못했어요. 눌러서 다시 불러오기
+                  </AppText>
+                </Pressable>
+              ) : (
+                <ActivityIndicator color={Colors.blue} />
+              )
+            ) : reviews.length === 0 ? (
               <AppText style={styles.empty}>아직 리뷰가 없어요.</AppText>
             ) : (
-              reviews.map(review => (
-                <ReviewItem key={review.review_id} review={review} />
-              ))
+              reviews.map(review => {
+                // 수정·삭제는 작성자 본인에게만 보입니다.
+                const isMine = review.member_id === memberId;
+                return (
+                  <ReviewItem
+                    key={review.review_id}
+                    review={review}
+                    onEdit={
+                      isMine && categoryId !== undefined
+                        ? () => openReviewSheet(review)
+                        : undefined
+                    }
+                    onDelete={
+                      isMine
+                        ? () => handlePressDeleteReview(review.review_id)
+                        : undefined
+                    }
+                  />
+                );
+              })
             )}
           </View>
         </View>
@@ -462,9 +550,12 @@ export default function PlaceScreen() {
         </Pressable>
       </SafeAreaView>
 
-      {openSheet === 'REVIEW' && (
+      {openSheet === 'REVIEW' && categoryId !== undefined && (
         <ReviewSheet
           placeName={place.place_name}
+          categoryId={categoryId}
+          review={editingReview ?? undefined}
+          isSubmitting={isCreatingReview || isUpdatingReview}
           onSubmit={handleSubmitReview}
           onClose={() => setOpenSheet(null)}
         />

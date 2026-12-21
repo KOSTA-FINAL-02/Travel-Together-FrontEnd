@@ -8,15 +8,37 @@ export type GetRegionResponse = {
 export type CategoryCode =
   'LODGING' | 'FESTIVAL' | 'TOUR' | 'FOOD' | 'LEISURE' | 'SHOP' | 'CAFE';
 
+/** 리뷰 칩. 장소 카테고리마다 고를 수 있는 칩이 다릅니다. */
+export type ReviewChip = {
+  review_chip_id: number;
+  code: string;
+  label: string;
+};
+
+/** 장소 상세의 리뷰 한 건 */
 export type Review = {
   review_id: number;
-  member_name: string;
+  /** 작성자 */
+  member_id: number;
+  nickname: string;
   content: string;
-  /** 고른 리뷰 칩의 글자 */
-  chips: string[];
-  /** 'YYYY-MM-DD' */
+  /** ISO 날짜시간 */
   created_at: string;
+  updated_at: string;
+  review_chips: ReviewChip[];
 };
+
+export type GetReviewsResponse = Review[];
+
+export type GetReviewChipsResponse = ReviewChip[];
+
+export type CreateReviewRequest = {
+  content: string;
+  review_chip_ids: number[];
+};
+
+/** 내용과 칩을 통째로 바꿉니다. */
+export type UpdateReviewRequest = CreateReviewRequest;
 
 /** 카테고리마다 다른 추가 정보 한 줄 (대표 메뉴, 행사 기간 등). 그대로 그리면 됩니다. */
 export type PlaceDetailExtra = {
@@ -52,7 +74,6 @@ export type Place = {
   y: number;
   image_url: string | null;
   place_detail: PlaceDetail | null;
-  reviews: Review[];
 };
 
 /** 장소 검색 결과 한 줄. 북마크 여부·리뷰 같은 여행별 값은 없습니다. */
@@ -115,13 +136,6 @@ export type CreateBookmarkRequest = {
   place_id: number;
 };
 
-/** 내가 고른 리뷰 칩 */
-export type MyReviewChip = {
-  review_chip_id: number;
-  code: string;
-  label: string;
-};
-
 /** 내 리뷰 한 건. 마이페이지의 후기 탭에서 씁니다. */
 export type MyReview = {
   review_id: number;
@@ -134,7 +148,7 @@ export type MyReview = {
   /** ISO 날짜시간 */
   created_at: string;
   updated_at: string;
-  review_chips: MyReviewChip[];
+  review_chips: ReviewChip[];
 };
 
 export type GetMyReviewsResponse = MyReview[];
