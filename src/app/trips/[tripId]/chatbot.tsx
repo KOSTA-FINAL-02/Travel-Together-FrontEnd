@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams } from 'expo-router';
 import { useHeaderHeight } from 'expo-router/react-navigation';
 import { useEffect, useRef } from 'react';
@@ -12,16 +13,64 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { ApiError } from '@/api/client';
+import { ErrorCode } from '@/api/error-code';
 import { AppText } from '@/components/app-text';
 import { AssistantMessage } from '@/components/assistant/assistant-message';
 import { CoursePlanCard } from '@/components/assistant/course-plan-card';
 import { QuestionInput } from '@/components/assistant/question-input';
 import { Button } from '@/components/button';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
-import { useAssistantChat } from '@/hooks/use-assistant';
+import { clearAssistantCache, useAssistantChat } from '@/hooks/use-assistant';
+import { useTripAccess } from '@/hooks/use-trip';
 
 export default function ChatbotScreen() {
   const { tripId } = useLocalSearchParams<{ tripId: string }>();
+  const queryClient = useQueryClient();
+  // 캐시에 남은 대화를 보여주기 전에 지금도 구성원인지 확인합니다.
+  const access = useTripAccess(tripId);
+  const isRefused =
+    access.error instanceof ApiError &&
+    (access.error.code === ErrorCode.FORBIDDEN ||
+      access.error.code === ErrorCode.TRIP_NOT_FOUND);
+  const isChecked = access.isFetchedAfterMount;
+
+  useEffect(() => {
+    if (isChecked && isRefused) {
+      clearAssistantCache(queryClient, Number(tripId));
+    }
+  }, [isChecked, isRefused, queryClient, tripId]);
+
+  if (!isChecked) {
+    return (
+      <View style={styles.empty}>
+        <ActivityIndicator color={Colors.main} />
+      </View>
+    );
+  }
+  if (access.error) {
+    return (
+      <View style={styles.empty}>
+        <AppText style={styles.guide}>{access.error.message}</AppText>
+        {!isRefused && (
+          <Button
+            title="다시 확인"
+            variant="outline"
+            onPress={() => access.refetch()}
+          />
+        )}
+      </View>
+    );
+  }
+  return <AssistantChat tripId={tripId} />;
+}
+
+type AssistantChatProps = {
+  tripId: string;
+};
+
+/** 구성원 확인을 마친 뒤에만 대화를 불러오고 보여 줍니다. */
+function AssistantChat({ tripId }: AssistantChatProps) {
   const headerHeight = useHeaderHeight();
   const listRef = useRef<FlatListInstance>(null);
   const {

@@ -2,6 +2,10 @@
 export const ErrorCode = {
   /** 요청 값이 잘못됨(빈 배열, 없는 구간 등) */
   INVALID_INPUT: 40000,
+  /** 권한이 없음(여행 구성원이 아닌 경우 포함) */
+  FORBIDDEN: 40300,
+  /** 여행이 없음 */
+  TRIP_NOT_FOUND: 40403,
   /** 하루 일정에 담을 수 있는 장소 수(20곳)를 넘음 */
   COURSE_PLACE_LIMIT_EXCEEDED: 40003,
   /** 초대 코드가 없거나 맞지 않음 */

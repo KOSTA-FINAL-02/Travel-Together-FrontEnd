@@ -4,6 +4,7 @@ import {
   useQuery,
   useQueryClient,
   type MutationState,
+  type QueryClient,
 } from '@tanstack/react-query';
 
 import { createAssistantMessage, getAssistantMessages } from '@/api/assistant';
@@ -34,11 +35,23 @@ function formatTime(date: Date) {
   return date.toTimeString().slice(0, 5);
 }
 
+const getMessagesKey = (tripId: number) => ['assistant', 'messages', tripId];
+const getAskKey = (tripId: number) => ['assistant', 'ask', tripId];
+
+/** 여행에서 나갔거나 접근이 거부되면, 이 여행의 대화 기록과 받은 답을 버립니다. */
+export function clearAssistantCache(queryClient: QueryClient, tripId: number) {
+  queryClient.removeQueries({ queryKey: getMessagesKey(tripId) });
+  const mutationCache = queryClient.getMutationCache();
+  mutationCache
+    .findAll({ mutationKey: getAskKey(tripId) })
+    .forEach(mutation => mutationCache.remove(mutation));
+}
+
 /** AI 비서와의 대화. 처음 열 때 지난 대화를 불러오고, 그 뒤는 앱 캐시에 이어 붙입니다. */
 export function useAssistantChat(tripId: number) {
   const queryClient = useQueryClient();
-  const messagesKey = ['assistant', 'messages', tripId];
-  const mutationKey = ['assistant', 'ask', tripId];
+  const messagesKey = getMessagesKey(tripId);
+  const mutationKey = getAskKey(tripId);
 
   const history = useQuery({
     queryKey: messagesKey,
@@ -76,8 +89,15 @@ export function useAssistantChat(tripId: number) {
     onSuccess: (answer, _body, context) => {
       // 그 사이 로그아웃했다면 이전 계정의 답은 버립니다.
       if (context.accessToken !== useAuthStore.getState().accessToken) return;
-      addMessage(
-        createMessage(answer.content, false, answer.course_plan ?? undefined),
+      // 그 사이 기록을 버렸다면(여행에서 나감) 답으로 되살리지 않습니다.
+      const message = createMessage(
+        answer.content,
+        false,
+        answer.course_plan ?? undefined,
+      );
+      queryClient.setQueryData<AssistantMessage[]>(
+        messagesKey,
+        current => current && [message, ...current],
       );
     },
   });

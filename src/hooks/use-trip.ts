@@ -13,6 +13,7 @@ import {
   updateAvailableDates,
   updateTrip,
 } from '@/api/trip';
+import { clearAssistantCache } from '@/hooks/use-assistant';
 import type {
   UpdateAvailableDatesRequest,
   UpdateTripRequest,
@@ -52,6 +53,18 @@ export function useTrip(tripId: string) {
   return useQuery({
     queryKey: ['trip', tripId],
     queryFn: ({ signal }) => getTrip(tripId, signal),
+  });
+}
+
+/**
+ * 지금도 이 여행의 구성원인지 화면에 들어올 때마다 다시 확인합니다.
+ * isFetchedAfterMount 가 되기 전의 캐시 값은 믿지 않습니다.
+ */
+export function useTripAccess(tripId: string) {
+  return useQuery({
+    queryKey: ['trip', tripId],
+    queryFn: ({ signal }) => getTrip(tripId, signal),
+    refetchOnMount: 'always',
   });
 }
 
@@ -106,6 +119,7 @@ export function useClearTripCache(tripId: string) {
 
   return function clearTripCache() {
     queryClient.removeQueries({ queryKey: ['trip', tripId] });
+    clearAssistantCache(queryClient, Number(tripId));
   };
 }
 
