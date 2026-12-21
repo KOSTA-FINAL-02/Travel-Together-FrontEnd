@@ -12,7 +12,6 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { TRIP_PLACE_COUNT } from '@/api/place';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { AddPlaceItem } from '@/components/course/add-place-item';
@@ -156,6 +155,13 @@ export default function CourseAddScreen() {
   // 고른 목록은 지우지 않습니다(무엇을 뺄지는 사용자가 정함).
   const overCount = selectedPlaceIds.length - addableCount;
 
+  // 지금 지도에 그린 것이 어떤 조건의 결과인지. 받는 중(이전 목록을 보여 주는 동안 포함)은 따로 칩니다.
+  const searchKey =
+    isPlacesPending || isPlaceholderData
+      ? 'pending'
+      : `${searchedKeyword}|${filter}`;
+  const fitKey = `${searchKey}|${routePlaces.map(place => place.id).join()}`;
+
   /** 체크박스: 고를 수 있는 수를 넘으면 고르지 않고 안내합니다. */
   function handleToggleSelect(placeId: number) {
     rememberPlaceName(placeId);
@@ -241,8 +247,8 @@ export default function CourseAddScreen() {
         <PlaceMap
           places={mapPlaces}
           routePlaces={routePlaces}
-          // 다음 쪽을 더 받을 때는 지도가 다시 축소되지 않게 그대로 둡니다.
-          fitToPlaces={places.length <= TRIP_PLACE_COUNT}
+          // 검색 조건이 바뀌면 지도를 맞추고, 같은 검색의 다음 쪽을 더 받을 때는 그대로 둡니다.
+          fitKey={fitKey}
           // 위쪽은 검색창·칩이, 아래쪽은 펼친 바텀시트가 덮으므로 마커가 그 밑에 깔리지 않게 띄웁니다.
           topInset={SEARCH_AREA_HEIGHT}
           bottomInset={sheetHeight}

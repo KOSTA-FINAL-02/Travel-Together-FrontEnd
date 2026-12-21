@@ -72,6 +72,11 @@ type PlaceMapProps = {
   topInset?: number;
   /** false 면 장소가 바뀌어도 지도 위치와 확대를 그대로 둡니다. 기본은 모두 보이게 맞춥니다. */
   fitToPlaces?: boolean;
+  /**
+   * 주면 이 값이 바뀐 뒤 처음 마커를 그릴 때만 지도를 맞춥니다.
+   * 같은 값인 동안 장소가 더해지면(다음 쪽) 지도를 그대로 둡니다.
+   */
+  fitKey?: string;
   /** 지도 아래쪽을 바텀시트 같은 요소가 덮을 때, 그 높이만큼 띄웁니다. */
   bottomInset?: number;
   /** 있으면 내 위치를 파란 점으로 그립니다. 마커가 없으면 처음 한 번 그 위치로 엽니다. */
@@ -95,6 +100,7 @@ export function PlaceMap({
   routePlaces = NO_ROUTE_PLACES,
   topInset = MAP_EDGE_PADDING,
   fitToPlaces = true,
+  fitKey,
   bottomInset = MAP_EDGE_PADDING,
   myLocation = null,
   recenterKey = 0,
@@ -105,14 +111,22 @@ export function PlaceMap({
   // 배열은 그릴 때마다 새로 만들어지므로, 내용이 바뀔 때만 지도에 알리도록 글자로 비교합니다.
   const selectedIdsJson = JSON.stringify(selectedIds);
   const webViewRef = useRef<WebView<object>>(null);
+  // 마지막으로 지도를 맞춘 fitKey
+  const fittedKeyRef = useRef<string | null>(null);
   const [isReady, setIsReady] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   // 지도가 준비됐거나 places가 바뀌면 지도에 다시 그리라고 명령합니다. (RN → 지도)
   useEffect(() => {
     if (!isReady) return;
+    const shouldFit =
+      fitToPlaces && (fitKey === undefined || fittedKeyRef.current !== fitKey);
+    // 그릴 장소가 없을 때는 맞춘 것으로 치지 않아, 장소를 받은 뒤에 맞춥니다.
+    if (shouldFit && fitKey !== undefined) {
+      if (places.length + routePlaces.length > 0) fittedKeyRef.current = fitKey;
+    }
     const options = {
-      fit: fitToPlaces,
+      fit: shouldFit,
       padding: {
         top: topInset,
         right: MAP_EDGE_PADDING,
@@ -123,7 +137,15 @@ export function PlaceMap({
     webViewRef.current?.injectJavaScript(
       `window.drawPlaces(${JSON.stringify(places.map(pickMarkerFields))}, ${JSON.stringify(routePlaces.map(pickMarkerFields))}, ${JSON.stringify(options)}); true;`,
     );
-  }, [isReady, places, routePlaces, fitToPlaces, topInset, bottomInset]);
+  }, [
+    isReady,
+    places,
+    routePlaces,
+    fitToPlaces,
+    fitKey,
+    topInset,
+    bottomInset,
+  ]);
 
   // 내 위치가 바뀌면 점만 옮깁니다.
   const myLatitude = myLocation?.latitude;
