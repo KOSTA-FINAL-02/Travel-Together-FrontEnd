@@ -48,6 +48,7 @@ import {
   useIsUpdatingCourse,
   useMoveCoursePlace,
 } from '@/hooks/use-course';
+import { useCourseRealtime } from '@/hooks/use-course-realtime';
 import { useBookmarks, useToggleBookmark } from '@/hooks/use-place';
 import type { Course, CoursePlace, CourseSection } from '@/types/course';
 import type { TripPlaceSummary } from '@/types/place';
@@ -112,6 +113,16 @@ export default function CourseScreen() {
     courseId: number;
     places: CoursePlace[];
   } | null>(null);
+  // 끄는 동안(손을 뗀 뒤 카드가 자리 잡을 때까지) 그 일차 목록을 화면에 고정합니다.
+  // 실시간으로 다른 멤버의 변경이 들어와 목록이 바뀌면, 드래그 목록의 줄 번호가 어긋나
+  // 엉뚱한 자리로 옮기거나 카드가 튈 수 있기 때문입니다. 캐시는 그대로 받고, 놓은 뒤 최신 목록을 그립니다.
+  const [draggingCourse, setDraggingCourse] = useState<{
+    courseId: number;
+    places: CoursePlace[];
+  } | null>(null);
+
+  // 코스 탭을 보는 동안 다른 멤버의 변경을 실시간으로 받습니다.
+  useCourseRealtime(Number(tripId));
 
   // 다른 화면·탭으로 가면 [삭제] 버튼을 접습니다. 돌아왔을 때 남아 있다가 실수로 눌리지 않게.
   // 훅이라 아래의 조기 return 보다 위에 둡니다.
@@ -152,7 +163,15 @@ export default function CourseScreen() {
 
   // 응답을 기다리는 동안에는 보낸 동작의 결과를 미리 보여 줍니다. (캐시는 서버 값 그대로)
   // 실패하면 미리 보기가 사라지고 서버 목록으로 돌아갑니다.
-  const places = selectedCourse === null ? [] : getShownPlaces(selectedCourse);
+  const isDraggingSelected =
+    draggingCourse !== null &&
+    draggingCourse.courseId === selectedCourse?.course_id;
+  const places =
+    selectedCourse === null
+      ? []
+      : isDraggingSelected
+        ? draggingCourse.places
+        : getShownPlaces(selectedCourse);
   const rows = toCourseRows(places);
   const lastPlaceKey =
     places.length === 0 ? null : getCoursePlaceKey(places[places.length - 1]);
@@ -300,8 +319,18 @@ export default function CourseScreen() {
    */
   function handleDragStart() {
     if (selectedCourse === null) return;
-    dragStartRef.current = { courseId: selectedCourse.course_id, places };
+    const dragStart = { courseId: selectedCourse.course_id, places };
+    dragStartRef.current = dragStart;
+    setDraggingCourse(dragStart);
     setDeleteReadyKey(null);
+  }
+
+  /**
+   * 손을 뗐을 때: 순서가 바뀌지 않았으면 onReorder 가 불리지 않으므로 여기서 목록 고정을 풉니다.
+   * 순서가 바뀌었으면 카드가 자리 잡은 뒤 불리는 handleReorder 가 풉니다.
+   */
+  function handleDragEnd(from: number, to: number) {
+    if (from === to) setDraggingCourse(null);
   }
 
   /**
@@ -312,6 +341,8 @@ export default function CourseScreen() {
   function handleReorder(from: number, to: number) {
     const dragStart = dragStartRef.current;
     dragStartRef.current = null;
+    // 고정을 풉니다. 보내면 같은 화면 그리기에서 요청 중 미리 보기가 이어받습니다.
+    setDraggingCourse(null);
     const isSameCourse =
       dragStart !== null && dragStart.courseId === selectedCourse?.course_id;
     const target =
@@ -457,6 +488,10 @@ export default function CourseScreen() {
                 onDragStart={() => {
                   'worklet';
                   scheduleOnRN(handleDragStart);
+                }}
+                onDragEnd={({ from, to }) => {
+                  'worklet';
+                  scheduleOnRN(handleDragEnd, from, to);
                 }}
                 dragEnabled={!isUpdating}
                 // 끌고 있는 카드를 알려 줘야 그 카드의 점선을 숨길 수 있습니다(useIsActive).

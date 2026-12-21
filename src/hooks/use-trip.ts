@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { ApiError } from '@/api/client';
 import { ErrorCode } from '@/api/error-code';
+import { refreshCourses } from '@/hooks/use-course';
 import {
   createTrip,
   getAvailableDates,
@@ -64,6 +65,8 @@ export function useUpdateTrip(tripId: string) {
       Promise.all([
         queryClient.invalidateQueries({ queryKey: ['trip', tripId] }),
         queryClient.invalidateQueries({ queryKey: TRIP_LIST_KEY }),
+        // 날짜를 바꾸면 서버가 일차 날짜도 바꾸므로 코스(일차 칩의 날짜)도 다시 받습니다.
+        refreshCourses(queryClient, Number(tripId)),
       ]),
   });
 }

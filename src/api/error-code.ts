@@ -34,4 +34,6 @@ export const ErrorCode = {
   ALREADY_BOOKMARKED_PLACE: 40903,
   /** 마감된 투표에는 투표할 수 없음 */
   VOTE_ENDED: 40904,
+  /** 지출이 연결된 코스 장소는 삭제할 수 없음(지출을 지우거나 연결을 풀어야 함) */
+  COURSE_PLACE_HAS_EXPENSE: 40905,
 } as const;

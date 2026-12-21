@@ -5,6 +5,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
+import { router } from 'expo-router';
 import { Alert } from 'react-native';
 import { reorderItems } from 'react-native-reorderable-list';
 
@@ -231,12 +232,34 @@ export function useDeleteCoursePlace(tripId: number) {
           ),
       );
     },
-    onError: (error, { day, placeName }) =>
-      alertCourseWriteFailed(
-        error,
-        '삭제하지 못했어요',
-        getCourseWriteTarget(day, [placeName]),
-      ),
+    onError: (error, { day, placeName }) => {
+      const target = getCourseWriteTarget(day, [placeName]);
+      // 지출이 연결된 장소는 서버가 거절합니다. 다시 시도해도 같으므로 이유와 풀 방법을 알립니다.
+      // (지출은 결제자만 지울 수 있고, 지출 수정에서 장소 연결을 풀면 지출은 남긴 채 장소를 뺄 수 있습니다)
+      if (
+        error instanceof ApiError &&
+        error.code === ErrorCode.COURSE_PLACE_HAS_EXPENSE
+      ) {
+        Alert.alert(
+          '지출이 연결된 장소예요',
+          `${target}\n지출을 지우거나 지출에서 장소 연결을 풀어야 뺄 수 있어요.`,
+          [
+            { text: '닫기', style: 'cancel' },
+            {
+              text: '지출 보기',
+              // 안내는 다른 화면에서 뜰 수 있으므로 이 여행의 지출 탭으로 갑니다.
+              onPress: () =>
+                router.navigate({
+                  pathname: '/trips/[tripId]/expenses',
+                  params: { tripId: String(tripId) },
+                }),
+            },
+          ],
+        );
+        return;
+      }
+      alertCourseWriteFailed(error, '삭제하지 못했어요', target);
+    },
     // 실패(응답 없음 포함)여도 서버에서는 지워졌을 수 있으므로 코스·지출을 모두 다시 받아 옵니다.
     onSettled: () => {
       void queryClient.invalidateQueries({
@@ -387,6 +410,74 @@ function putCourseByVersion(
           ? received
           : course,
       ),
+  );
+}
+
+/**
+ * 코스를 다시 받습니다(실시간 받기에서 놓친 것을 따라잡을 때).
+ * 이미 받는 중이면 새로 보내지 않고 그 조회를 씁니다.
+ */
+export function refreshCourses(queryClient: QueryClient, tripId: number) {
+  return queryClient.invalidateQueries(
+    { queryKey: getCoursesQueryKey(tripId) },
+    { cancelRefetch: false },
+  );
+}
+
+/**
+ * 웹소켓으로 받은 일차 하나를 캐시에 넣습니다(다른 멤버의 담기·삭제·옮기기·날짜 수정, 내 동작도 같이 옴).
+ * - 가진 version 보다 크면 교체, 같거나 작으면 무시합니다(내 동작은 HTTP 응답으로 이미 반영됨).
+ * - 2 이상 건너뛰었으면 그 사이 메시지를 놓친 것이라(연결이 잠깐 끊김 등) 다른 일차도 옛 값일 수 있어 전체를 다시 받습니다.
+ *   받은 일차는 그 일차 전체라 먼저 넣어 두고, 다시 받은 결과는 mergeCourses 가 version 으로 합칩니다.
+ * - 아직 코스를 못 받았으면 넣지 않습니다(진행 중인 첫 조회가 최신을 가져옵니다). 모르는 일차면 전체를 다시 받습니다.
+ * 모양이 다른 메시지는 버립니다.
+ */
+export function applyReceivedCourse(
+  queryClient: QueryClient,
+  tripId: number,
+  body: unknown,
+) {
+  if (!isCourseMessage(body)) return;
+  const courses = queryClient.getQueryData<GetCoursesResponse>(
+    getCoursesQueryKey(tripId),
+  );
+  if (courses === undefined) return;
+  const current = courses.find(course => course.course_id === body.course_id);
+  if (current === undefined) {
+    void refreshCourses(queryClient, tripId);
+    return;
+  }
+  if (body.version <= current.version) return;
+  putCourseByVersion(queryClient, tripId, body);
+  if (body.version > current.version + 1) {
+    void refreshCourses(queryClient, tripId);
+  }
+}
+
+/** 서버가 보낸 일차 하나(조회 응답의 원소와 같은 모양)인지 확인합니다. */
+function isCourseMessage(value: unknown): value is Course {
+  if (typeof value !== 'object' || value === null) return false;
+  const course = value as Partial<Record<keyof Course, unknown>>;
+  return (
+    typeof course.course_id === 'number' &&
+    typeof course.day === 'number' &&
+    typeof course.version === 'number' &&
+    (course.date === null || typeof course.date === 'string') &&
+    Array.isArray(course.places) &&
+    course.places.every(isCoursePlaceMessage)
+  );
+}
+
+function isCoursePlaceMessage(value: unknown): value is CoursePlace {
+  if (typeof value !== 'object' || value === null) return false;
+  const coursePlace = value as Partial<Record<keyof CoursePlace, unknown>>;
+  return (
+    typeof coursePlace.course_place_id === 'number' &&
+    typeof coursePlace.position === 'number' &&
+    typeof coursePlace.section === 'string' &&
+    COURSE_SECTIONS.includes(coursePlace.section as CourseSection) &&
+    typeof coursePlace.place === 'object' &&
+    coursePlace.place !== null
   );
 }
 
