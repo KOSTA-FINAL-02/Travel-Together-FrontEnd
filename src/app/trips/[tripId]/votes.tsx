@@ -7,7 +7,11 @@ import { Button } from '@/components/button';
 import { VoteCard } from '@/components/vote/vote-card';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 import { useTrip } from '@/hooks/use-trip';
-import { useCreateVoteChoice, useVotes } from '@/hooks/use-vote';
+import {
+  useCreateVoteChoice,
+  usePendingVoteIds,
+  useVotes,
+} from '@/hooks/use-vote';
 import type { Vote } from '@/types/vote';
 
 export default function VotesScreen() {
@@ -16,6 +20,8 @@ export default function VotesScreen() {
   const insets = useSafeAreaInsets();
   const { data, isPending, refetch } = useVotes(Number(tripId));
   const { mutate: createVoteChoice } = useCreateVoteChoice(Number(tripId));
+  // 요청이 끝나지 않은 투표는 다시 고를 수 없게 막아, 늦게 도착한 요청이 마지막 선택을 덮지 않게 합니다.
+  const pendingVoteIds = usePendingVoteIds(Number(tripId));
   // 찬반 투표만 그립니다. 장소 여러 개(PLACE)·자유 항목(FREE) 투표는 화면이 정해지면 보여 줍니다.
   const votes = (data ?? []).filter(vote => vote.vote_type === 'PROS_CONS');
 
@@ -34,7 +40,7 @@ export default function VotesScreen() {
 
   // 이미 고른 항목을 다시 누르면 보내지 않습니다. (서버는 선택을 빈 목록으로 바꿀 수 없습니다)
   const handleSelect = (vote: Vote, optionId: number) => {
-    if (vote.is_ended) return;
+    if (vote.is_ended || pendingVoteIds.includes(vote.vote_id)) return;
     const isSelected = vote.options.some(
       option => option.vote_option_id === optionId && option.is_selected,
     );
@@ -78,6 +84,7 @@ export default function VotesScreen() {
           <View style={styles.item}>
             <VoteCard
               vote={item}
+              isSubmitting={pendingVoteIds.includes(item.vote_id)}
               onSelect={optionId => handleSelect(item, optionId)}
             />
           </View>

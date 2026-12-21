@@ -1,13 +1,23 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  useMutation,
+  useMutationState,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { Alert } from 'react-native';
 
 import { ApiError } from '@/api/client';
 import { ErrorCode } from '@/api/error-code';
 import { createVote, createVoteChoice, getVotes } from '@/api/vote';
+import { useAuthStore } from '@/stores/auth-store';
 import type { CreateVoteRequest, GetVotesResponse, Vote } from '@/types/vote';
 
 function getVotesKey(tripId: number) {
   return ['vote', 'list', tripId];
+}
+
+function getVoteChoiceMutationKey(tripId: number) {
+  return ['vote', 'choice', tripId];
 }
 
 /** 여행의 투표 목록. 진행 중(마감 가까운 순) 다음에 마감된 투표(최근 순)가 옵니다. */
@@ -47,8 +57,11 @@ type CreateVoteChoiceVariables = {
 };
 
 /**
- * 투표합니다. 누르자마자 목록의 선택과 참여 수를 먼저 바꾸고, 실패하면 되돌립니다.
+ * 투표합니다. 누르자마자 그 투표의 선택과 참여 수를 먼저 바꾸고, 실패하면 그 투표만 되돌립니다.
+ * 같은 투표의 요청은 끝날 때까지 화면이 막습니다(usePendingVoteIds). 그래서 한 투표에 요청이 겹치지 않습니다.
  * 끝나면 성공·실패와 상관없이 목록을 서버 값으로 다시 받습니다.
+ * 요청 중에 로그아웃·계정 변경으로 토큰이 바뀌었으면 되돌리기와 다시 받기를 하지 않습니다.
+ * (이전 계정의 목록이 지워진 캐시에 다시 들어가지 않게 합니다)
  * 실패 안내는 화면이 사라져도 뜨도록 여기서 띄웁니다. 로그인 만료는 자동 로그아웃되므로 안내하지 않습니다.
  */
 export function useCreateVoteChoice(tripId: number) {
@@ -56,34 +69,63 @@ export function useCreateVoteChoice(tripId: number) {
   const queryKey = getVotesKey(tripId);
 
   return useMutation({
+    mutationKey: getVoteChoiceMutationKey(tripId),
     mutationFn: ({ voteId, optionIds }: CreateVoteChoiceVariables) =>
       createVoteChoice(tripId, voteId, { vote_option_ids: optionIds }),
     onMutate: async ({ voteId, optionIds }) => {
+      const { accessToken } = useAuthStore.getState();
       // 진행 중인 조회가 끝나며 먼저 바꾼 값을 덮어쓰지 않게 멈춥니다.
       await queryClient.cancelQueries({ queryKey });
-      const previousVotes =
-        queryClient.getQueryData<GetVotesResponse>(queryKey);
+      const previousVote = queryClient
+        .getQueryData<GetVotesResponse>(queryKey)
+        ?.find(vote => vote.vote_id === voteId);
       queryClient.setQueryData<GetVotesResponse>(queryKey, votes =>
         votes?.map(vote =>
           vote.vote_id === voteId ? selectOptions(vote, optionIds) : vote,
         ),
       );
-      return { previousVotes };
+      return { accessToken, previousVote };
     },
-    onError: (error, _variables, context) => {
-      if (context?.previousVotes) {
-        queryClient.setQueryData(queryKey, context.previousVotes);
+    onError: (error, { voteId }, context) => {
+      if (error instanceof ApiError && error.code === ErrorCode.UNAUTHORIZED) {
+        return;
       }
-      if (error instanceof ApiError) {
-        if (error.code === ErrorCode.UNAUTHORIZED) return;
-        if (error.code === ErrorCode.VOTE_ENDED) {
-          Alert.alert('마감된 투표예요', '투표 목록을 새로 불러올게요.');
-          return;
+      if (context !== undefined) {
+        if (useAuthStore.getState().accessToken !== context.accessToken) return;
+        const { previousVote } = context;
+        if (previousVote !== undefined) {
+          queryClient.setQueryData<GetVotesResponse>(queryKey, votes =>
+            votes?.map(vote => (vote.vote_id === voteId ? previousVote : vote)),
+          );
         }
+      }
+      if (error instanceof ApiError && error.code === ErrorCode.VOTE_ENDED) {
+        Alert.alert('마감된 투표예요', '투표 목록을 새로 불러올게요.');
+        return;
       }
       Alert.alert('투표하지 못했어요', '잠시 후 다시 시도해 주세요.');
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey }),
+    onSettled: (_data, _error, _variables, context) => {
+      if (
+        context !== undefined &&
+        useAuthStore.getState().accessToken !== context.accessToken
+      ) {
+        return;
+      }
+      return queryClient.invalidateQueries({ queryKey });
+    },
+  });
+}
+
+/** 투표하기 요청이 끝나지 않은 투표의 vote_id 들. 화면은 이 투표의 버튼을 막습니다. */
+export function usePendingVoteIds(tripId: number) {
+  return useMutationState({
+    filters: {
+      mutationKey: getVoteChoiceMutationKey(tripId),
+      status: 'pending',
+    },
+    select: mutation =>
+      (mutation.state.variables as CreateVoteChoiceVariables).voteId,
   });
 }
 

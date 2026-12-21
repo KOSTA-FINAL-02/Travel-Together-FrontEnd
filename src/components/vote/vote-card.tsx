@@ -7,6 +7,8 @@ import type { Vote } from '@/types/vote';
 
 type VoteCardProps = {
   vote: Vote;
+  /** 이 투표의 투표하기 요청이 끝나지 않았으면 고를 수 없습니다. 모양은 바꾸지 않습니다. */
+  isSubmitting: boolean;
   /** 고른 항목의 vote_option_id */
   onSelect: (optionId: number) => void;
 };
@@ -15,7 +17,7 @@ type VoteCardProps = {
  * 장소 하나에 대한 찬반 투표. 항목(찬성·반대)은 서버가 준 순서대로 그립니다.
  * 마감되면 고를 수 없고, 내가 고른 항목만 강조합니다.
  */
-export function VoteCard({ vote, onSelect }: VoteCardProps) {
+export function VoteCard({ vote, isSubmitting, onSelect }: VoteCardProps) {
   const { is_ended: isClosed, place } = vote;
 
   return (
@@ -73,8 +75,11 @@ export function VoteCard({ vote, onSelect }: VoteCardProps) {
             <Pressable
               key={option.vote_option_id}
               accessibilityRole="radio"
-              accessibilityState={{ checked: isSelected, disabled: isClosed }}
-              disabled={isClosed}
+              accessibilityState={{
+                checked: isSelected,
+                disabled: isClosed || isSubmitting,
+              }}
+              disabled={isClosed || isSubmitting}
               onPress={() => onSelect(option.vote_option_id)}
             >
               {({ pressed }) => (
