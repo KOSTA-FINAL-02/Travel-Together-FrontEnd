@@ -1,14 +1,19 @@
 import { User } from 'lucide-react-native';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { CategoryTag } from '@/components/place/category-tag';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 import type { Review } from '@/types/place';
 
-type ReviewItemProps = { review: Review };
+type ReviewItemProps = {
+  review: Review;
+  /** 내가 쓴 리뷰일 때만 넘깁니다. 있으면 수정·삭제 버튼이 보입니다. */
+  onEdit?: () => void;
+  onDelete?: () => void;
+};
 
-export function ReviewItem({ review }: ReviewItemProps) {
+export function ReviewItem({ review, onEdit, onDelete }: ReviewItemProps) {
   return (
     <View style={styles.container}>
       <View style={styles.header}>
@@ -16,18 +21,28 @@ export function ReviewItem({ review }: ReviewItemProps) {
           <View style={styles.avatar}>
             <User size={FontSize.lg} color={Colors.textSecondary} />
           </View>
-          <AppText style={styles.name}>{review.member_name}</AppText>
+          <AppText style={styles.name}>{review.nickname}</AppText>
         </View>
         <AppText style={styles.date}>
-          {review.created_at.slice(2).replaceAll('-', '.')}
+          {review.created_at.slice(2, 10).replaceAll('-', '.')}
         </AppText>
       </View>
       <AppText style={styles.content}>{review.content}</AppText>
-      {review.chips.length > 0 && (
+      {review.review_chips.length > 0 && (
         <View style={styles.chips}>
-          {review.chips.map(chip => (
-            <CategoryTag key={chip} label={chip} />
+          {review.review_chips.map(chip => (
+            <CategoryTag key={chip.review_chip_id} label={chip.label} />
           ))}
+        </View>
+      )}
+      {(onEdit || onDelete) && (
+        <View style={styles.actions}>
+          <Pressable accessibilityRole="button" hitSlop={8} onPress={onEdit}>
+            <AppText style={styles.edit}>수정</AppText>
+          </Pressable>
+          <Pressable accessibilityRole="button" hitSlop={8} onPress={onDelete}>
+            <AppText style={styles.delete}>삭제</AppText>
+          </Pressable>
         </View>
       )}
     </View>
@@ -63,4 +78,11 @@ const styles = StyleSheet.create({
   },
   content: { fontSize: FontSize.body, fontWeight: '500', color: Colors.black },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
+  actions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: Spacing.md,
+  },
+  edit: { fontSize: FontSize.sm, fontWeight: '600', color: Colors.blue },
+  delete: { fontSize: FontSize.sm, fontWeight: '600', color: Colors.danger },
 });

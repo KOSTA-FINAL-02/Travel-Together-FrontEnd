@@ -1,51 +1,71 @@
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
+import { FormSheet } from '@/components/form-sheet';
 import { Input } from '@/components/input';
 import { OptionChip } from '@/components/option-chip';
-import { FormSheet } from '@/components/form-sheet';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
+import { useReviewChips } from '@/hooks/use-place';
+import type { CreateReviewRequest, Review } from '@/types/place';
 
-const REVIEW_CHIPS = [
-  '풍경이 좋아요',
-  '친구랑 좋아요',
-  '사진 맛집',
-  '사람이 많아요',
-  '조용해요',
-  '비와도 좋아요',
-];
 const MAX_REVIEW_LENGTH = 200;
 
 type ReviewSheetProps = {
   placeName: string;
-  onSubmit: (content: string, chips: string[]) => void;
+  categoryId: number;
+  /** 있으면 그 리뷰를 고칩니다. 없으면 새로 씁니다. */
+  review?: Review;
+  isSubmitting: boolean;
+  onSubmit: (body: CreateReviewRequest) => void;
   onClose: () => void;
 };
 
 export function ReviewSheet({
   placeName,
+  categoryId,
+  review,
+  isSubmitting,
   onSubmit,
   onClose,
 }: ReviewSheetProps) {
-  const [selectedChips, setSelectedChips] = useState<string[]>([]);
-  const [content, setContent] = useState('');
+  const {
+    data: chips,
+    isError: hasChipsError,
+    refetch: refetchChips,
+  } = useReviewChips(categoryId);
+  const [selectedChipIds, setSelectedChipIds] = useState(
+    () => review?.review_chips.map(chip => chip.review_chip_id) ?? [],
+  );
+  const [content, setContent] = useState(review?.content ?? '');
   const trimmedContent = content.trim();
+  const isEditing = review !== undefined;
 
-  function toggleChip(chip: string) {
-    setSelectedChips(current =>
-      current.includes(chip)
-        ? current.filter(item => item !== chip)
-        : [...current, chip],
+  function toggleChip(chipId: number) {
+    setSelectedChipIds(current =>
+      current.includes(chipId)
+        ? current.filter(item => item !== chipId)
+        : [...current, chipId],
     );
   }
 
   return (
     <FormSheet
       title={placeName}
-      submitTitle="리뷰 등록하기"
-      canSubmit={trimmedContent !== ''}
-      onSubmit={() => onSubmit(trimmedContent, selectedChips)}
+      submitTitle={
+        isSubmitting
+          ? '저장하는 중…'
+          : isEditing
+            ? '리뷰 수정하기'
+            : '리뷰 등록하기'
+      }
+      canSubmit={trimmedContent !== '' && !isSubmitting}
+      onSubmit={() =>
+        onSubmit({
+          content: trimmedContent,
+          review_chip_ids: selectedChipIds,
+        })
+      }
       onClose={onClose}
     >
       <View style={styles.field}>
@@ -53,16 +73,33 @@ export function ReviewSheet({
           <AppText style={styles.label}>어떤 점이 좋았나요?</AppText>
           <AppText style={styles.hint}>선택</AppText>
         </View>
-        <View style={styles.chips}>
-          {REVIEW_CHIPS.map(chip => (
-            <OptionChip
-              key={chip}
-              label={chip}
-              isSelected={selectedChips.includes(chip)}
-              onPress={() => toggleChip(chip)}
-            />
-          ))}
-        </View>
+        {chips === undefined ? (
+          hasChipsError ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => void refetchChips()}
+            >
+              <AppText style={styles.hint}>
+                칩을 불러오지 못했어요. 눌러서 다시 불러오기
+              </AppText>
+            </Pressable>
+          ) : (
+            <ActivityIndicator color={Colors.blue} />
+          )
+        ) : chips.length === 0 ? (
+          <AppText style={styles.hint}>고를 수 있는 칩이 없어요.</AppText>
+        ) : (
+          <View style={styles.chips}>
+            {chips.map(chip => (
+              <OptionChip
+                key={chip.review_chip_id}
+                label={chip.label}
+                isSelected={selectedChipIds.includes(chip.review_chip_id)}
+                onPress={() => toggleChip(chip.review_chip_id)}
+              />
+            ))}
+          </View>
+        )}
       </View>
       <View style={styles.field}>
         <AppText style={styles.label}>한 줄 후기</AppText>

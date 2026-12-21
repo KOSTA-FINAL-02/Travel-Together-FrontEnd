@@ -1,14 +1,19 @@
 import { request } from '@/api/client';
 import type {
   CreateBookmarkRequest,
+  CreateReviewRequest,
   GetBookmarksResponse,
   GetMyReviewsResponse,
   GetPlaceResponse,
   GetPlacesParams,
   GetPlacesResponse,
+  GetReviewChipsResponse,
+  GetReviewsResponse,
   GetTripPlacesParams,
   GetTripPlacesResponse,
   GetRegionResponse,
+  Review,
+  UpdateReviewRequest,
 } from '@/types/place';
 
 /** 서버의 기본 한 번에 받는 수는 1개라, 항상 개수를 함께 보냅니다. */
@@ -20,6 +25,42 @@ export const TRIP_PLACE_COUNT = 50;
 /** 내가 쓴 리뷰 전체 */
 export function getMyReviews(signal?: AbortSignal) {
   return request<GetMyReviewsResponse>('/reviews/me', { signal });
+}
+
+/** 장소의 리뷰를 최근 것부터 받습니다. */
+export function getReviews(placeId: number, signal?: AbortSignal) {
+  return request<GetReviewsResponse>(`/places/${placeId}/reviews`, { signal });
+}
+
+/** 카테고리에서 고를 수 있는 리뷰 칩 */
+export function getReviewChips(categoryId: number, signal?: AbortSignal) {
+  return request<GetReviewChipsResponse>(
+    `/categories/${categoryId}/review-chips`,
+    { signal },
+  );
+}
+
+/** 만들어진 리뷰 id 를 돌려줍니다. */
+export function createReview(placeId: number, body: CreateReviewRequest) {
+  return request<number>(`/places/${placeId}/reviews`, {
+    method: 'POST',
+    body,
+  });
+}
+
+export function updateReview(
+  placeId: number,
+  reviewId: number,
+  body: UpdateReviewRequest,
+) {
+  return request<Review>(`/places/${placeId}/reviews/${reviewId}`, {
+    method: 'PUT',
+    body,
+  });
+}
+
+export function deleteReview(reviewId: number) {
+  return request<null>(`/reviews/${reviewId}`, { method: 'DELETE' });
 }
 
 export function getRegions(signal?: AbortSignal) {

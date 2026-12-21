@@ -20,22 +20,6 @@ export const MOCK_PLACES: Place[] = [
       rest_date: null,
       extras: [],
     },
-    reviews: [
-      {
-        review_id: 1,
-        member_name: '민지',
-        content: '발밑으로 강이 다 보여서 아찔하지만 풍경이 정말 좋았어요.',
-        chips: ['풍경이 좋아요', '사진 맛집'],
-        created_at: '2026-12-10',
-      },
-      {
-        review_id: 2,
-        member_name: '준호',
-        content: '바람이 꽤 세니 겉옷을 챙기세요.',
-        chips: ['친구랑 좋아요'],
-        created_at: '2026-12-02',
-      },
-    ],
   },
   {
     place_id: 12,
@@ -52,7 +36,6 @@ export const MOCK_PLACES: Place[] = [
       rest_date: null,
       extras: [],
     },
-    reviews: [],
   },
   {
     place_id: 13,
@@ -69,7 +52,6 @@ export const MOCK_PLACES: Place[] = [
       rest_date: null,
       extras: [],
     },
-    reviews: [],
   },
   {
     place_id: 14,
@@ -81,7 +63,6 @@ export const MOCK_PLACES: Place[] = [
     y: 37.4317,
     image_url: null,
     place_detail: null,
-    reviews: [],
   },
   {
     place_id: 21,
@@ -98,7 +79,6 @@ export const MOCK_PLACES: Place[] = [
       rest_date: null,
       extras: [],
     },
-    reviews: [],
   },
   {
     place_id: 22,
@@ -115,6 +95,5 @@ export const MOCK_PLACES: Place[] = [
       rest_date: null,
       extras: [],
     },
-    reviews: [],
   },
 ];

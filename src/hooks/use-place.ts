@@ -11,22 +11,29 @@ import { ApiError } from '@/api/client';
 import { ErrorCode } from '@/api/error-code';
 import {
   createBookmark,
+  createReview,
   deleteBookmark,
+  deleteReview,
   getBookmarks,
   getMyReviews,
   getPlace,
   getPlaces,
   getRegions,
+  getReviewChips,
+  getReviews,
   getTripPlaces,
   SEARCH_PLACE_COUNT,
   TRIP_PLACE_COUNT,
+  updateReview,
 } from '@/api/place';
 import { MOCK_PLACES } from '@/api/place.mock';
 import { useAuthStore } from '@/stores/auth-store';
 import type {
   GetPlacesParams,
+  CreateReviewRequest,
   GetTripPlacesParams,
   Place,
+  UpdateReviewRequest,
 } from '@/types/place';
 
 const PLACES_QUERY_KEY = ['place', 'list'];
@@ -74,6 +81,78 @@ export function useMyReviews() {
     queryKey: ['place', 'review', 'me'],
     queryFn: ({ signal }) => getMyReviews(signal),
     enabled: isLoggedIn,
+  });
+}
+
+const REVIEW_QUERY_KEY = ['place', 'review'];
+
+/** 장소의 리뷰 목록 */
+export function useReviews(placeId: number) {
+  const isLoggedIn = useAuthStore(state => state.accessToken !== null);
+  return useQuery({
+    queryKey: ['place', 'review', 'list', placeId],
+    queryFn: ({ signal }) => getReviews(placeId, signal),
+    enabled: isLoggedIn && Number.isInteger(placeId),
+  });
+}
+
+/** 카테고리의 리뷰 칩. 카테고리를 알기 전(undefined)에는 조회하지 않습니다. */
+export function useReviewChips(categoryId: number | undefined) {
+  return useQuery({
+    queryKey: ['place', 'review-chips', categoryId],
+    queryFn: ({ signal }) => getReviewChips(categoryId!, signal),
+    enabled: categoryId !== undefined,
+    // 칩 목록은 거의 바뀌지 않습니다.
+    staleTime: Infinity,
+  });
+}
+
+// 리뷰를 바꾸면 장소 상세의 목록과 마이페이지의 내 리뷰를 모두 다시 받습니다.
+
+export function useCreateReview(placeId: number) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (body: CreateReviewRequest) => createReview(placeId, body),
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: REVIEW_QUERY_KEY }),
+  });
+}
+
+export function useUpdateReview(placeId: number) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      reviewId,
+      body,
+    }: {
+      reviewId: number;
+      body: UpdateReviewRequest;
+    }) => updateReview(placeId, reviewId, body),
+    // 이미 삭제된 리뷰(40408)였다면 목록이 옛 값이므로 성공·실패 모두 다시 받습니다.
+    onSettled: () =>
+      queryClient.invalidateQueries({ queryKey: REVIEW_QUERY_KEY }),
+  });
+}
+
+/** 리뷰가 없다는 응답(40408)은 이미 삭제된 상태이므로 성공으로 봅니다. */
+export function useDeleteReview() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (reviewId: number) => {
+      try {
+        await deleteReview(reviewId);
+      } catch (error) {
+        const isAlreadyDeleted =
+          error instanceof ApiError &&
+          error.code === ErrorCode.REVIEW_NOT_FOUND;
+        if (!isAlreadyDeleted) throw error;
+      }
+    },
+    onSettled: () =>
+      queryClient.invalidateQueries({ queryKey: REVIEW_QUERY_KEY }),
   });
 }
 
@@ -152,8 +231,8 @@ export function useToggleBookmark(tripId: number) {
 }
 
 /**
- * 장소 상세가 앱에서 들고 있는 장소(리뷰). 리뷰 API 가 생기기 전까지 목 데이터입니다.
- * API 가 생기면 queryFn 은 조회 함수로 바꿉니다.
+ * 장소 상세가 서버 응답을 받기 전에 보여 주는 앱의 장소(목 데이터).
+ * 목 코스의 장소는 서버에 없어 이 값을 씁니다.
  */
 export function usePlaces() {
   const queryClient = useQueryClient();

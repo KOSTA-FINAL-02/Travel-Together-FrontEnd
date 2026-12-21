@@ -23,6 +23,8 @@ export const ErrorCode = {
   REMOVED_FROM_TRIP: 40304,
   /** 여행에 참여 중인 구성원이 아님(이미 나갔거나 내보내짐) */
   TRIP_MEMBER_NOT_FOUND: 40404,
+  /** 리뷰가 없음(이미 삭제됨) */
+  REVIEW_NOT_FOUND: 40408,
   /** 장소가 없음 */
   PLACE_NOT_FOUND: 40405,
   /** 북마크가 없음(이미 해제됐거나 다른 여행의 북마크) */
