@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import type { ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { Colors, FontSize, Radius, Shadow, Spacing } from '@/constants/theme';
@@ -15,6 +15,11 @@ type TripSummaryCardProps = {
   dDay?: number;
   start?: TripDate;
   end?: TripDate;
+  /**
+   * 있으면 위쪽 색 영역(이름·날짜)을 눌러 이동할 수 있습니다.
+   * 아래 영역의 버튼은 따로 눌러야 하므로 카드 전체를 감싸지 않습니다.
+   */
+  onPressSummary?: () => void;
   /** 카드 아래 흰 영역 */
   children: ReactNode;
 };
@@ -24,31 +29,46 @@ export function TripSummaryCard({
   dDay,
   start,
   end,
+  onPressSummary,
   children,
 }: TripSummaryCardProps) {
-  return (
-    <View style={styles.container}>
-      <View style={styles.summary}>
-        <View style={styles.row}>
-          <AppText style={styles.name}>{tripName}</AppText>
-          {dDay !== undefined && (
-            <AppText style={styles.name}>D-{dDay}</AppText>
-          )}
+  const summary = (
+    <View style={styles.summary}>
+      <View style={styles.row}>
+        <AppText style={styles.name}>{tripName}</AppText>
+        {dDay !== undefined && <AppText style={styles.name}>D-{dDay}</AppText>}
+      </View>
+      <View style={styles.row}>
+        <View style={styles.startColumn}>
+          <AppText style={styles.dateLabel}>출발</AppText>
+          <AppText style={styles.date}>{start?.date ?? '미정'}</AppText>
+          <AppText style={styles.weekday}>{start?.weekday}</AppText>
         </View>
-        <View style={styles.row}>
-          <View style={styles.startColumn}>
-            <AppText style={styles.dateLabel}>출발</AppText>
-            <AppText style={styles.date}>{start?.date ?? '미정'}</AppText>
-            <AppText style={styles.weekday}>{start?.weekday}</AppText>
-          </View>
-          <Image source={ROUTE_ARROW} style={styles.arrow} />
-          <View style={styles.endColumn}>
-            <AppText style={styles.dateLabel}>도착</AppText>
-            <AppText style={styles.date}>{end?.date ?? '미정'}</AppText>
-            <AppText style={styles.weekday}>{end?.weekday}</AppText>
-          </View>
+        <Image source={ROUTE_ARROW} style={styles.arrow} />
+        <View style={styles.endColumn}>
+          <AppText style={styles.dateLabel}>도착</AppText>
+          <AppText style={styles.date}>{end?.date ?? '미정'}</AppText>
+          <AppText style={styles.weekday}>{end?.weekday}</AppText>
         </View>
       </View>
+    </View>
+  );
+
+  return (
+    <View style={styles.container}>
+      {onPressSummary ? (
+        <Pressable
+          accessibilityRole="link"
+          accessibilityLabel={`${tripName} 여행으로 이동`}
+          onPress={onPressSummary}
+        >
+          {({ pressed }) => (
+            <View style={pressed && styles.pressed}>{summary}</View>
+          )}
+        </Pressable>
+      ) : (
+        summary
+      )}
       <View style={styles.footer}>{children}</View>
     </View>
   );
@@ -56,6 +76,7 @@ export function TripSummaryCard({
 
 const styles = StyleSheet.create({
   container: { gap: Spacing.xs },
+  pressed: { opacity: 0.6 },
   summary: {
     padding: Spacing.md,
     gap: Spacing.md,

@@ -100,7 +100,16 @@ export default function TripCreatedScreen() {
         <AppText accessibilityRole="header" style={styles.heading}>
           새로운 여행이 시작되었습니다.
         </AppText>
-        <TripSummaryCard tripName={tripName}>
+        <TripSummaryCard
+          tripName={tripName}
+          // 뒤로 가기가 이 초대 화면으로 돌아오지 않게 교체합니다.
+          onPressSummary={() =>
+            router.replace({
+              pathname: '/trips/[tripId]/course',
+              params: { tripId },
+            })
+          }
+        >
           <View style={styles.actions}>
             <Button
               title="카카오톡으로 친구 초대하기"
