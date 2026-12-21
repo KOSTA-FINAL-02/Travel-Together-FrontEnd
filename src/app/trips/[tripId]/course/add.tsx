@@ -110,6 +110,7 @@ export default function CourseAddScreen() {
     fetchNextPage,
     isFetchingNextPage,
     isFetchNextPageError,
+    isRefetchError,
     isPlaceholderData,
   } = useTripPlaces(Number(tripId), {
     keyword: searchedKeyword,
@@ -319,6 +320,22 @@ export default function CourseAddScreen() {
               void fetchNextPage();
             }
           }}
+          // 받아 둔 목록은 그대로 두고, 다시 받기에 실패했다는 것과 재시도를 위에 보여줍니다.
+          ListHeaderComponent={
+            isRefetchError && places.length > 0 ? (
+              <View style={styles.errorBox}>
+                <AppText accessibilityRole="alert" style={styles.empty}>
+                  목록을 새로 불러오지 못했어요.
+                </AppText>
+                <Button
+                  title={isFetchingPlaces ? '다시 불러오는 중…' : '다시 시도'}
+                  variant="secondary"
+                  disabled={isFetchingPlaces}
+                  onPress={() => void refetchPlaces()}
+                />
+              </View>
+            ) : undefined
+          }
           ListFooterComponent={
             isFetchingNextPage ? (
               <ActivityIndicator color={Colors.blue} />

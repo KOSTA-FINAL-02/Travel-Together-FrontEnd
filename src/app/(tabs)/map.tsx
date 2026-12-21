@@ -67,6 +67,7 @@ export default function MapScreen() {
     isFetchingNextPage,
     isFetching,
     isFetchNextPageError,
+    isRefetchError,
   } = useSearchPlaces({ keyword: searchedKeyword, categoryId });
   const places = data?.pages.flat() ?? [];
 
@@ -247,6 +248,22 @@ export default function MapScreen() {
                   void fetchNextPage();
                 }
               }}
+              // 받아 둔 목록은 그대로 두고, 다시 받기에 실패했다는 것과 재시도를 위에 보여줍니다.
+              ListHeaderComponent={
+                isRefetchError ? (
+                  <View style={styles.refetchError}>
+                    <AppText accessibilityRole="alert" style={styles.message}>
+                      목록을 새로 불러오지 못했어요.
+                    </AppText>
+                    <Button
+                      title={isRefetching ? '다시 불러오는 중…' : '다시 시도'}
+                      variant="secondary"
+                      disabled={isFetching}
+                      onPress={() => void refetch()}
+                    />
+                  </View>
+                ) : undefined
+              }
               ListFooterComponent={
                 isFetchingNextPage ? (
                   <ActivityIndicator color={Colors.main} />
@@ -339,6 +356,7 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
     padding: Spacing.md,
   },
+  refetchError: { gap: Spacing.sm },
   message: {
     fontSize: FontSize.md,
     color: Colors.textSecondary,
