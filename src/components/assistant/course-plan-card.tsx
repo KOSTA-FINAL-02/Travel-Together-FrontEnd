@@ -7,7 +7,11 @@ import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { SECTION_LABELS } from '@/constants/course';
 import { Colors, FontSize, Radius, Shadow, Spacing } from '@/constants/theme';
-import { useCourses, useCreateCoursePlan } from '@/hooks/use-course';
+import {
+  useCourses,
+  useCreateCoursePlan,
+  useIsUpdatingCourse,
+} from '@/hooks/use-course';
 import type { CoursePlan } from '@/types/assistant';
 import type { CourseSection } from '@/types/course';
 
@@ -53,6 +57,8 @@ export function CoursePlanCard({
     onRegistered,
     onUnconfirmed,
   );
+  // 다른 카드나 코스 화면에서 이 여행의 코스를 바꾸는 중이면 끝날 때까지 보내지 않습니다.
+  const isUpdatingCourse = useIsUpdatingCourse(tripId);
   const {
     data: courses,
     isError: hasCourseError,
@@ -135,12 +141,19 @@ export function CoursePlanCard({
           <Button
             title="다시 등록"
             variant="outline"
+            disabled={isUpdatingCourse}
             onPress={confirmRegisterAgain}
           />
         </>
       );
     }
-    return <Button title={registerTitle} onPress={handleRegister} />;
+    return (
+      <Button
+        title={registerTitle}
+        disabled={isUpdatingCourse}
+        onPress={handleRegister}
+      />
+    );
   };
 
   return (
