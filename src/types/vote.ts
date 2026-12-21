@@ -47,6 +47,22 @@ export type Vote = {
 /** 진행 중인 투표는 마감이 가까운 순, 마감된 투표는 최근에 마감된 순입니다. */
 export type GetVotesResponse = Vote[];
 
+/**
+ * 투표 만들기. PROS_CONS 는 항목을 서버가 찬성·반대로 만들어 options 를 보내지 않습니다.
+ * end_at 을 보내지 않으면 만든 때부터 7일 뒤에 마감합니다.
+ */
+export type CreateVoteRequest = {
+  title: string;
+  vote_type: VoteType;
+  description?: string;
+  place_id?: number;
+  end_at?: string;
+  allow_multiple: boolean;
+};
+
+/** 만든 투표의 vote_id */
+export type CreateVoteResponse = number;
+
 /** 투표하기. 다시 보내면 이전 선택을 이 목록으로 바꿉니다. */
 export type CreateVoteChoiceRequest = {
   vote_option_ids: number[];

@@ -3,8 +3,8 @@ import { Alert } from 'react-native';
 
 import { ApiError } from '@/api/client';
 import { ErrorCode } from '@/api/error-code';
-import { createVoteChoice, getVotes } from '@/api/vote';
-import type { GetVotesResponse, Vote } from '@/types/vote';
+import { createVote, createVoteChoice, getVotes } from '@/api/vote';
+import type { CreateVoteRequest, GetVotesResponse, Vote } from '@/types/vote';
 
 function getVotesKey(tripId: number) {
   return ['vote', 'list', tripId];
@@ -17,6 +17,26 @@ export function useVotes(tripId: number) {
     queryFn: ({ signal }) => getVotes(tripId, signal),
     // 주소의 tripId 가 숫자가 아니면(NaN) 요청하지 않습니다.
     enabled: Number.isInteger(tripId),
+  });
+}
+
+/**
+ * 투표를 만듭니다. 성공하면 투표 목록을 다시 받습니다.
+ * 실패 안내는 화면이 사라져도 뜨도록 여기서 띄웁니다. 로그인 만료는 자동 로그아웃되므로 안내하지 않습니다.
+ */
+export function useCreateVote(tripId: number) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (body: CreateVoteRequest) => createVote(tripId, body),
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: getVotesKey(tripId) }),
+    onError: error => {
+      if (error instanceof ApiError && error.code === ErrorCode.UNAUTHORIZED) {
+        return;
+      }
+      Alert.alert('투표를 올리지 못했어요', '잠시 후 다시 시도해 주세요.');
+    },
   });
 }
 

@@ -15,7 +15,10 @@ import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { DayPickerSheet } from '@/components/day-picker-sheet';
 import { CategoryTag } from '@/components/place/category-tag';
-import { PlaceVoteSheet } from '@/components/place/place-vote-sheet';
+import {
+  PlaceVoteSheet,
+  type PlaceVoteInput,
+} from '@/components/place/place-vote-sheet';
 import { ReviewItem } from '@/components/place/review-item';
 import { ReviewSheet } from '@/components/place/review-sheet';
 import { PlaceMap } from '@/components/place-map';
@@ -41,6 +44,7 @@ import {
   usePlaces,
   useToggleBookmark,
 } from '@/hooks/use-place';
+import { useCreateVote } from '@/hooks/use-vote';
 import { getSelection, useCourseAddStore } from '@/stores/course-add-store';
 import type { GetPlaceResponse, Place, Review } from '@/types/place';
 
@@ -107,6 +111,9 @@ export default function PlaceScreen() {
   const isAdding = useIsAddingCoursePlaces(Number(tripId));
   // 이 여행의 코스를 바꾸는 중(다른 화면의 담기·삭제·옮기기 포함)이면 담기를 막습니다.
   const isUpdating = useIsUpdatingCourse(Number(tripId));
+  const { mutate: createVote, isPending: isCreatingVote } = useCreateVote(
+    Number(tripId),
+  );
   // 칸이 없으면 undefined 입니다.
   const selectedPlaceIds = useCourseAddStore(state =>
     selectionId === undefined
@@ -180,6 +187,32 @@ export default function PlaceScreen() {
   ].filter(row => row.value !== null && row.value !== '');
   // 앱에 저장된 장소는 기본 정보를 그대로 보여 주므로, 서버 상세를 못 받았을 때는 따로 알립니다.
   const isDetailFailed = fetchedPlace === undefined && isPlaceError;
+
+  /**
+   * 투표 하단 창의 [투표 올리기]: 이 장소의 찬반 투표를 만들고 투표 화면으로 갑니다.
+   * 실패하면 안내만 띄우고(useCreateVote) 하단 창과 입력값은 그대로 둡니다.
+   */
+  function handleCreateVote({ title, description }: PlaceVoteInput) {
+    if (tripId === undefined || isCreatingVote) return;
+    createVote(
+      {
+        title,
+        vote_type: 'PROS_CONS',
+        ...(description !== '' && { description }),
+        place_id: Number(placeId),
+        allow_multiple: false,
+      },
+      {
+        onSuccess: () => {
+          setOpenSheet(null);
+          router.push({
+            pathname: '/trips/[tripId]/votes',
+            params: { tripId },
+          });
+        },
+      },
+    );
+  }
 
   /** 일차 고르기 창의 [담기]: 그 일차 저녁 끝에 바로 담습니다. */
   function handlePickDay(day: number) {
@@ -454,7 +487,8 @@ export default function PlaceScreen() {
         <PlaceVoteSheet
           placeName={place.place_name}
           detail={place.detail}
-          onSubmit={() => setOpenSheet(null)}
+          isSubmitting={isCreatingVote}
+          onSubmit={handleCreateVote}
           onClose={() => setOpenSheet(null)}
         />
       )}

@@ -1,4 +1,9 @@
-import type { GetVotesResponse, Vote } from '@/types/vote';
+import type {
+  CreateVoteRequest,
+  CreateVoteResponse,
+  GetVotesResponse,
+  Vote,
+} from '@/types/vote';
 
 /** 목 응답이 오기까지 기다리는 시간. 로딩 화면을 확인할 수 있게 조금 늦춥니다. */
 const MOCK_DELAY_MS = 500;
@@ -75,6 +80,41 @@ let mockVotes: Vote[] = [
 export function getMockVotes(): Promise<GetVotesResponse> {
   return new Promise(resolve =>
     setTimeout(() => resolve(structuredClone(mockVotes)), MOCK_DELAY_MS),
+  );
+}
+
+/** 목 투표 만들기. 찬반 투표를 7일 뒤 마감으로 목록 맨 앞에 더합니다. 장소는 함덕해수욕장으로 보여 줍니다. */
+export function createMockVote(
+  body: CreateVoteRequest,
+): Promise<CreateVoteResponse> {
+  const voteId = Math.max(0, ...mockVotes.map(vote => vote.vote_id)) + 1;
+  const now = new Date();
+  const endAt = new Date(now.getTime() + 7 * 86_400_000);
+  const toServerTime = (date: Date) =>
+    new Date(date.getTime() - date.getTimezoneOffset() * 60_000)
+      .toISOString()
+      .slice(0, 19);
+  mockVotes = [
+    {
+      vote_id: voteId,
+      vote_type: body.vote_type,
+      title: body.title,
+      description: body.description ?? null,
+      place: body.place_id === undefined ? null : HAMDEOK,
+      allow_multiple: false,
+      end_at: toServerTime(endAt),
+      is_ended: false,
+      participant_count: 0,
+      member_count: 4,
+      is_voted: false,
+      creator_nickname: '나',
+      created_at: toServerTime(now),
+      options: createProsCons(voteId, null, [0, 0]),
+    },
+    ...mockVotes,
+  ];
+  return new Promise(resolve =>
+    setTimeout(() => resolve(voteId), MOCK_DELAY_MS),
   );
 }
 
