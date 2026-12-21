@@ -1,5 +1,6 @@
 import {
   keepPreviousData,
+  useInfiniteQuery,
   useMutation,
   useQuery,
   useQueryClient,
@@ -17,6 +18,8 @@ import {
   getPlaces,
   getRegions,
   getTripPlaces,
+  SEARCH_PLACE_COUNT,
+  TRIP_PLACE_COUNT,
 } from '@/api/place';
 import { MOCK_PLACES } from '@/api/place.mock';
 import { useAuthStore } from '@/stores/auth-store';
@@ -28,13 +31,18 @@ import type {
 
 const PLACES_QUERY_KEY = ['place', 'list'];
 
-/** 검색어·카테고리로 장소를 찾습니다. 둘 다 비어 있으면 조회하지 않습니다. */
+/** 검색어·카테고리로 장소를 한 쪽씩 찾습니다. 둘 다 비어 있으면 조회하지 않습니다. */
 export function useSearchPlaces({ keyword, categoryId }: GetPlacesParams) {
   // 장소 조회는 로그인이 필요하므로, 로그아웃되면 다시 조회하지 않습니다.
   const isLoggedIn = useAuthStore(state => state.accessToken !== null);
-  return useQuery({
+  return useInfiniteQuery({
     queryKey: ['place', 'search', keyword, categoryId],
-    queryFn: ({ signal }) => getPlaces({ keyword, categoryId }, signal),
+    queryFn: ({ pageParam, signal }) =>
+      getPlaces({ keyword, categoryId }, pageParam, signal),
+    initialPageParam: 0,
+    // 서버가 다음 쪽이 있는지 알려 주지 않아, 꽉 채워 왔으면 더 있다고 봅니다.
+    getNextPageParam: (lastPage, _, lastPageParam) =>
+      lastPage.length === SEARCH_PLACE_COUNT ? lastPageParam + 1 : undefined,
     enabled: isLoggedIn && (keyword !== '' || categoryId !== null),
   });
 }
@@ -45,10 +53,14 @@ export function useTripPlaces(
   { keyword, categoryId }: GetTripPlacesParams,
 ) {
   const isLoggedIn = useAuthStore(state => state.accessToken !== null);
-  return useQuery({
+  return useInfiniteQuery({
     queryKey: ['place', 'trip', tripId, keyword, categoryId],
-    queryFn: ({ signal }) =>
-      getTripPlaces(tripId, { keyword, categoryId }, signal),
+    queryFn: ({ pageParam, signal }) =>
+      getTripPlaces(tripId, { keyword, categoryId }, pageParam, signal),
+    initialPageParam: 0,
+    getNextPageParam: (lastPage, _, lastPageParam) =>
+      lastPage.length === TRIP_PLACE_COUNT ? lastPageParam + 1 : undefined,
+    select: data => data.pages.flat(),
     enabled: isLoggedIn && Number.isInteger(tripId),
     // 검색어를 바꿔 다시 받는 동안 이전 목록을 그대로 보여 줍니다.
     placeholderData: keepPreviousData,

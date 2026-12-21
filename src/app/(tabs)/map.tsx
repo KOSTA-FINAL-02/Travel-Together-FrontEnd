@@ -56,10 +56,18 @@ export default function MapScreen() {
     PLACE_CATEGORIES.find(item => item.code === category)?.id ?? null;
   const categoryLabel =
     PLACE_CATEGORIES.find(item => item.code === category)?.label ?? null;
-  const { data, isPending, isError, refetch, isRefetching } = useSearchPlaces({
-    keyword: searchedKeyword,
-    categoryId,
-  });
+  const {
+    data,
+    isPending,
+    isError,
+    refetch,
+    isRefetching,
+    hasNextPage,
+    fetchNextPage,
+    isFetchingNextPage,
+    isFetchNextPageError,
+  } = useSearchPlaces({ keyword: searchedKeyword, categoryId });
+  const places = data?.pages.flat() ?? [];
 
   // 로그아웃되면 남은 검색 조건을 지웁니다. (조건이 남으면 로그인 없이 다시 조회하려 합니다)
   if (!isLoggedIn && (searchedKeyword !== '' || category !== null)) {
@@ -72,7 +80,7 @@ export default function MapScreen() {
   const isSheetOpen =
     isLoggedIn && (searchedKeyword !== '' || category !== null);
   const mapPlaces: MapPlace[] = isSheetOpen
-    ? (data ?? []).map(place => ({
+    ? places.map(place => ({
         id: String(place.place_id),
         latitude: place.y,
         longitude: place.x,
@@ -211,7 +219,7 @@ export default function MapScreen() {
             <View style={styles.center}>
               <ActivityIndicator color={Colors.main} />
             </View>
-          ) : isError ? (
+          ) : isError && data === undefined ? (
             <View style={styles.center}>
               <AppText style={styles.message}>
                 검색 결과를 불러오지 못했어요.
@@ -230,6 +238,28 @@ export default function MapScreen() {
               keyExtractor={place => place.id}
               extraData={highlightedId}
               contentContainerStyle={styles.listContent}
+              // 끝에 가까워지면 다음 쪽을 받습니다. 실패한 뒤에는 버튼으로만 다시 시도합니다.
+              onEndReachedThreshold={0.5}
+              onEndReached={() => {
+                if (
+                  hasNextPage &&
+                  !isFetchingNextPage &&
+                  !isFetchNextPageError
+                ) {
+                  void fetchNextPage();
+                }
+              }}
+              ListFooterComponent={
+                isFetchingNextPage ? (
+                  <ActivityIndicator color={Colors.main} />
+                ) : isFetchNextPageError ? (
+                  <Button
+                    title="더 불러오기"
+                    variant="secondary"
+                    onPress={() => void fetchNextPage()}
+                  />
+                ) : undefined
+              }
               ListEmptyComponent={
                 <AppText style={styles.message}>검색 결과가 없어요.</AppText>
               }
@@ -241,7 +271,7 @@ export default function MapScreen() {
                 })
               }
               renderItem={({ item, index }) => {
-                const place = data?.[index];
+                const place = places[index];
                 if (place === undefined) return null;
                 return (
                   <PlaceSearchItem

@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { TRIP_PLACE_COUNT } from '@/api/place';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { AddPlaceItem } from '@/components/course/add-place-item';
@@ -106,6 +107,11 @@ export default function CourseAddScreen() {
     isError: hasPlacesError,
     isFetching: isFetchingPlaces,
     refetch: refetchPlaces,
+    hasNextPage,
+    fetchNextPage,
+    isFetchingNextPage,
+    isFetchNextPageError,
+    isPlaceholderData,
   } = useTripPlaces(Number(tripId), {
     keyword: searchedKeyword,
     categoryId: getCategoryId(filter),
@@ -235,6 +241,8 @@ export default function CourseAddScreen() {
         <PlaceMap
           places={mapPlaces}
           routePlaces={routePlaces}
+          // 다음 쪽을 더 받을 때는 지도가 다시 축소되지 않게 그대로 둡니다.
+          fitToPlaces={places.length <= TRIP_PLACE_COUNT}
           // 위쪽은 검색창·칩이, 아래쪽은 펼친 바텀시트가 덮으므로 마커가 그 밑에 깔리지 않게 띄웁니다.
           topInset={SEARCH_AREA_HEIGHT}
           bottomInset={sheetHeight}
@@ -291,6 +299,30 @@ export default function CourseAddScreen() {
           // 고른 장소·담긴 일차는 data 밖의 값이라 바뀌면 다시 그리도록 알려 줍니다.
           extraData={[selectedPlaceIds, courses]}
           contentContainerStyle={styles.listContent}
+          // 끝에 가까워지면 다음 쪽을 받습니다. 실패한 뒤에는 버튼으로만 다시 시도합니다.
+          onEndReachedThreshold={0.5}
+          onEndReached={() => {
+            // 검색어를 바꿔 이전 목록을 보여 주는 동안에는 받지 않습니다.
+            if (
+              hasNextPage &&
+              !isPlaceholderData &&
+              !isFetchingNextPage &&
+              !isFetchNextPageError
+            ) {
+              void fetchNextPage();
+            }
+          }}
+          ListFooterComponent={
+            isFetchingNextPage ? (
+              <ActivityIndicator color={Colors.blue} />
+            ) : isFetchNextPageError ? (
+              <Button
+                title="더 불러오기"
+                variant="secondary"
+                onPress={() => void fetchNextPage()}
+              />
+            ) : undefined
+          }
           ListEmptyComponent={
             isPlacesPending && !hasPlacesError ? (
               <ActivityIndicator color={Colors.blue} />
