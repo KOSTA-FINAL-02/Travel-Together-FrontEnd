@@ -11,6 +11,7 @@ import { reorderItems } from 'react-native-reorderable-list';
 import { ApiError } from '@/api/client';
 import {
   addCoursePlaces,
+  createCoursePlan,
   deleteCoursePlace,
   getCourses,
   moveCoursePlace,
@@ -21,6 +22,7 @@ import type {
   Course,
   CoursePlace,
   CourseSection,
+  CreateCoursePlanRequest,
   GetCoursesResponse,
 } from '@/types/course';
 
@@ -175,6 +177,90 @@ export function useAddCoursePlaces(tripId: number) {
       });
     },
   });
+}
+
+/**
+ * AI 비서가 제안한 일정을 코스에 등록합니다. 메시지마다 따로 진행 상태를 가집니다.
+ * onRegistered, onUnconfirmed 는 화면을 벗어나도 불립니다.
+ */
+export function useCreateCoursePlan(
+  tripId: number,
+  messageId: string,
+  onRegistered: () => void,
+  onUnconfirmed: () => void,
+) {
+  const queryClient = useQueryClient();
+  const mutationKey = [...getCourseWriteMutationKey(tripId), 'plan', messageId];
+  const { mutate } = useMutation({
+    mutationKey,
+    networkMode: COURSE_WRITE_NETWORK_MODE,
+    mutationFn: (body: CreateCoursePlanRequest) =>
+      createCoursePlan(tripId, body),
+    onSuccess: courses => {
+      courses.forEach(course =>
+        putCourseByVersion(queryClient, tripId, course),
+      );
+      onRegistered();
+    },
+    onError: error => {
+      if (
+        error instanceof ApiError &&
+        error.code === ErrorCode.COURSE_PLACE_LIMIT_EXCEEDED
+      ) {
+        Alert.alert(
+          '일정이 가득 찼어요',
+          `하루에 ${MAX_PLACES_PER_DAY}곳까지 담을 수 있어요.`,
+        );
+        return;
+      }
+      if (
+        error instanceof ApiError &&
+        error.code === ErrorCode.COURSE_PLAN_OUTDATED
+      ) {
+        Alert.alert(
+          '여행 정보가 바뀌었어요',
+          '여행 날짜나 지역이 달라져 등록하지 않았어요. 일정을 다시 요청해 주세요.',
+        );
+        return;
+      }
+      // 4xx 는 서버가 담지 않았다고 답한 것입니다. 시간 초과·연결 끊김·5xx 는 담겼는지 알 수 없습니다.
+      const isRejected =
+        error instanceof ApiError && error.code >= 40000 && error.code < 50000;
+      if (isRejected) {
+        alertCourseWriteFailed(
+          error,
+          '코스에 등록하지 못했어요',
+          'AI 추천 일정',
+        );
+        return;
+      }
+      onUnconfirmed();
+      Alert.alert(
+        '등록됐는지 확인하지 못했어요',
+        'AI 추천 일정\n코스를 확인한 뒤 다시 시도해 주세요.',
+      );
+      // 코스를 다시 받을 때까지 등록 중으로 두어, 옛 목록을 보고 또 보내지 않게 합니다.
+      return queryClient.invalidateQueries({
+        queryKey: getCoursesQueryKey(tripId),
+      });
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({
+        queryKey: getCoursesQueryKey(tripId),
+      });
+      // 서버는 일차에 담은 장소를 북마크에도 넣습니다.
+      void queryClient.invalidateQueries({
+        queryKey: ['place', 'bookmark', tripId],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ['place', 'trip', tripId],
+      });
+    },
+  });
+  // 화면을 다시 열어도 등록 중인지 알 수 있어야 두 번 등록하지 않습니다.
+  const isRegistering = useIsMutating({ mutationKey }) > 0;
+
+  return { register: mutate, isRegistering };
 }
 
 /** 삭제 요청 값. day·placeName 은 실패 안내에만 씁니다. */

@@ -73,3 +73,19 @@ export type MoveCoursePlaceRequest = {
 
 /** 장소를 옮긴 그 일차. 서버가 구간마다 position 을 다시 매깁니다. */
 export type MoveCoursePlaceResponse = Course;
+
+/**
+ * POST /api/v1/trips/{tripId}/courses/places
+ * 여러 일차에 구간을 정해 한 번에 추가합니다. 하나라도 실패하면 전부 취소합니다.
+ */
+export type CreateCoursePlanRequest = {
+  days: {
+    course_id: number;
+    /** 카드에서 보여 준 날짜. 서버의 지금 날짜와 다르면 등록하지 않습니다. */
+    date: string | null;
+    places: { place_id: number; section: CourseSection }[];
+  }[];
+};
+
+/** 장소가 추가된 일차들 */
+export type CreateCoursePlanResponse = Course[];
