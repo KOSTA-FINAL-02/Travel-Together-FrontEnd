@@ -127,11 +127,7 @@ export default function TripDetailScreen() {
         onPress: () =>
           leaveTrip(undefined, {
             // 이 여행 화면은 더 볼 수 없으므로 내 여행 목록이 있는 홈으로 돌아갑니다.
-            onSuccess: () => {
-              router.replace('/');
-              // 화면을 벗어난 뒤에 이 여행의 상세·가능한 날짜 캐시를 지웁니다.
-              clearTripCache();
-            },
+            onSuccess: () => router.replace('/'),
             onError: error =>
               Alert.alert('나가지 못했어요', getMemberErrorMessage(error)),
           }),
@@ -151,11 +147,7 @@ export default function TripDetailScreen() {
           style: 'destructive',
           onPress: () =>
             deleteTrip(undefined, {
-              onSuccess: () => {
-                router.replace('/');
-                // 화면을 벗어난 뒤에 이 여행의 캐시를 지웁니다.
-                clearTripCache();
-              },
+              onSuccess: () => router.replace('/'),
               onError: error =>
                 Alert.alert('삭제하지 못했어요', getDeleteErrorMessage(error)),
             }),

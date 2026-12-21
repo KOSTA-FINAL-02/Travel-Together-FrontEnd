@@ -1,4 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query';
 
 import { ApiError } from '@/api/client';
 import { ErrorCode } from '@/api/error-code';
@@ -102,7 +107,11 @@ export function useLeaveTrip(tripId: string) {
         if (!isAlreadyLeft) throw error;
       }
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: TRIP_LIST_KEY }),
+    // 화면을 닫아도 실행되도록, 캐시 정리는 호출하는 쪽이 아니라 여기서 겁니다.
+    onSuccess: () => {
+      clearTripCacheWhenClosed(queryClient, tripId);
+      return queryClient.invalidateQueries({ queryKey: TRIP_LIST_KEY });
+    },
     onError: () =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: TRIP_LIST_KEY }),
@@ -138,7 +147,11 @@ export function useDeleteTrip(tripId: string) {
         if (!isDeleted) throw error;
       }
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: TRIP_LIST_KEY }),
+    // 화면을 닫아도 실행되도록, 캐시 정리는 호출하는 쪽이 아니라 여기서 겁니다.
+    onSuccess: () => {
+      clearTripCacheWhenClosed(queryClient, tripId);
+      return queryClient.invalidateQueries({ queryKey: TRIP_LIST_KEY });
+    },
     onError: () =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: TRIP_LIST_KEY }),
@@ -148,16 +161,43 @@ export function useDeleteTrip(tripId: string) {
 }
 
 /**
- * 나갔거나 삭제한 여행의 정보(상세·가능한 날짜)를 캐시에서 지웁니다.
- * 그 여행 화면을 벗어난 뒤에 부릅니다. 화면이 열려 있는 동안 지우면 다시 받으려다 실패합니다.
+ * 나갔거나 삭제한 여행의 정보(상세·가능한 날짜·비서 대화)를 캐시에서 지웁니다.
+ * 열려 있는 화면의 캐시를 지우면 다시 받으려다 실패하므로, 보는 화면이 있으면 모두 닫힌 뒤에 지웁니다.
  */
+function clearTripCacheWhenClosed(queryClient: QueryClient, tripId: string) {
+  const queryCache = queryClient.getQueryCache();
+  const isOpen = () =>
+    queryCache
+      .findAll({ queryKey: ['trip', tripId] })
+      .some(query => query.getObserversCount() > 0);
+  const clear = () => {
+    queryClient.removeQueries({ queryKey: ['trip', tripId] });
+    clearAssistantCache(queryClient, Number(tripId));
+    void queryClient.invalidateQueries({ queryKey: TRIP_LIST_KEY });
+  };
+
+  if (!isOpen()) {
+    clear();
+    return;
+  }
+  let isCleared = false;
+  const unsubscribe = queryCache.subscribe(event => {
+    if (event.type !== 'observerRemoved') return;
+    // 화면이 바뀌며 잠깐 비는 경우를 거르려고, 한 박자 뒤에 다시 확인합니다.
+    setTimeout(() => {
+      if (isCleared || isOpen()) return;
+      isCleared = true;
+      unsubscribe();
+      clear();
+    }, 0);
+  });
+}
+
 export function useClearTripCache(tripId: string) {
   const queryClient = useQueryClient();
 
   return function clearTripCache() {
-    queryClient.removeQueries({ queryKey: ['trip', tripId] });
-    clearAssistantCache(queryClient, Number(tripId));
-    void queryClient.invalidateQueries({ queryKey: TRIP_LIST_KEY });
+    clearTripCacheWhenClosed(queryClient, tripId);
   };
 }
 
