@@ -17,7 +17,11 @@ import { Button } from '@/components/button';
 import { MessageInput } from '@/components/chat/message-input';
 import { MessageItem } from '@/components/chat/message-item';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
-import { useMessages } from '@/hooks/use-chat';
+import {
+  useMessages,
+  useMessageSubscription,
+  useSendMessage,
+} from '@/hooks/use-chat';
 import { useAuthStore } from '@/stores/auth-store';
 import type { ChatMessage } from '@/types/chat';
 
@@ -41,6 +45,8 @@ export default function ChatScreen() {
     isFetchNextPageError,
     fetchNextPage,
   } = useMessages(Number(tripId));
+  useMessageSubscription(Number(tripId));
+  const sendMessage = useSendMessage(Number(tripId));
   // 최신 것부터 오래된 순입니다. 목록을 뒤집어(inverted) 그려서 최신 메시지가 맨 아래에 옵니다.
   // SYSTEM 메시지는 보여 줄 모양이 정해지기 전까지 건너뜁니다.
   const messages = (data ?? []).filter(
@@ -69,8 +75,12 @@ export default function ChatScreen() {
     void fetchNextPage();
   };
 
-  // TODO: 실시간 보내기(#44)에서 STOMP 로 보냅니다. 그 전에는 아무 일도 하지 않습니다.
-  const handleSubmit = () => {};
+  // 보낸 메시지는 구독으로 돌아와 맨 아래에 붙으므로, 보냈으면 맨 아래로 내립니다.
+  const handleSubmit = (text: string) => {
+    const isSent = sendMessage(text);
+    if (isSent) listRef.current?.scrollToOffset({ offset: 0 });
+    return isSent;
+  };
 
   // 뒤집힌 목록의 Footer 라서 화면 위쪽에 보입니다.
   const renderLoadMore = () => {

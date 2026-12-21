@@ -18,3 +18,8 @@ export type ChatMessage = {
 
 /** 오래된 것부터 최신 순입니다. */
 export type GetMessagesResponse = ChatMessage[];
+
+/** 메시지 보내기. content 는 1~1000자입니다. */
+export type CreateMessageRequest = {
+  content: string;
+};

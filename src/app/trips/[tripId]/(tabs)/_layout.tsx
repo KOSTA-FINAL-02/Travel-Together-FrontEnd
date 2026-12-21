@@ -5,6 +5,7 @@ import { Pressable, StyleSheet } from 'react-native';
 import { AppText } from '@/components/app-text';
 import { TopTabButton } from '@/components/top-tab-button';
 import { Colors, FontSize } from '@/constants/theme';
+import { useRemovedFromTrip, useSocketConnection } from '@/hooks/use-socket';
 import { useTrip } from '@/hooks/use-trip';
 
 const TABS = [
@@ -17,6 +18,10 @@ const TABS = [
 export default function TripTabsLayout() {
   const { tripId } = useLocalSearchParams<{ tripId: string }>();
   const { data: trip } = useTrip(tripId);
+  // 여행방에 있는 동안 실시간 기능(채팅 등)에 쓰는 웹소켓 연결을 유지합니다.
+  useSocketConnection();
+  // 이 여행에서 나갔거나 강퇴되면 알리고 홈으로 돌아갑니다.
+  useRemovedFromTrip(tripId);
 
   return (
     <>

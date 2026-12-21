@@ -15,6 +15,8 @@ export const ErrorCode = {
   HOST_CANNOT_LEAVE: 40301,
   /** 방장만 구성원을 내보낼 수 있음 */
   GUEST_CANNOT_KICK: 40302,
+  /** 여행에서 나갔거나 강퇴됨. 웹소켓 에러 큐로 data.trip_id 와 함께 옵니다. */
+  REMOVED_FROM_TRIP: 40304,
   /** 여행에 참여 중인 구성원이 아님(이미 나갔거나 내보내짐) */
   TRIP_MEMBER_NOT_FOUND: 40404,
   /** 장소가 없음 */

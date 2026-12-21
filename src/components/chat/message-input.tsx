@@ -13,7 +13,8 @@ import {
 const PLACEHOLDER = '메시지를 입력해주세요';
 
 type MessageInputProps = {
-  onSubmit: (text: string) => void;
+  /** 보냈으면 true 를 돌려줍니다. false 면 입력한 내용을 지우지 않고 남겨 둡니다. */
+  onSubmit: (text: string) => boolean;
 };
 
 export function MessageInput({ onSubmit }: MessageInputProps) {
@@ -22,8 +23,7 @@ export function MessageInput({ onSubmit }: MessageInputProps) {
 
   const handleSubmit = () => {
     if (!canSubmit) return;
-    onSubmit(text.trim());
-    setText('');
+    if (onSubmit(text.trim())) setText('');
   };
 
   return (
