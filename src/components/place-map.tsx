@@ -31,6 +31,13 @@ export type MapLocation = {
   longitude: number;
 };
 
+/** 지도를 특정 마커로 옮기는 요청 */
+export type MapFocus = {
+  id: string;
+  /** 마커가 지도 가운데보다 위에 오게 할 거리(px). 아래를 덮는 요소가 있을 때 씁니다. */
+  offsetY: number;
+};
+
 /** 지도에 그릴 장소 하나(일반 마커) */
 export type MapPlace = {
   /** 마커를 눌렀을 때 돌려받는 값. 새로 추가한 장소도 겹치지 않게 문자열입니다. (두 층을 통틀어 겹치면 안 됩니다) */
@@ -71,9 +78,8 @@ type PlaceMapProps = {
   myLocation?: MapLocation | null;
   /** 값이 바뀔 때마다 지도를 내 위치로 옮깁니다. (내 위치 버튼) */
   recenterKey?: number;
-  /** 이 장소의 마커로 지도를 옮깁니다. 같은 장소를 다시 옮기려면 focusKey 도 바꿉니다. */
-  focusedId?: string | null;
-  focusKey?: number;
+  /** 새 객체를 넘길 때마다 그 장소의 마커로 지도를 옮깁니다. */
+  focus?: MapFocus | null;
   /** 고른 장소들의 id. 그 마커만 노란색으로 그립니다. 바뀌어도 지도 위치는 그대로입니다. */
   selectedIds?: string[];
   onMarkerPress?: (placeId: string) => void;
@@ -92,8 +98,7 @@ export function PlaceMap({
   bottomInset = MAP_EDGE_PADDING,
   myLocation = null,
   recenterKey = 0,
-  focusedId = null,
-  focusKey = 0,
+  focus = null,
   selectedIds = NO_SELECTED_IDS,
   onMarkerPress,
 }: PlaceMapProps) {
@@ -140,11 +145,11 @@ export function PlaceMap({
 
   // 목록에서 장소를 고르면 그 마커로 옮깁니다.
   useEffect(() => {
-    if (!isReady || focusedId === null) return;
+    if (!isReady || focus === null) return;
     webViewRef.current?.injectJavaScript(
-      `window.focusPlace(${JSON.stringify(focusedId)}); true;`,
+      `window.focusPlace(${JSON.stringify(focus.id)}, ${focus.offsetY}); true;`,
     );
-  }, [isReady, focusedId, focusKey]);
+  }, [isReady, focus]);
 
   // 고른 마커가 바뀌면 색만 바꾸라고 명령합니다. 다시 그리지 않아 지도가 움직이지 않습니다.
   // (지도 쪽이 고른 값을 기억하므로 places 가 바뀌어 다시 그려도 유지됩니다)

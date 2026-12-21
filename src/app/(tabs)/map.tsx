@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { LocateFixed } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import {
@@ -14,14 +15,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
-import { type MapPlace, PlaceMap } from '@/components/place-map';
+import { type MapFocus, type MapPlace, PlaceMap } from '@/components/place-map';
 import {
   type PlaceCategoryFilter,
   PlaceCategoryChips,
 } from '@/components/place-category-chips';
 import { PlaceSearchBar } from '@/components/place/place-search-bar';
 import { PlaceSearchItem } from '@/components/place/place-search-item';
-import { PlaceSearchSheet } from '@/components/place-search-sheet';
+import { PEEK_HEIGHT, PlaceSearchSheet } from '@/components/place-search-sheet';
 import { PLACE_CATEGORIES } from '@/constants/place-category';
 import { Colors, FontSize, Radius, Shadow, Spacing } from '@/constants/theme';
 import { useRequireLogin } from '@/hooks/use-login-guard';
@@ -31,6 +32,8 @@ import { useAuthStore } from '@/stores/auth-store';
 
 /** 펼친 바텀시트의 높이(화면 높이 대비) */
 const SHEET_HEIGHT_RATIO = 0.35;
+/** 검색창 줄 + 카테고리 칩 줄의 높이 */
+const SEARCH_AREA_HEIGHT = 48 + 40;
 
 export default function MapScreen() {
   const insets = useSafeAreaInsets();
@@ -47,7 +50,7 @@ export default function MapScreen() {
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
   // 값이 바뀔 때마다 지도가 움직입니다. (같은 장소를 다시 눌러도 움직이도록)
   const [recenterKey, setRecenterKey] = useState(0);
-  const [focusKey, setFocusKey] = useState(0);
+  const [focus, setFocus] = useState<MapFocus | null>(null);
   const listRef = useRef<FlatList<MapPlace>>(null);
   const categoryId =
     PLACE_CATEGORIES.find(item => item.code === category)?.id ?? null;
@@ -96,15 +99,14 @@ export default function MapScreen() {
     });
   }
 
-  /** 목록에서 장소를 고르면 시트를 접어 지도에서 위치를 보여줍니다. */
-  function handlePressListItem(placeId: string) {
-    handleSelectPlace(placeId);
-    setIsSheetExpanded(false);
-  }
-
+  /** 장소를 고르면 검색창과 시트 사이의 보이는 영역 가운데로 지도를 옮깁니다. */
   function handleSelectPlace(placeId: string) {
     setHighlightedId(placeId);
-    setFocusKey(key => key + 1);
+    const coveredTop = searchTop + SEARCH_AREA_HEIGHT;
+    const coveredBottom = isSheetExpanded
+      ? sheetHeight
+      : PEEK_HEIGHT + insets.bottom;
+    setFocus({ id: placeId, offsetY: (coveredBottom - coveredTop) / 2 });
     const index = mapPlaces.findIndex(place => place.id === placeId);
     if (index >= 0) {
       listRef.current?.scrollToIndex({ index, animated: true });
@@ -141,8 +143,7 @@ export default function MapScreen() {
         myLocation={location}
         recenterKey={recenterKey}
         selectedIds={highlightedId === null ? undefined : [highlightedId]}
-        focusedId={highlightedId}
-        focusKey={focusKey}
+        focus={focus}
         onMarkerPress={handleSelectPlace}
       />
 
@@ -248,7 +249,13 @@ export default function MapScreen() {
                     detail={place.detail}
                     address={place.address}
                     isHighlighted={item.id === highlightedId}
-                    onPress={() => handlePressListItem(item.id)}
+                    onPress={() =>
+                      router.push({
+                        pathname: '/places/[placeId]',
+                        params: { placeId: item.id },
+                      })
+                    }
+                    onPressMap={() => handleSelectPlace(item.id)}
                   />
                 );
               }}
