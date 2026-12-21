@@ -212,6 +212,16 @@ export function useCreateCoursePlan(
         );
         return;
       }
+      if (
+        error instanceof ApiError &&
+        error.code === ErrorCode.COURSE_PLAN_OUTDATED
+      ) {
+        Alert.alert(
+          '여행 정보가 바뀌었어요',
+          '여행 날짜나 지역이 달라져 등록하지 않았어요. 일정을 다시 요청해 주세요.',
+        );
+        return;
+      }
       alertCourseWriteFailed(error, '코스에 등록하지 못했어요', 'AI 추천 일정');
     },
     onSettled: () => {

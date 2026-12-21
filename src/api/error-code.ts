@@ -34,4 +34,6 @@ export const ErrorCode = {
   ALREADY_BOOKMARKED_PLACE: 40903,
   /** 마감된 투표에는 투표할 수 없음 */
   VOTE_ENDED: 40904,
+  /** AI 일정 카드를 만든 뒤 여행 날짜나 지역이 바뀜 */
+  COURSE_PLAN_OUTDATED: 40906,
 } as const;

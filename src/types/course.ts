@@ -81,6 +81,8 @@ export type MoveCoursePlaceResponse = Course;
 export type CreateCoursePlanRequest = {
   days: {
     course_id: number;
+    /** 카드에서 보여 준 날짜. 서버의 지금 날짜와 다르면 등록하지 않습니다. */
+    date: string | null;
     places: { place_id: number; section: CourseSection }[];
   }[];
 };

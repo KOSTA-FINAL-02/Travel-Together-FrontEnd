@@ -62,6 +62,7 @@ export function CoursePlanCard({
     register({
       days: plan.days.map(day => ({
         course_id: day.course_id,
+        date: day.date,
         places: day.places.map(({ place_id, section }) => ({
           place_id,
           section,
