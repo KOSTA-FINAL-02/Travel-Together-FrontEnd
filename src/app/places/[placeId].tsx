@@ -272,17 +272,14 @@ export default function PlaceScreen() {
             )}
           </View>
 
-          {place.image_url !== null ? (
+          {/* 사진이 없으면(빈 문자열 포함) 영역을 아예 두지 않습니다. */}
+          {place.image_url ? (
             <Image
               accessibilityLabel={`${place.place_name} 사진`}
               source={{ uri: place.image_url }}
               style={styles.photo}
             />
-          ) : (
-            <View style={[styles.photo, styles.photoEmpty]}>
-              <AppText style={styles.photoLabel}>사진</AppText>
-            </View>
-          )}
+          ) : null}
 
           <View>
             <View style={styles.reviewHeader}>
@@ -509,8 +506,6 @@ const styles = StyleSheet.create({
     borderRadius: Radius.card,
     backgroundColor: Colors.imagePlaceholder,
   },
-  photoEmpty: { alignItems: 'center', justifyContent: 'center' },
-  photoLabel: { fontSize: FontSize.body, color: Colors.black },
   reviewHeader: {
     flexDirection: 'row',
     alignItems: 'center',
