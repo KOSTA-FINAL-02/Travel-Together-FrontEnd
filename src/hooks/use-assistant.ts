@@ -15,12 +15,14 @@ import type {
   CoursePlan,
   CreateAssistantMessageRequest,
   CreateAssistantMessageResponse,
+  RecommendedPlace,
 } from '@/types/assistant';
 
 function createMessage(
   content: string,
   isMine: boolean,
   coursePlan?: CoursePlan,
+  recommendedPlaces?: RecommendedPlace[],
 ): AssistantMessage {
   const now = new Date();
   return {
@@ -29,6 +31,7 @@ function createMessage(
     content,
     sentAt: formatTime(now),
     coursePlan,
+    recommendedPlaces,
   };
 }
 
@@ -85,6 +88,7 @@ export function useAssistantChat(tripId: number) {
           content: message.content,
           sentAt: formatTime(new Date(message.created_at)),
           coursePlan: message.course_plan ?? undefined,
+          recommendedPlaces: message.recommended_places ?? undefined,
         }))
         .reverse();
     },
@@ -122,6 +126,7 @@ export function useAssistantChat(tripId: number) {
         answer.content,
         false,
         answer.course_plan ?? undefined,
+        answer.recommended_places ?? undefined,
       );
       queryClient.setQueryData<AssistantMessage[]>(
         getChatKey(),
