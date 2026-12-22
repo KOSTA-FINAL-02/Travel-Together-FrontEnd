@@ -4,6 +4,8 @@ import {
   useQueryClient,
   type QueryClient,
 } from '@tanstack/react-query';
+import { useFocusEffect, usePathname } from 'expo-router';
+import { useCallback, useEffect } from 'react';
 
 import { ApiError } from '@/api/client';
 import { ErrorCode } from '@/api/error-code';
@@ -34,6 +36,64 @@ export function useTrips() {
     queryKey: TRIP_LIST_KEY,
     queryFn: ({ signal }) => getTrips(signal),
   });
+}
+
+/*
+ * 여행 정보는 서버가 바뀌었다고 알려 주지 않습니다. 그래서 다른 구성원이 이름·날짜를 바꿔도
+ * 이 기기는 스스로 다시 받기 전까지 옛 값을 보여 줍니다. 전역 staleTime(60초)은 "다시 받아도 되는 상태"일 뿐이고,
+ * 하단 탭과 여행방 탭은 한 번 열리면 닫히지 않아 "화면이 새로 열릴 때 다시 받기"도 일어나지 않습니다.
+ * 아래 훅들은 화면이 다시 보일 때마다 신선도와 관계없이 다시 받습니다(방금 다른 구성원이 바꿨을 수 있음).
+ * 이미 받는 중이면 새로 보내지 않고 그 조회를 씁니다(화면이 열리며 시작한 첫 조회와 겹쳐도 한 번).
+ */
+
+/** 이 화면이 보일 때마다 내 여행 목록을 다시 받습니다. (홈 여행 카드·여행 탭·마이페이지) */
+export function useRefreshTripsOnFocus() {
+  const queryClient = useQueryClient();
+
+  useFocusEffect(
+    useCallback(() => {
+      void queryClient.invalidateQueries(
+        { queryKey: TRIP_LIST_KEY },
+        { cancelRefetch: false },
+      );
+    }, [queryClient]),
+  );
+}
+
+/** 이 여행의 정보와 구성원 가능한 날짜를 다시 받습니다. 받는 중인 조회가 있으면 그것을 씁니다. */
+function refreshTrip(queryClient: QueryClient, tripId: string) {
+  // ['trip', tripId] 로 시작하는 쿼리(여행 정보, 가능한 날짜)를 함께 다시 받습니다. 보고 있는 화면의 쿼리만 다시 요청됩니다.
+  return queryClient.invalidateQueries(
+    { queryKey: ['trip', tripId] },
+    { cancelRefetch: false },
+  );
+}
+
+/** 이 화면이 보일 때마다 이 여행의 정보(이름·날짜·구성원)와 가능한 날짜를 다시 받습니다. (날짜 화면) */
+export function useRefreshTripOnFocus(tripId: string) {
+  const queryClient = useQueryClient();
+
+  useFocusEffect(
+    useCallback(() => {
+      void refreshTrip(queryClient, tripId);
+    }, [queryClient, tripId]),
+  );
+}
+
+/**
+ * 여행방이 열려 있는 동안 보이는 화면이 바뀔 때마다(여행방 탭 이동, 날짜·장소 상세 등에서 돌아옴)
+ * 이 여행의 정보를 다시 받습니다. 여행방 레이아웃에서 부릅니다.
+ * 여행방 탭은 직접 만든 탭(expo-router/ui)이라 탭마다의 포커스 대신 지금 화면 주소가 바뀌는 것으로 알아챕니다.
+ * 상단 여행 이름은 모든 탭에 보이므로 탭 화면마다 두지 않고 여기서 한 번에 맞춥니다.
+ */
+export function useRefreshTripOnScreenChange(tripId: string) {
+  const queryClient = useQueryClient();
+  const pathname = usePathname();
+
+  // pathname 은 값을 쓰지 않고 "화면이 바뀌었다"는 계기로만 의존값에 둡니다.
+  useEffect(() => {
+    void refreshTrip(queryClient, tripId);
+  }, [pathname, queryClient, tripId]);
 }
 
 export function useCreateTrip() {

@@ -12,7 +12,7 @@ import {
 } from '@/components/trip/trip-schedule';
 import { UpcomingTripCard } from '@/components/trip/upcoming-trip-card';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
-import { useTrips } from '@/hooks/use-trip';
+import { useRefreshTripsOnFocus, useTrips } from '@/hooks/use-trip';
 import { useAuthStore } from '@/stores/auth-store';
 import type { TripListItem } from '@/types/trip';
 
@@ -41,6 +41,8 @@ export function HomeTripList() {
   const nickname = useAuthStore(state => state.nickname);
   const insets = useSafeAreaInsets();
   const { data, isPending, isError, error, refetch, isRefetching } = useTrips();
+  // 홈 탭은 닫히지 않으므로, 다시 보일 때마다 받아 다른 구성원이 바꾼 여행 이름·날짜를 맞춥니다.
+  useRefreshTripsOnFocus();
 
   if (isPending) {
     return (

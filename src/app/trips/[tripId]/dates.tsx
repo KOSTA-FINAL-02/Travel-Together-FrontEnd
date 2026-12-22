@@ -13,6 +13,7 @@ import { DateCandidateSection } from '@/components/trip/date-candidate-section';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 import {
   useAvailableDates,
+  useRefreshTripOnFocus,
   useTrip,
   useUpdateAvailableDates,
 } from '@/hooks/use-trip';
@@ -56,8 +57,12 @@ export default function DatesScreen() {
     refetch: refetchTrip,
     isRefetching: isRefetchingTrip,
   } = useTrip(tripId);
+  // 들어올 때마다 여행 정보와 구성원들의 가능한 날짜를 다시 받습니다(다른 구성원이 방금 골랐을 수 있음).
+  useRefreshTripOnFocus(tripId);
   // 아직 고르지 않았으면 서버에 저장된 내 날짜를 보여줍니다.
   const [editedDates, setEditedDates] = useState<string[] | null>(null);
+  // 방장이 내 날짜를 저장한 뒤 화면에 남아 있을 때 보여 주는 안내
+  const [isSavedNoticeVisible, setIsSavedNoticeVisible] = useState(false);
 
   if (isPending) {
     return (
@@ -85,18 +90,11 @@ export default function DatesScreen() {
   const selectedDates = editedDates ?? savedDates;
 
   const handleToggle = (date: string) => {
+    setIsSavedNoticeVisible(false);
     setEditedDates(
       selectedDates.includes(date)
         ? selectedDates.filter(item => item !== date)
         : [...selectedDates, date],
-    );
-  };
-
-  const handleSubmit = () => {
-    if (update.isPending) return;
-    update.mutate(
-      { dates: [...selectedDates].sort() },
-      { onSuccess: () => router.back() },
     );
   };
 
@@ -105,6 +103,26 @@ export default function DatesScreen() {
     trip?.trip_members.some(
       member => member.member_id === memberId && member.role === 'HOST',
     ) ?? false;
+
+  const handleSubmit = () => {
+    if (update.isPending) return;
+    update.mutate(
+      { dates: [...selectedDates].sort() },
+      {
+        // 저장이 끝나면 가능한 날짜를 다시 받은 뒤입니다(useUpdateAvailableDates).
+        // 방장은 화면에 남겨, 방금 저장한 날짜가 반영된 후보로 바로 여행 날짜를 정할 수 있게 합니다.
+        // 구성원은 날짜를 정하지 않으므로 지금처럼 돌아갑니다.
+        onSuccess: () => {
+          if (!isHost) {
+            router.back();
+            return;
+          }
+          setEditedDates(null);
+          setIsSavedNoticeVisible(true);
+        },
+      },
+    );
+  };
 
   // 저장한 날짜가 있으면 모두 지우는 것도 저장할 수 있습니다.
   const canSubmit =
@@ -148,6 +166,11 @@ export default function DatesScreen() {
         ) : null}
       </ScrollView>
 
+      {isSavedNoticeVisible ? (
+        <AppText accessibilityRole="alert" style={styles.saved}>
+          내 날짜를 저장했어요.
+        </AppText>
+      ) : null}
       {update.error ? (
         <AppText accessibilityRole="alert" style={styles.error}>
           {update.error.message}
@@ -179,6 +202,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.md,
     fontSize: FontSize.body,
     color: Colors.errorText,
+  },
+  saved: {
+    paddingHorizontal: Spacing.md,
+    fontSize: FontSize.body,
+    color: Colors.textSecondary,
   },
   actions: { padding: Spacing.md },
   tripError: { gap: Spacing.sm },
