@@ -5,6 +5,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
+import { useCallback, useRef } from 'react';
 import { Alert } from 'react-native';
 import { reorderItems } from 'react-native-reorderable-list';
 
@@ -468,7 +469,7 @@ export function isCoursePlaceNotFound(error: unknown) {
 /**
  * 받은 일차 하나를 캐시에 넣습니다. 가진 것보다 version 이 클 때만 바꿉니다.
  * 응답끼리, 또는 응답과 다시 조회가 뒤바뀌어 도착해도 옛 일차가 새 일차를 덮지 않습니다.
- * (실시간 공동 편집에서 웹소켓으로 받은 일차도 이 함수로 넣습니다)
+ * (웹소켓 메시지는 내용을 쓰지 않고 다시 받기 신호로만 씁니다. useQueuedCoursesRefresh)
  */
 function putCourseByVersion(
   queryClient: QueryClient,
@@ -488,94 +489,52 @@ function putCourseByVersion(
 }
 
 /**
- * 코스를 지금 시점 이후의 새 조회로 다시 받습니다(놓친 변경 따라잡기, 여행 날짜 수정 뒤).
- * 진행 중인 조회가 있으면 취소하고 새로 보냅니다. 그 조회는 이 시점 전에 옛 목록을 읽었을 수 있어
- * 재사용하면 그 사이의 변경(끊긴 동안의 변경, 방금 받은 메시지)이 빠지기 때문입니다.
+ * 진행 중인 코스 조회가 있으면 끝나기를 기다립니다(성공·실패와 관계없이).
+ * 그 조회는 지금 시점 전에 시작해 옛 목록을 읽었을 수 있습니다.
+ * TanStack 은 데이터가 없을 때(첫 조회) 진행 중 조회를 취소하지 않고 재사용하므로, 취소 대신 기다립니다.
  */
-export function refreshCourses(queryClient: QueryClient, tripId: number) {
-  return queryClient.invalidateQueries({
-    queryKey: getCoursesQueryKey(tripId),
-  });
+async function waitForCoursesFetch(queryClient: QueryClient, tripId: number) {
+  const queryKey = getCoursesQueryKey(tripId);
+  if (queryClient.getQueryState(queryKey)?.fetchStatus !== 'fetching') return;
+  // cancelRefetch: false 는 진행 중인 조회를 그대로 기다립니다. 실패는 그 조회의 상태로 남습니다.
+  await queryClient.refetchQueries({ queryKey }, { cancelRefetch: false });
 }
 
 /**
- * 웹소켓으로 받은 일차 하나를 캐시에 넣습니다(다른 멤버의 담기·삭제·옮기기·날짜 수정, 내 동작도 같이 옴).
- * - 가진 version 보다 크면 교체, 같거나 작으면 무시합니다(내 동작은 HTTP 응답으로 이미 반영됨).
- * - 2 이상 건너뛰었으면 그 사이 메시지를 놓친 것이라(연결이 잠깐 끊김 등) 다른 일차도 옛 값일 수 있어 전체를 다시 받습니다.
- *   받은 일차는 그 일차 전체라 먼저 넣어 두고, 다시 받은 결과는 mergeCourses 가 version 으로 합칩니다.
- * - 아직 코스를 못 받았으면(첫 조회 중) 넣을 목록이 없으므로 새 조회를 보냅니다. 진행 중인 첫 조회는 이 메시지보다
- *   먼저 옛 목록을 읽었을 수 있고, 서버는 커밋한 뒤에 보내므로 지금 시작한 조회는 이 변경을 포함합니다.
- *   모르는 일차면 전체를 다시 받습니다.
- * 모양이 다른 메시지는 넣지 않고 서버 목록을 다시 받습니다.
+ * 코스를 지금 시점 이후에 시작한 조회로 다시 받습니다(여행 날짜 수정 뒤 등).
+ * 진행 중인 조회는 이 시점 전의 목록일 수 있어, 끝나기를 기다린 뒤 새로 받습니다.
  */
-export function applyReceivedCourse(
-  queryClient: QueryClient,
-  tripId: number,
-  body: unknown,
-) {
-  // 형식이 틀리면 캐시에 넣지 않습니다. 그 메시지가 알리려던 변경을 놓치지 않게 서버 목록을 다시 받습니다.
-  if (!isCourseMessage(body)) {
-    void refreshCourses(queryClient, tripId);
-    return;
-  }
-  const courses = queryClient.getQueryData<GetCoursesResponse>(
-    getCoursesQueryKey(tripId),
-  );
-  if (courses === undefined) {
-    void refreshCourses(queryClient, tripId);
-    return;
-  }
-  const current = courses.find(course => course.course_id === body.course_id);
-  if (current === undefined) {
-    void refreshCourses(queryClient, tripId);
-    return;
-  }
-  if (body.version <= current.version) return;
-  putCourseByVersion(queryClient, tripId, body);
-  if (body.version > current.version + 1) {
-    void refreshCourses(queryClient, tripId);
-  }
+export async function refreshCourses(queryClient: QueryClient, tripId: number) {
+  await waitForCoursesFetch(queryClient, tripId);
+  await queryClient.invalidateQueries({ queryKey: getCoursesQueryKey(tripId) });
 }
 
-/** 서버가 보낸 일차 하나(조회 응답의 원소와 같은 모양)인지 확인합니다. */
-function isCourseMessage(value: unknown): value is Course {
-  if (typeof value !== 'object' || value === null) return false;
-  const course = value as Partial<Record<keyof Course, unknown>>;
-  return (
-    typeof course.course_id === 'number' &&
-    typeof course.day === 'number' &&
-    typeof course.version === 'number' &&
-    (course.date === null || typeof course.date === 'string') &&
-    Array.isArray(course.places) &&
-    course.places.every(isCoursePlaceMessage)
-  );
-}
+/**
+ * 짧은 사이에 여러 번 요청돼도 묶어서 코스를 다시 받는 함수를 돌려줍니다(실시간 메시지·탭 복귀·재연결).
+ * 요청마다 "요청 뒤에 시작한 조회"를 보장합니다. 진행 중인 조회가 끝나기를 기다리는 동안 들어온 요청은
+ * 그 뒤에 시작할 조회 하나로 묶고, 새 조회가 시작된 뒤 들어온 요청은 다시 예약합니다.
+ * 그래서 동시에 나가는 요청은 많아야 진행 중 하나와 예약 하나입니다.
+ * 예약 상태는 화면(이 훅)마다 두어, 화면이 닫히면 함께 사라집니다.
+ */
+export function useQueuedCoursesRefresh(tripId: number) {
+  const queryClient = useQueryClient();
+  const isQueuedRef = useRef(false);
 
-function isCoursePlaceMessage(value: unknown): value is CoursePlace {
-  if (typeof value !== 'object' || value === null) return false;
-  const coursePlace = value as Partial<Record<keyof CoursePlace, unknown>>;
-  return (
-    typeof coursePlace.course_place_id === 'number' &&
-    typeof coursePlace.position === 'number' &&
-    typeof coursePlace.section === 'string' &&
-    COURSE_SECTIONS.includes(coursePlace.section as CourseSection) &&
-    isCoursePlaceInfo(coursePlace.place)
-  );
-}
-
-/** 코스 장소 안의 장소 정보. 화면이 그대로 쓰는 필드(이름·좌표·대분류 등)의 자료형을 확인합니다. */
-function isCoursePlaceInfo(value: unknown): value is CoursePlace['place'] {
-  if (typeof value !== 'object' || value === null) return false;
-  const place = value as Partial<Record<keyof CoursePlace['place'], unknown>>;
-  return (
-    typeof place.place_id === 'number' &&
-    typeof place.place_name === 'string' &&
-    typeof place.category_name === 'string' &&
-    typeof place.x === 'number' &&
-    typeof place.y === 'number' &&
-    (place.detail === null || typeof place.detail === 'string') &&
-    (place.thumbnail_url === null || typeof place.thumbnail_url === 'string')
-  );
+  // 구독과 effect 의 의존값으로 쓰이므로 같은 함수를 유지합니다. 그리는 때마다 바뀌면
+  // 다시 받기 → 다시 그리기 → 다시 받기가 되풀이되고, 구독도 매번 다시 걸립니다.
+  return useCallback(async () => {
+    if (isQueuedRef.current) return;
+    isQueuedRef.current = true;
+    try {
+      await waitForCoursesFetch(queryClient, tripId);
+    } finally {
+      // 새 조회를 시작하기 바로 전에 풉니다. 이 뒤에 온 요청은 이 조회 뒤로 다시 예약됩니다.
+      isQueuedRef.current = false;
+    }
+    await queryClient.invalidateQueries({
+      queryKey: getCoursesQueryKey(tripId),
+    });
+  }, [queryClient, tripId]);
 }
 
 /** 다시 조회 결과에서 일차마다 version 이 큰 쪽을 남깁니다. 같으면 조회 결과를 씁니다. */

@@ -1,10 +1,9 @@
-import { useQueryClient } from '@tanstack/react-query';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert } from 'react-native';
 
 import { subscribeSocket } from '@/api/socket';
-import { applyReceivedCourse, refreshCourses } from '@/hooks/use-course';
+import { useQueuedCoursesRefresh } from '@/hooks/use-course';
 import { useSocketErrors } from '@/hooks/use-socket';
 import { useSocketStore } from '@/stores/socket-store';
 
@@ -16,6 +15,10 @@ function getCourseTopic(tripId: number) {
 /**
  * 코스 탭이 보이는 동안 코스 채널을 구독해 다른 멤버의 변경을 바로 반영합니다. 코스 탭 화면에서 부릅니다.
  * - 웹소켓은 받기 전용입니다. 담기·삭제·옮기기는 지금처럼 REST 로 보냅니다.
+ * - 받은 메시지는 "코스가 바뀌었다"는 신호로만 쓰고, 내용으로 캐시를 고치지 않고 코스를 다시 받습니다.
+ *   진실의 출처를 서버 목록(GET) 하나로 두면, 일차마다 따로 매기는 version 으로는 알 수 없는 메시지 유실
+ *   (다른 일차의 메시지를 놓침)이나 첫 조회와 메시지가 엇갈리는 경우를 따로 맞출 필요가 없습니다.
+ *   다시 받기는 메시지를 받은 뒤 시작한 조회로 하고, 몰려 와도 묶습니다(useQueuedCoursesRefresh).
  * - 탭을 떠나면 구독만 풉니다. 연결은 여행방이 유지합니다(같은 연결을 채팅도 씁니다).
  * - 끊긴 동안·탭을 떠나 있던 동안의 메시지는 오지 않으므로, 보이면서 연결돼 있게 될 때마다
  *   (탭에 돌아옴, 다시 연결됨) 코스를 다시 받아 따라잡습니다.
@@ -25,7 +28,7 @@ function getCourseTopic(tripId: number) {
  * 목 데이터 모드에서는 연결하지 않으므로 아무것도 받지 않습니다.
  */
 export function useCourseRealtime(tripId: number) {
-  const queryClient = useQueryClient();
+  const requestCoursesRefresh = useQueuedCoursesRefresh(tripId);
   const isConnected = useSocketStore(state => state.status === 'CONNECTED');
   const [isFocused, setIsFocused] = useState(false);
   const isRejectedRef = useRef(false);
@@ -39,23 +42,23 @@ export function useCourseRealtime(tripId: number) {
       // 거절돼 홈으로 가는 중이면 다시 구독하지 않습니다.
       if (isRejectedRef.current) return;
       setIsFocused(true);
-      const unsubscribe = subscribeSocket<unknown>(topic, body =>
-        applyReceivedCourse(queryClient, tripId, body),
-      );
+      const unsubscribe = subscribeSocket<unknown>(topic, () => {
+        void requestCoursesRefresh();
+      });
       unsubscribeRef.current = unsubscribe;
       return () => {
         unsubscribe();
         unsubscribeRef.current = null;
         setIsFocused(false);
       };
-    }, [queryClient, tripId, topic]),
+    }, [requestCoursesRefresh, tripId, topic]),
   );
 
   // 보이면서 연결돼 있게 된 순간(탭에 돌아옴·다시 연결됨) 놓친 변경을 따라잡습니다.
-  // 받는 중인 조회(첫 조회 등)는 이 시점 전에 옛 목록을 읽었을 수 있어 새로 받습니다.
+  // 받는 중인 조회(첫 조회 등)는 이 시점 전에 옛 목록을 읽었을 수 있어, 끝난 뒤 새로 받습니다.
   useEffect(() => {
-    if (isFocused && isConnected) void refreshCourses(queryClient, tripId);
-  }, [isFocused, isConnected, queryClient, tripId]);
+    if (isFocused && isConnected) void requestCoursesRefresh();
+  }, [isFocused, isConnected, requestCoursesRefresh]);
 
   useSocketErrors(error => {
     if (getRejectedDestination(error.data) !== topic) return;
