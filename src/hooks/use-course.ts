@@ -5,6 +5,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
+import { useCallback, useRef } from 'react';
 import { Alert } from 'react-native';
 import { reorderItems } from 'react-native-reorderable-list';
 
@@ -317,12 +318,23 @@ export function useDeleteCoursePlace(tripId: number) {
           ),
       );
     },
-    onError: (error, { day, placeName }) =>
-      alertCourseWriteFailed(
-        error,
-        '삭제하지 못했어요',
-        getCourseWriteTarget(day, [placeName]),
-      ),
+    onError: (error, { day, placeName }) => {
+      const target = getCourseWriteTarget(day, [placeName]);
+      // 지출이 연결된 장소는 서버가 거절합니다. 다시 시도해도 같으므로 이유와 풀 조건을 알립니다.
+      // (지출은 등록한 사람만 지우거나 고칠 수 있고, 장소 연결을 풀면 지출은 남긴 채 장소를 뺄 수 있습니다)
+      // 앱의 지출 화면에 아직 지출 삭제·수정이 없어, 그 화면으로 보내는 버튼은 두지 않습니다.
+      if (
+        error instanceof ApiError &&
+        error.code === ErrorCode.COURSE_PLACE_HAS_EXPENSE
+      ) {
+        Alert.alert(
+          '지출이 연결된 장소예요',
+          `${target}\n이 장소에 연결된 지출을 지우거나, 지출에서 장소 연결을 풀어야 뺄 수 있어요. 지출은 등록한 사람만 바꿀 수 있어요.`,
+        );
+        return;
+      }
+      alertCourseWriteFailed(error, '삭제하지 못했어요', target);
+    },
     // 실패(응답 없음 포함)여도 서버에서는 지워졌을 수 있으므로 코스·지출을 모두 다시 받아 옵니다.
     onSettled: () => {
       void queryClient.invalidateQueries({
@@ -457,7 +469,7 @@ export function isCoursePlaceNotFound(error: unknown) {
 /**
  * 받은 일차 하나를 캐시에 넣습니다. 가진 것보다 version 이 클 때만 바꿉니다.
  * 응답끼리, 또는 응답과 다시 조회가 뒤바뀌어 도착해도 옛 일차가 새 일차를 덮지 않습니다.
- * (실시간 공동 편집에서 웹소켓으로 받은 일차도 이 함수로 넣습니다)
+ * (웹소켓 메시지는 내용을 쓰지 않고 다시 받기 신호로만 씁니다. useQueuedCoursesRefresh)
  */
 function putCourseByVersion(
   queryClient: QueryClient,
@@ -474,6 +486,57 @@ function putCourseByVersion(
           : course,
       ),
   );
+}
+
+/**
+ * 진행 중인 코스 조회가 있으면 끝나기를 기다립니다(성공·실패와 관계없이).
+ * 그 조회는 지금 시점 전에 시작해 옛 목록을 읽었을 수 있습니다.
+ * TanStack 은 데이터가 없을 때(첫 조회) 진행 중 조회를 취소하지 않고 재사용하므로, 취소 대신 기다립니다.
+ */
+async function waitForCoursesFetch(queryClient: QueryClient, tripId: number) {
+  const queryKey = getCoursesQueryKey(tripId);
+  if (queryClient.getQueryState(queryKey)?.fetchStatus !== 'fetching') return;
+  // cancelRefetch: false 는 진행 중인 조회를 그대로 기다립니다. 실패는 그 조회의 상태로 남습니다.
+  await queryClient.refetchQueries({ queryKey }, { cancelRefetch: false });
+}
+
+/**
+ * 코스를 지금 시점 이후에 시작한 조회로 다시 받습니다(여행 날짜 수정 뒤 등).
+ * 진행 중인 조회는 이 시점 전의 목록일 수 있어, 끝나기를 기다린 뒤 새로 받습니다.
+ */
+export async function refreshCourses(queryClient: QueryClient, tripId: number) {
+  await waitForCoursesFetch(queryClient, tripId);
+  await queryClient.invalidateQueries({ queryKey: getCoursesQueryKey(tripId) });
+}
+
+/**
+ * 짧은 사이에 여러 번 요청돼도 묶어서 코스를 다시 받는 함수를 돌려줍니다(실시간 메시지·탭 복귀·재연결).
+ * 요청마다 "요청 뒤에 시작한 조회"를 보장합니다. 진행 중인 조회가 끝나기를 기다리는 동안 들어온 요청은
+ * 그 뒤에 시작할 조회 하나로 묶고, 새 조회가 시작된 뒤 들어온 요청은 다시 예약합니다.
+ * 그래서 동시에 나가는 요청은 많아야 진행 중 하나와 예약 하나입니다.
+ * 예약 상태는 화면(이 훅)마다 두어, 화면이 닫히면 함께 사라집니다.
+ */
+export function useQueuedCoursesRefresh(tripId: number) {
+  const queryClient = useQueryClient();
+  // 예약 중인 여행 id. 같은 화면에서 여행이 바뀌어도 앞 여행의 예약이 다음 여행의 요청을 막지 않게 여행별로 둡니다.
+  const queuedTripIdsRef = useRef<Set<number>>(new Set());
+
+  // 구독과 effect 의 의존값으로 쓰이므로 같은 함수를 유지합니다. 그리는 때마다 바뀌면
+  // 다시 받기 → 다시 그리기 → 다시 받기가 되풀이되고, 구독도 매번 다시 걸립니다.
+  return useCallback(async () => {
+    const queuedTripIds = queuedTripIdsRef.current;
+    if (queuedTripIds.has(tripId)) return;
+    queuedTripIds.add(tripId);
+    try {
+      await waitForCoursesFetch(queryClient, tripId);
+    } finally {
+      // 새 조회를 시작하기 바로 전에 풉니다. 이 뒤에 온 요청은 이 조회 뒤로 다시 예약됩니다.
+      queuedTripIds.delete(tripId);
+    }
+    await queryClient.invalidateQueries({
+      queryKey: getCoursesQueryKey(tripId),
+    });
+  }, [queryClient, tripId]);
 }
 
 /** 다시 조회 결과에서 일차마다 version 이 큰 쪽을 남깁니다. 같으면 조회 결과를 씁니다. */
