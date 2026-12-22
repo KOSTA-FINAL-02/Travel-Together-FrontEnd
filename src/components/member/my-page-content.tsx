@@ -10,7 +10,7 @@ import { MyReviewCard } from '@/components/place/my-review-card';
 import { Colors, FontSize, Radius, Shadow, Spacing } from '@/constants/theme';
 import { useLoginGuard } from '@/hooks/use-login-guard';
 import { useMyReviews } from '@/hooks/use-place';
-import { useTrips } from '@/hooks/use-trip';
+import { useRefreshTripsOnFocus, useTrips } from '@/hooks/use-trip';
 
 type MyPageContentProps = {
   memberId: number;
@@ -34,6 +34,8 @@ export function MyPageContent({
   } = useMyReviews();
   // 여행 수는 부가 정보라, 받는 중이거나 실패하면 '-'로 둡니다. (화면은 그대로 보입니다)
   const { data: trips } = useTrips();
+  // 마이페이지 탭은 닫히지 않으므로, 다시 보일 때마다 받아 여행 수(다가오는·다녀온)를 맞춥니다.
+  useRefreshTripsOnFocus();
   const insets = useSafeAreaInsets();
   const pushWithLogin = useLoginGuard();
 
