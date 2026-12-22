@@ -48,7 +48,8 @@
         {
           "locationWhenInUsePermission": "내 주변 지도를 보여주기 위해 현재 위치를 사용합니다."
         }
-      ]
+      ],
+      ["expo-build-properties", { "android": { "usesCleartextTraffic": true } }]
     ],
     "experiments": {
       "typedRoutes": true,
