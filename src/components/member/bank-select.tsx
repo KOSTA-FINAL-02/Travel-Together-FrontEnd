@@ -6,8 +6,10 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  useWindowDimensions,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
 import { BANKS } from '@/constants/bank';
@@ -20,22 +22,32 @@ type BankSelectProps = {
   children: ReactNode;
 };
 
-/** 은행 선택 상자. 누르면 상자 아래에 목록이 다른 내용 위로 뜹니다. */
+/** 은행 선택 상자. 누르면 상자 아래(좁으면 위)에 목록이 다른 내용 위로 뜹니다. */
 export function BankSelect({ bankCode, onSelect, children }: BankSelectProps) {
   // 목록이 뜬 위치. 닫혀 있으면 null 입니다.
   const [position, setPosition] = useState<{
     left: number;
     top: number;
+    height: number;
   } | null>(null);
+  const { height: windowHeight } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const boxRef = useRef<ComponentRef<typeof View>>(null);
   const bankLabel = BANKS.find(bank => bank.code === bankCode)?.label;
   const isOpen = position !== null;
   const Chevron = isOpen ? ChevronUp : ChevronDown;
 
   function open() {
-    boxRef.current?.measureInWindow((x, y, _width, height) =>
-      setPosition({ left: x, top: y + height + Spacing.xs }),
-    );
+    boxRef.current?.measureInWindow((x, y, _width, boxHeight) => {
+      const below = y + boxHeight + Spacing.xs;
+      const spaceBelow = windowHeight - insets.bottom - below;
+      const spaceAbove = y - Spacing.xs - insets.top;
+      // 아래가 모자라고 위가 더 넓으면 위로 펼칩니다.
+      const opensUp = spaceBelow < LIST_HEIGHT && spaceAbove > spaceBelow;
+      const height = Math.min(LIST_HEIGHT, opensUp ? spaceAbove : spaceBelow);
+      const top = opensUp ? y - Spacing.xs - height : below;
+      setPosition({ left: x, top, height });
+    });
   }
 
   function handleOpen() {
@@ -123,6 +135,8 @@ export function BankSelect({ bankCode, onSelect, children }: BankSelectProps) {
 
 // 펼친 목록도 선택 상자와 같은 너비입니다.
 const BOX_WIDTH = 125;
+// 은행이 많아 목록은 항상 이 높이를 다 채우고, 화면이 좁으면 줄어듭니다.
+const LIST_HEIGHT = 200;
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: Spacing.sm },
@@ -145,7 +159,6 @@ const styles = StyleSheet.create({
   list: {
     position: 'absolute',
     width: BOX_WIDTH,
-    maxHeight: 200,
     borderWidth: 1,
     borderColor: Colors.stroke,
     borderRadius: Radius.md,

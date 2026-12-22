@@ -60,8 +60,9 @@ export function useUpdateMember() {
 
   return useMutation({
     mutationFn: updateMember,
-    onSuccess: (_, { nickname }) => {
-      void updateNickname(nickname);
+    onSuccess: (memberId, { nickname }) => {
+      // 서버가 돌려준 id 는 저장을 요청한 계정입니다.
+      void updateNickname(memberId, nickname);
       // 닉네임은 여행 구성원·채팅·지출 등 여러 조회에 실려 있어 모두 다시 받습니다.
       void queryClient.invalidateQueries();
     },

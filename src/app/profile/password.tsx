@@ -71,6 +71,8 @@ export default function PasswordScreen() {
             autoCapitalize="none"
             autoComplete="current-password"
             secureTextEntry
+            // 처리 중에 고치면 reset() 으로 결과를 잃고 다시 보낼 수 있습니다.
+            editable={!update.isPending}
           />
           <Input
             label="새로운 비밀번호"
@@ -80,6 +82,7 @@ export default function PasswordScreen() {
             autoCapitalize="none"
             autoComplete="new-password"
             secureTextEntry
+            editable={!update.isPending}
           />
           <Input
             label="새로운 비밀번호 확인"
@@ -90,6 +93,7 @@ export default function PasswordScreen() {
             autoCapitalize="none"
             autoComplete="new-password"
             secureTextEntry
+            editable={!update.isPending}
           />
         </View>
 
