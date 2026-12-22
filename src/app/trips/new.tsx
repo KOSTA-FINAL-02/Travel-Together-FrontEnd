@@ -33,7 +33,6 @@ const STEPS = [
   { key: 'tripName', question: '여행 이름을 정해 주세요.' },
   { key: 'companion', question: '인원을 선택해 주세요.' },
   { key: 'duration', question: '기간은 얼마나 되나요?' },
-  { key: 'budget', question: '1인 예산은 얼마인가요? (만원)' },
 ] as const;
 
 function formatDuration(days: number) {
@@ -47,8 +46,6 @@ function formatAnswer(
   switch (key) {
     case 'duration':
       return answers.duration ? formatDuration(answers.duration) : '';
-    case 'budget':
-      return answers.budget ? `${answers.budget}만원` : '나중에 정할게요';
     default:
       return answers[key] ?? '';
   }
@@ -78,16 +75,11 @@ export default function NewTripScreen() {
   const stepKey = isDone ? null : STEPS[nextIndex].key;
   const shownSteps = isDone ? STEPS : STEPS.slice(0, nextIndex + 1);
 
-  const handleBudget = (value: string) => {
-    const budget = Number(value.replaceAll(',', ''));
-    if (Number.isInteger(budget) && budget > 0) setAnswer('budget', budget);
-  };
-
   const handleCreate = () => {
     const { tripName, duration } = answers;
     if (!tripName || !duration) return;
 
-    // TODO: 인원과 예산은 서버에 저장할 항목이 생기면 함께 보냅니다.
+    // TODO: 인원은 서버에 저장할 항목이 생기면 함께 보냅니다.
     mutate(
       { trip_name: tripName, duration },
       {
@@ -164,24 +156,6 @@ export default function NewTripScreen() {
                 />
               ))}
             </View>
-          )}
-
-          {stepKey === 'budget' && (
-            <>
-              <View style={styles.chips}>
-                <ChoiceChip
-                  label="나중에 정할게요"
-                  onPress={() => setAnswer('budget', null)}
-                />
-              </View>
-              <ChatInput
-                key="budget"
-                placeholder="예: 30"
-                keyboardType="number-pad"
-                maxLength={5}
-                onSubmit={handleBudget}
-              />
-            </>
           )}
 
           {isDone && (

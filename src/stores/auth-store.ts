@@ -33,6 +33,11 @@ type AuthState = {
    */
   setAuth: (auth: Auth) => Promise<{ isSaved: boolean }>;
   /**
+   * 닉네임을 바꾼 뒤 화면과 저장된 기록에 반영합니다.
+   * 응답이 오기 전에 계정이 바뀌었으면 아무것도 하지 않습니다.
+   */
+  updateNickname: (memberId: number, nickname: string) => Promise<void>;
+  /**
    * 로그아웃. 기기의 기록까지 지웠으면 true 를 돌려줍니다.
    * 지우지 못하면 false 를 돌려주고, retryPendingErase() 가 나중에 다시 지웁니다.
    */
@@ -156,6 +161,22 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
     isErasePending = false;
     set({ ...auth });
     return { isSaved };
+  },
+
+  updateNickname: async (targetId, nickname) => {
+    if (get().memberId !== targetId) return;
+    set({ nickname });
+    try {
+      await enqueue(async () => {
+        // 그 사이 로그아웃했거나 계정이 바뀌었다면 기록을 만들지 않습니다.
+        const { accessToken, memberId, isAutoLogin } = get();
+        if (memberId !== targetId || !isAutoLogin) return;
+        const auth = { accessToken, memberId, nickname, isAutoLogin };
+        await secureStorage.setItem(STORAGE_KEY, JSON.stringify(auth));
+      });
+    } catch {
+      // 저장에 실패하면 다음에 앱을 켤 때 이전 닉네임이 보일 뿐입니다.
+    }
   },
 
   clearAuth: async () => {

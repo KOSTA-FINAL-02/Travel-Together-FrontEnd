@@ -7,7 +7,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { formatWon } from '@/components/expense/format-won';
-import { BANK_NAMES } from '@/constants/bank';
+import { BANKS } from '@/constants/bank';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 import type { Settlement } from '@/types/expense';
 
@@ -107,7 +107,8 @@ export function SettlementItem({
           <View style={styles.header}>
             <View style={styles.accountText}>
               <AppText selectable style={styles.name}>
-                {BANK_NAMES[bankCode] ?? bankCode} {accountNum}
+                {BANKS.find(bank => bank.code === bankCode)?.label ?? bankCode}{' '}
+                {accountNum}
               </AppText>
               {name !== null && (
                 <AppText style={styles.sub}>예금주 {name}</AppText>
