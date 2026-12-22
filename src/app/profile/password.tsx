@@ -40,7 +40,8 @@ export default function PasswordScreen() {
 
   function handleChangeCurrent(value: string) {
     setCurrentPassword(value);
-    update.reset();
+    // 진행 중에 reset() 하면 요청은 계속되는데 결과를 잃으므로, 끝난 오류만 지웁니다.
+    if (update.isError) update.reset();
   }
 
   function handleSubmit() {
@@ -71,7 +72,7 @@ export default function PasswordScreen() {
             autoCapitalize="none"
             autoComplete="current-password"
             secureTextEntry
-            // 처리 중에 고치면 reset() 으로 결과를 잃고 다시 보낼 수 있습니다.
+            // 처리 중에 고친 값은 보낸 값과 달라지므로 막습니다.
             editable={!update.isPending}
           />
           <Input
