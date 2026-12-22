@@ -1,26 +1,21 @@
-import {
-  ActivityIndicator,
-  Linking,
-  ScrollView,
-  StyleSheet,
-  View,
-} from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
+import { formatWon } from '@/components/expense/format-won';
 import { SettlementItem } from '@/components/expense/settlement-item';
 import { SpentSummaryCard } from '@/components/expense/spent-summary-card';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 import { useSettlements, useUpdateSettlement } from '@/hooks/use-expense';
-import type { Settlement } from '@/types/expense';
+import type { SettlementDirection } from '@/types/expense';
 
 export default function SettleScreen() {
   const { tripId } = useLocalSearchParams<{ tripId: string }>();
   const id = Number(tripId);
-  const { data, isPending, isError, refetch } = useSettlements(id);
+  const { data, isPending, isError, isFetching, refetch } = useSettlements(id);
   const updateSettlement = useUpdateSettlement(id);
   // 웹에서는 Alert 가 보이지 않아 화면에 표시합니다.
   const [actionError, setActionError] = useState<string | null>(null);
@@ -46,38 +41,36 @@ export default function SettleScreen() {
     );
   }
 
-  const total = data.reduce((sum, item) => sum + item.amount, 0);
-  const doneCount = data.filter(item => item.is_done).length;
+  /** 아직 완료하지 않은 순액의 합 */
+  const sumOpen = (direction: SettlementDirection) =>
+    data
+      .filter(item => !item.completed && item.direction === direction)
+      .reduce((sum, item) => sum + item.amount, 0);
+  const doneCount = data.filter(item => item.completed).length;
 
-  const handleSend = (settlement: Settlement) => {
-    if (settlement.kakao_pay_url === null) {
-      setActionError('송금 링크가 아직 없어요.');
-      return;
-    }
+  const handleToggleDone = (memberId: number, completed: boolean) => {
     setActionError(null);
-    Linking.openURL(settlement.kakao_pay_url).catch(() =>
-      setActionError('카카오페이를 열지 못했어요.'),
+    updateSettlement.mutate(
+      { memberId, completed },
+      // 나간 구성원과의 되돌리기처럼 서버가 거절한 이유를 그대로 보여 줍니다.
+      {
+        onError: error =>
+          setActionError(`정산 상태를 바꾸지 못했어요. ${error.message}`),
+      },
     );
-  };
-
-  // mutate 의 콜백은 마지막 호출에만 불리므로, 연속 요청마다 실패를 받도록 mutateAsync 를 씁니다.
-  const handleToggleDone = (settlementId: number, isDone: boolean) => {
-    setActionError(null);
-    updateSettlement
-      .mutateAsync({ settlementId, isDone })
-      .catch((error: Error) =>
-        setActionError(`정산 상태를 바꾸지 못했어요. ${error.message}`),
-      );
   };
 
   return (
     <SafeAreaView style={styles.screen} edges={['bottom']}>
       <ScrollView contentContainerStyle={styles.content}>
         <SpentSummaryCard
-          title="총 결제 금액"
-          amount={total}
+          title="받을 금액"
+          amount={sumOpen('RECEIVE')}
           progress={data.length > 0 ? doneCount / data.length : 0}
         >
+          <AppText style={styles.sendText}>
+            보낼 금액 {formatWon(sumOpen('SEND'))}
+          </AppText>
           <AppText style={styles.progressText}>
             {data.length}건 중 {doneCount}건 완료
           </AppText>
@@ -95,11 +88,12 @@ export default function SettleScreen() {
           ) : (
             data.map(settlement => (
               <SettlementItem
-                key={settlement.settlement_id}
+                key={settlement.member_id}
                 settlement={settlement}
-                onSend={() => handleSend(settlement)}
-                onToggleDone={isDone =>
-                  handleToggleDone(settlement.settlement_id, isDone)
+                // 옛 금액을 보고 누르거나 두 번 누르지 않게 막습니다.
+                isDisabled={isFetching || updateSettlement.isPending}
+                onToggleDone={completed =>
+                  handleToggleDone(settlement.member_id, completed)
                 }
               />
             ))
@@ -125,6 +119,11 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: Colors.surface,
     textAlign: 'right',
+  },
+  sendText: {
+    fontSize: FontSize.title,
+    fontWeight: '700',
+    color: Colors.surface,
   },
   error: { fontSize: FontSize.body, color: Colors.errorText },
   hint: { fontSize: FontSize.body, fontWeight: '600', color: Colors.black },

@@ -44,4 +44,14 @@ export const ErrorCode = {
   COURSE_PLACE_HAS_EXPENSE: 40905,
   /** AI 일정 카드를 만든 뒤 여행 날짜나 지역이 바뀜 */
   COURSE_PLAN_OUTDATED: 40906,
+  /** 분담 금액의 합계가 지출 금액과 다름 */
+  INVALID_SPLIT_AMOUNT: 40004,
+  /** 분담자가 현재 구성원이 아니거나 중복됨 */
+  INVALID_SPLIT_MEMBER: 40005,
+  /** 지출이 없음 */
+  EXPENSE_NOT_FOUND: 40410,
+  /** 정산 내역이 없음 */
+  SETTLEMENT_NOT_FOUND: 40412,
+  /** 정산이 완료된 지출은 삭제할 수 없음 */
+  SETTLED_EXPENSE: 40907,
 } as const;

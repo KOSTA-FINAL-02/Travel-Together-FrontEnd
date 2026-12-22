@@ -12,7 +12,11 @@ import { formatWon } from '@/components/expense/format-won';
 import { SpentSummaryCard } from '@/components/expense/spent-summary-card';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 import { useCourses } from '@/hooks/use-course';
-import { useExpenses, useUpdateBudget } from '@/hooks/use-expense';
+import {
+  useExpenses,
+  useExpenseSummary,
+  useUpdateBudget,
+} from '@/hooks/use-expense';
 
 const ALL_KEY = 'ALL';
 
@@ -20,7 +24,8 @@ export default function ExpensesScreen() {
   const { tripId } = useLocalSearchParams<{ tripId: string }>();
   const id = Number(tripId);
   const insets = useSafeAreaInsets();
-  const { data, isPending, isError, refetch } = useExpenses(id);
+  const expensesQuery = useExpenses(id);
+  const summaryQuery = useExpenseSummary(id);
   const coursesQuery = useCourses(id);
   const courses = coursesQuery.data ?? [];
   const updateBudget = useUpdateBudget(id);
@@ -37,7 +42,12 @@ export default function ExpensesScreen() {
     })),
   ];
 
-  if (isPending) {
+  // 지출의 일차는 날짜를 일정과 맞춰 정하므로, 일정도 받은 뒤에 목록을 그립니다.
+  if (
+    expensesQuery.isPending ||
+    summaryQuery.isPending ||
+    coursesQuery.isPending
+  ) {
     return (
       <View style={styles.center}>
         <ActivityIndicator color={Colors.main} />
@@ -45,33 +55,48 @@ export default function ExpensesScreen() {
     );
   }
 
-  if (isError) {
+  if (expensesQuery.isError || summaryQuery.isError) {
     return (
       <View style={styles.center}>
         <AppText style={styles.message}>지출을 불러오지 못했어요.</AppText>
         <Button
           title="다시 시도"
           variant="secondary"
-          onPress={() => refetch()}
+          onPress={() => {
+            expensesQuery.refetch();
+            summaryQuery.refetch();
+          }}
         />
       </View>
     );
   }
 
-  const { expenses, per_person_budget: perPersonBudget, member_count } = data;
-  const spent = expenses.reduce((sum, expense) => sum + expense.amount, 0);
-  const totalBudget = perPersonBudget * member_count;
-  const progress = totalBudget > 0 ? spent / totalBudget : 0;
+  const {
+    spent_amount: spent,
+    budget,
+    usage_rate: usageRate,
+  } = summaryQuery.data;
 
-  // 일차 순, 기타(null)는 맨 뒤
-  const days = [...new Set(expenses.map(expense => expense.day))].sort(
-    (a, b) => (a ?? Infinity) - (b ?? Infinity),
+  const dayByDate = new Map(courses.map(course => [course.date, course.day]));
+  // 날짜가 맞는 일차가 없으면 기타(null)
+  const expenses = expensesQuery.data.map(expense => ({
+    expense,
+    day: dayByDate.get(expense.date) ?? null,
+  }));
+  // 일차 순, 기타는 맨 뒤
+  const days = [...new Set(expenses.map(item => item.day))].sort(
+    (first, second) => (first ?? Infinity) - (second ?? Infinity),
   );
+  // 일정을 받지 못하면 일차를 알 수 없어 한 묶음으로 보여 줍니다.
+  const noDayLabel = coursesQuery.data === undefined ? '전체' : '기타';
   const groups = days
     .filter(day => selectedKey === ALL_KEY || String(day) === selectedKey)
     .map(day => ({
-      day,
-      expenses: expenses.filter(expense => expense.day === day),
+      key: String(day),
+      label: day === null ? noDayLabel : `${day}일차`,
+      expenses: expenses
+        .filter(item => item.day === day)
+        .map(item => item.expense),
     }));
 
   const handleSubmitBudget = (value: number) => {
@@ -88,7 +113,7 @@ export default function ExpensesScreen() {
     <View style={styles.screen}>
       <FlatList
         data={groups}
-        keyExtractor={group => String(group.day)}
+        keyExtractor={group => group.key}
         contentContainerStyle={[
           styles.content,
           { paddingBottom: insets.bottom + 96 },
@@ -114,19 +139,13 @@ export default function ExpensesScreen() {
             )}
             <View style={styles.headerCard}>
               <SpentSummaryCard
-                title="지금까지 쓴 돈"
+                title="내가 쓴 돈"
                 amount={spent}
-                progress={progress}
+                progress={usageRate / 100}
               >
-                <View style={styles.captionRow}>
-                  <AppText style={styles.caption}>
-                    예산 {formatWon(totalBudget)} 중{' '}
-                    {Math.round(progress * 100)}%
-                  </AppText>
-                  <AppText style={styles.caption}>
-                    예산 {formatWon(perPersonBudget)}
-                  </AppText>
-                </View>
+                <AppText style={styles.caption}>
+                  내 예산 {formatWon(budget)} 중 {usageRate}%
+                </AppText>
                 <View style={styles.actions}>
                   <View style={styles.action}>
                     <Button
@@ -156,7 +175,7 @@ export default function ExpensesScreen() {
           <AppText style={styles.message}>아직 등록한 지출이 없어요.</AppText>
         }
         renderItem={({ item }) => (
-          <ExpenseGroup day={item.day} expenses={item.expenses} />
+          <ExpenseGroup label={item.label} expenses={item.expenses} />
         )}
       />
       <View style={[styles.fab, { bottom: insets.bottom + Spacing.md }]}>
@@ -172,8 +191,7 @@ export default function ExpensesScreen() {
       </View>
       {isBudgetOpen && (
         <BudgetSheet
-          perPersonBudget={perPersonBudget}
-          memberCount={member_count}
+          budget={budget}
           spent={spent}
           errorMessage={budgetError}
           onSubmit={handleSubmitBudget}
@@ -211,7 +229,6 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
     textAlign: 'center',
   },
-  captionRow: { flexDirection: 'row', justifyContent: 'space-between' },
   caption: {
     fontSize: FontSize.body,
     fontWeight: '700',

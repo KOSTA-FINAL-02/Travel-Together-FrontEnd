@@ -1,3 +1,4 @@
+import { DateTimePicker } from '@expo/ui/community/datetime-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import {
@@ -24,25 +25,37 @@ import {
   Spacing,
 } from '@/constants/theme';
 import { useCourses } from '@/hooks/use-course';
-import { useCreateExpense, useExpenseMembers } from '@/hooks/use-expense';
+import { useCreateExpense } from '@/hooks/use-expense';
+import { useTripAccess } from '@/hooks/use-trip';
 import type { CreateExpenseRequest } from '@/types/expense';
 
 const ETC_KEY = 'ETC';
+const MAX_TITLE_LENGTH = 100;
 
 type PlaceMode = 'PLACE' | 'FREE';
+
+/** 기기 시간대의 'YYYY-MM-DD'. toISOString 은 오전 9시 전에 하루 전 날짜가 됩니다. */
+function toDateKey(date: Date) {
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${date.getFullYear()}-${month}-${day}`;
+}
 
 export default function NewExpenseScreen() {
   const { tripId } = useLocalSearchParams<{ tripId: string }>();
   const id = Number(tripId);
   const coursesQuery = useCourses(id);
-  const membersQuery = useExpenseMembers(id);
+  // 나간 사람을 분담자로 보내지 않게, 화면에 들어올 때 구성원을 다시 받습니다.
+  const tripQuery = useTripAccess(tripId);
   const courses = coursesQuery.data;
-  const members = membersQuery.data;
+  const members = tripQuery.data?.trip_members;
   const createExpense = useCreateExpense(id);
 
   const [chosenKey, setChosenKey] = useState<string | null>(null);
   const [chosenMode, setChosenMode] = useState<PlaceMode>('PLACE');
-  const [placeId, setPlaceId] = useState<number | null>(null);
+  const [coursePlaceId, setCoursePlaceId] = useState<number | null>(null);
+  // 기타 지출의 날짜
+  const [etcDate, setEtcDate] = useState(() => new Date());
   const [freePlaceName, setFreePlaceName] = useState('');
   const [total, setTotal] = useState(0);
   const [excludedIds, setExcludedIds] = useState<number[]>([]);
@@ -59,8 +72,8 @@ export default function NewExpenseScreen() {
   if (courses === undefined || members === undefined) {
     const failedQuery = coursesQuery.isError
       ? coursesQuery
-      : membersQuery.isError
-        ? membersQuery
+      : tripQuery.isError
+        ? tripQuery
         : null;
 
     return (
@@ -98,7 +111,10 @@ export default function NewExpenseScreen() {
   const day = selectedKey === ETC_KEY ? null : Number(selectedKey);
   // 기타 지출은 장소 없이 기록합니다.
   const mode: PlaceMode = day === null ? 'FREE' : chosenMode;
-  const places = courses.find(course => course.day === day)?.places ?? [];
+  const course = courses.find(item => item.day === day);
+  const places = course?.places ?? [];
+  // 일차의 날짜가 null 이면 여행 날짜를 정하기 전이라 그 일차에는 등록할 수 없습니다.
+  const date = day === null ? toDateKey(etcDate) : (course?.date ?? null);
 
   const checkedMembers = members.filter(
     member => !excludedIds.includes(member.member_id),
@@ -133,26 +149,30 @@ export default function NewExpenseScreen() {
   });
   const sharesTotal = shares.reduce((sum, share) => sum + share.amount, 0);
 
-  const selectedPlace = places.find(place => place.place.place_id === placeId);
-  const placeName =
+  const selectedPlace = places.find(
+    place => place.course_place_id === coursePlaceId,
+  );
+  const title =
     mode === 'PLACE'
-      ? (selectedPlace?.place.place_name ?? '')
+      ? (selectedPlace?.place.place_name ?? '').slice(0, MAX_TITLE_LENGTH)
       : freePlaceName.trim();
   const isSharesMatched = sharesTotal === total;
   const canSubmit =
     total > 0 &&
-    placeName !== '' &&
+    title !== '' &&
+    date !== null &&
     checkedMembers.length > 0 &&
     isSharesMatched &&
     !createExpense.isPending;
 
   const request: CreateExpenseRequest = {
-    day,
-    place_id: mode === 'PLACE' ? placeId : null,
-    place_name: placeName,
+    title,
     amount: total,
+    date: date ?? '',
+    course_place_id:
+      mode === 'PLACE' ? (selectedPlace?.course_place_id ?? null) : null,
     // 체크를 해제한 사람은 청구 대상이 아니므로 보내지 않습니다.
-    shares: shares
+    split_with_user_id: shares
       .filter(share => !excludedIds.includes(share.member_id))
       .map(({ member_id, amount }) => ({ member_id, amount })),
   };
@@ -164,7 +184,7 @@ export default function NewExpenseScreen() {
 
   const handleSelectDay = (key: string) => {
     setChosenKey(key);
-    setPlaceId(null);
+    setCoursePlaceId(null);
   };
 
   const handleChangeTotal = (value: number) => {
@@ -241,6 +261,7 @@ export default function NewExpenseScreen() {
                 placeholder="장소나 항목을 입력해 주세요"
                 placeholderTextColor={Colors.textHint}
                 value={freePlaceName}
+                maxLength={MAX_TITLE_LENGTH}
                 onChangeText={setFreePlaceName}
                 style={styles.textInput}
               />
@@ -249,16 +270,16 @@ export default function NewExpenseScreen() {
                 이 일차에 담은 장소가 없어요.
               </AppText>
             ) : (
-              places.map(({ place }) => (
+              places.map(({ course_place_id: itemId, place }) => (
                 <Pressable
-                  key={place.place_id}
+                  key={itemId}
                   accessibilityRole="radio"
-                  accessibilityState={{ selected: place.place_id === placeId }}
+                  accessibilityState={{ selected: itemId === coursePlaceId }}
                   style={[
                     styles.place,
-                    place.place_id === placeId && styles.placeOn,
+                    itemId === coursePlaceId && styles.placeOn,
                   ]}
-                  onPress={() => setPlaceId(place.place_id)}
+                  onPress={() => setCoursePlaceId(itemId)}
                 >
                   <AppText style={styles.placeName}>{place.place_name}</AppText>
                   {place.detail !== null && (
@@ -268,6 +289,20 @@ export default function NewExpenseScreen() {
               ))
             )}
           </View>
+
+          {day === null && (
+            <View style={styles.card}>
+              <AppText style={styles.cardTitle}>언제 썼나요?</AppText>
+              <AppText style={styles.empty}>{date}</AppText>
+              <DateTimePicker
+                mode="date"
+                display="inline"
+                presentation="inline"
+                value={etcDate}
+                onValueChange={(_event, selected) => setEtcDate(selected)}
+              />
+            </View>
+          )}
 
           <View style={styles.card}>
             <AppText style={styles.cardTitle}>얼마를 썼나요?</AppText>
@@ -312,6 +347,12 @@ export default function NewExpenseScreen() {
           </View>
         </ScrollView>
         <View style={styles.footer}>
+          {date === null && (
+            <AppText style={styles.warning}>
+              여행 날짜를 먼저 정해 주세요. 정하기 전에는 &apos;기타&apos;에서
+              날짜를 골라 등록할 수 있어요.
+            </AppText>
+          )}
           {errorMessage !== null && (
             <AppText accessibilityRole="alert" style={styles.warning}>
               {errorMessage}
