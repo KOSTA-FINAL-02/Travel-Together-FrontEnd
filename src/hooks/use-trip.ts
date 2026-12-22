@@ -308,18 +308,31 @@ export function useUpdateAvailableDates(tripId: string) {
   return useMutation({
     mutationFn: (body: UpdateAvailableDatesRequest) =>
       updateAvailableDates(tripId, body),
-    onSuccess: (_, body) => {
+    // 보낸 시각. 이보다 나중에 받은 조회는 이 저장 뒤의 서버 값일 수 있어 아래에서 덮어쓰지 않습니다.
+    onMutate: () => ({ sentAt: Date.now() }),
+    onSuccess: (_, body, { sentAt }) => {
       const queryKey = ['trip', tripId, 'available-dates'];
       // 저장이 성공하면 서버의 내 날짜는 보낸 날짜입니다(통째로 바꿈, 응답 본문 없음).
       // 다시 받기가 실패하거나 오프라인으로 멈춰도 화면과 날짜 후보가 저장한 값을 쓰도록 내 항목을 먼저 바꿉니다.
-      // 그다음 다른 구성원의 날짜를 위해 다시 받습니다. (실패하면 그 오류가 조회 상태로 남습니다)
-      queryClient.setQueryData<GetAvailableDatesResponse>(queryKey, current =>
-        current?.map(member =>
-          member.member_id === memberId
-            ? { ...member, dates: [...body.dates].sort() }
-            : member,
-        ),
-      );
+      // - 보내기 전에 받은 캐시만 바꿉니다. 보낸 뒤에 받은 조회(로그아웃 뒤 새로 받은 것 등)는 이 저장보다
+      //   새 값일 수 있어 그대로 두고, 이어지는 다시 받기에 맡깁니다.
+      // - 받은 시각은 그대로 둡니다. 바꾼 것은 내 항목뿐이라 다른 구성원의 날짜는 여전히 그때 받은 값이고,
+      //   날짜 화면은 이 시각과 마지막 실패 시각을 비교해 "옛 값일 수 있음"을 판단합니다.
+      //   (setQueryData 는 조회 오류 상태를 지우므로 isError 로는 판단하지 않습니다)
+      const cached = queryClient.getQueryState(queryKey);
+      if (cached !== undefined && cached.dataUpdatedAt <= sentAt) {
+        queryClient.setQueryData<GetAvailableDatesResponse>(
+          queryKey,
+          current =>
+            current?.map(member =>
+              member.member_id === memberId
+                ? { ...member, dates: [...body.dates].sort() }
+                : member,
+            ),
+          { updatedAt: cached.dataUpdatedAt },
+        );
+      }
+      // 다른 구성원의 날짜를 위해 다시 받습니다. (실패하면 마지막 실패 시각이 남아 "옛 값일 수 있음"이 유지됩니다)
       return queryClient.invalidateQueries({ queryKey });
     },
     // 실패하면 서버 상태를 다시 받아 맞춥니다. 기다리지 않아 실패 안내는 바로 보입니다.

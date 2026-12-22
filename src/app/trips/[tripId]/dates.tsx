@@ -48,8 +48,15 @@ function getAvailability(
 export default function DatesScreen() {
   const { tripId } = useLocalSearchParams<{ tripId: string }>();
   const memberId = useAuthStore(state => state.memberId);
-  const { data, isPending, isError, error, refetch, isRefetching } =
-    useAvailableDates(tripId);
+  const {
+    data,
+    isPending,
+    error,
+    refetch,
+    isRefetching,
+    dataUpdatedAt,
+    errorUpdatedAt,
+  } = useAvailableDates(tripId);
   const update = useUpdateAvailableDates(tripId);
   // 여행 정보는 방장인지·일수·구성원을 알려 줍니다. 가능한 날짜와 따로 받으므로 실패도 따로 다룹니다.
   const {
@@ -59,6 +66,8 @@ export default function DatesScreen() {
     error: tripError,
     refetch: refetchTrip,
     isRefetching: isRefetchingTrip,
+    dataUpdatedAt: tripDataUpdatedAt,
+    errorUpdatedAt: tripErrorUpdatedAt,
   } = useTrip(tripId);
   // 들어올 때마다 여행 정보와 구성원들의 가능한 날짜를 다시 받습니다(다른 구성원이 방금 골랐을 수 있음).
   useRefreshTripOnFocus(tripId);
@@ -137,10 +146,17 @@ export default function DatesScreen() {
     data.find(member => member.member_id === memberId)?.dates ?? [];
   const selectedDates = editedDates ?? savedDates;
 
-  // 받아 둔 값은 있는데 다시 받기에 실패한 상태(네트워크·서버 오류). 달력과 저장 안내는 두고 위에 안내합니다.
-  // 이때 후보는 그사이 다른 구성원이 뺀 날짜일 수 있어 여행 날짜 확정은 막습니다(서버는 확정할 때 다시 확인하지 않음).
+  // 받아 둔 값은 있는데, 마지막으로 서버에서 받은 뒤에 다시 받기가 실패한 상태(네트워크·서버 오류).
+  // 조회 상태(isError) 대신 "받은 시각 < 마지막 실패 시각"으로 봅니다. 내 날짜 저장은 캐시를 직접 바꿔 isError 를 지우지만
+  // 받은 시각은 그대로 두므로(useUpdateAvailableDates), 이 상태는 서버에서 새로 받는 데 성공해야만 풀립니다.
+  // 이때는 달력과 저장 안내는 두고 위에 안내하되, 옛 값을 바탕으로 한 쓰기는 막습니다.
+  // - 내 날짜 저장: 다른 기기에서 바꾼 내 날짜를 옛 배열로 덮어쓸 수 있습니다(서버가 통째로 바꿈). 고른 날짜는 남아 다시 불러온 뒤 저장할 수 있습니다.
+  // - 여행 날짜 확정: 후보가 그사이 다른 구성원이 뺀 날짜일 수 있습니다(서버는 확정할 때 다시 확인하지 않음).
   // (여행 정보가 아예 없을 때의 실패는 아래 여행 정보 영역이 따로 안내합니다)
-  const isOutdated = isError || (hasTripError && trip !== undefined);
+  const hasDatesRefetchFailed = errorUpdatedAt > dataUpdatedAt;
+  const isOutdated =
+    hasDatesRefetchFailed ||
+    (tripErrorUpdatedAt > tripDataUpdatedAt && trip !== undefined);
   const isRefetchingAny = isRefetching || isRefetchingTrip;
   const handleRefetch = () => {
     void refetch();
@@ -160,11 +176,12 @@ export default function DatesScreen() {
   const isHost = myRole === 'HOST';
 
   const handleSubmit = () => {
-    if (update.isPending) return;
+    if (update.isPending || hasDatesRefetchFailed) return;
     update.mutate(
       { dates: [...selectedDates].sort() },
       {
-        // 저장한 날짜는 캐시에 이미 들어가 있어(useUpdateAvailableDates) 고른 값을 지워도 화면이 그대로입니다.
+        // 이 콜백은 useUpdateAvailableDates 의 내 항목 반영과 다시 받기가 끝난 뒤에 불립니다.
+        // 그래서 고른 값을 지워도 화면은 다시 받은 값(실패했으면 반영해 둔 내 날짜)을 보여 줍니다.
         // 방장은 화면에 남아 방금 저장한 날짜가 반영된 후보로 바로 여행 날짜를 정하고, 구성원은 위 effect 가 돌려보냅니다.
         onSuccess: () => {
           setEditedDates(null);
@@ -174,9 +191,11 @@ export default function DatesScreen() {
     );
   };
 
-  // 저장한 날짜가 있으면 모두 지우는 것도 저장할 수 있습니다.
+  // 저장한 날짜가 있으면 모두 지우는 것도 저장할 수 있습니다. 가능한 날짜가 옛 값일 수 있으면 저장하지 않습니다(위 설명).
   const canSubmit =
-    !update.isPending && (selectedDates.length > 0 || savedDates.length > 0);
+    !update.isPending &&
+    !hasDatesRefetchFailed &&
+    (selectedDates.length > 0 || savedDates.length > 0);
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['bottom']}>
@@ -232,8 +251,13 @@ export default function DatesScreen() {
       </ScrollView>
 
       {hasSaved && myRole !== 'GUEST' ? (
-        <AppText accessibilityRole="alert" style={styles.saved}>
+        <AppText accessibilityRole="alert" style={styles.notice}>
           내 날짜를 저장했어요.
+        </AppText>
+      ) : null}
+      {hasDatesRefetchFailed ? (
+        <AppText style={styles.notice}>
+          최신 날짜를 다시 불러온 뒤에 저장할 수 있어요.
         </AppText>
       ) : null}
       {update.error ? (
@@ -268,7 +292,7 @@ const styles = StyleSheet.create({
     fontSize: FontSize.body,
     color: Colors.errorText,
   },
-  saved: {
+  notice: {
     paddingHorizontal: Spacing.md,
     fontSize: FontSize.body,
     color: Colors.textSecondary,
