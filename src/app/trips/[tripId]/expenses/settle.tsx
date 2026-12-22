@@ -1,6 +1,6 @@
 import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
@@ -13,13 +13,26 @@ import { SpentSummaryCard } from '@/components/expense/spent-summary-card';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 import { useSettlements, useUpdateSettlement } from '@/hooks/use-expense';
 import { useMember } from '@/hooks/use-member';
+import {
+  isTripAccessRefused,
+  isTripNotFound,
+  useClearTripCache,
+} from '@/hooks/use-trip';
 import type { SettlementDirection } from '@/types/expense';
 
 export default function SettleScreen() {
   const { tripId } = useLocalSearchParams<{ tripId: string }>();
   const id = Number(tripId);
-  const { data, isPending, isError, isFetching, refetch } = useSettlements(id);
+  const { data, isPending, isError, error, isFetching, refetch } =
+    useSettlements(id);
   const updateSettlement = useUpdateSettlement(id);
+  const clearTripCache = useClearTripCache(tripId);
+  const isAccessRefused = isTripAccessRefused(error);
+
+  // 접근이 거절된 여행은 화면을 벗어나는 즉시 지출·정산·여행 캐시를 폐기합니다.
+  useEffect(() => {
+    if (isAccessRefused) clearTripCache();
+  }, [isAccessRefused, clearTripCache]);
   // 웹에서는 Alert 가 보이지 않아 화면에 표시합니다.
   const [actionError, setActionError] = useState<string | null>(null);
   // 내 정보를 받기 전이거나 받지 못하면 안내하지 않고 정산 내역은 그대로 보여 줍니다.
@@ -33,6 +46,28 @@ export default function SettleScreen() {
     return (
       <View style={styles.center}>
         <ActivityIndicator color={Colors.main} />
+      </View>
+    );
+  }
+
+  // 이 여행을 더 볼 수 없다는 응답(나갔거나 강퇴됨 40300, 삭제됨 40403)이면
+  // 받아 둔 구성원 이름과 금액을 숨기고 접근 거절 안내를 보여 줍니다.
+  if (isAccessRefused) {
+    return (
+      <View style={styles.center}>
+        <AppText style={styles.message}>
+          {isTripNotFound(error)
+            ? '삭제된 여행이에요.'
+            : '여행에서 나갔거나 강퇴되었어요.'}
+        </AppText>
+        <Button
+          title="홈으로"
+          variant="secondary"
+          onPress={() => {
+            router.dismissTo('/');
+            clearTripCache();
+          }}
+        />
       </View>
     );
   }

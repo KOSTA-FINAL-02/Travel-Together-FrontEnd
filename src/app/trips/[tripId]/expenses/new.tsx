@@ -36,13 +36,15 @@ type PlaceMode = 'PLACE' | 'FREE';
 export default function NewExpenseScreen() {
   const { tripId } = useLocalSearchParams<{ tripId: string }>();
   const id = Number(tripId);
-  const coursesQuery = useCourses(id);
+  // 바뀐 일차 날짜로 등록할 수 있게, 화면에 들어올 때 일정도 다시 받습니다.
+  const coursesQuery = useCourses(id, { refetchOnMount: 'always' });
   // 나간 사람을 분담자로 보내지 않게, 화면에 들어올 때 구성원을 다시 받습니다.
   const tripQuery = useTripAccess(tripId);
   const courses = coursesQuery.data;
   const members = tripQuery.data?.trip_members;
-  // 이번에 들어온 뒤 구성원을 받는 데 성공했는지. isFetchedAfterMount 는 실패해도 true 가 됩니다.
+  // 이번에 들어온 뒤 일정·구성원을 받는 데 성공했는지. isFetchedAfterMount 는 실패해도 true 가 됩니다.
   const [mountedAt] = useState(() => Date.now());
+  const hasFreshCourses = coursesQuery.dataUpdatedAt >= mountedAt;
   const hasFreshMembers = tripQuery.dataUpdatedAt >= mountedAt;
   const createExpense = useCreateExpense(id);
   const headerHeight = useHeaderHeight();
@@ -52,8 +54,8 @@ export default function NewExpenseScreen() {
   const [chosenKey, setChosenKey] = useState<string | null>(null);
   const [chosenMode, setChosenMode] = useState<PlaceMode>('PLACE');
   const [coursePlaceId, setCoursePlaceId] = useState<number | null>(null);
-  // 기타 지출의 날짜
-  const [etcDate, setEtcDate] = useState(() => new Date());
+  // 기타 지출의 날짜. 웹에서 입력을 비우면 null 이 되어 유효한 날짜를 고를 때까지 등록을 막습니다.
+  const [etcDate, setEtcDate] = useState<Date | null>(() => new Date());
   const [freePlaceName, setFreePlaceName] = useState('');
   const [total, setTotal] = useState(0);
   const [excludedIds, setExcludedIds] = useState<number[]>([]);
@@ -69,11 +71,18 @@ export default function NewExpenseScreen() {
   if (!Number.isInteger(id)) return <InvalidTripNotice />;
 
   // 일정·멤버를 받기 전에는 폼을 열지 않습니다. (기본 일차가 중간에 바뀌는 것을 막습니다.)
-  // 구성원은 캐시에 있어도 이번에 다시 받는 데 성공할 때까지 기다려, 나간 사람이 분담자에 들어가지 않게 합니다.
+  // 일정·구성원은 캐시에 있어도 이번에 다시 받는 데 성공할 때까지 기다려,
+  // 이전 일차 날짜나 나간 사람이 등록에 들어가지 않게 합니다.
   // 이미 받은 뒤의 재조회 실패는 data 가 남아 있어 폼과 입력값이 그대로 유지됩니다.
-  if (courses === undefined || members === undefined || !hasFreshMembers) {
-    const isCoursesFailed = courses === undefined && coursesQuery.isError;
+  if (
+    courses === undefined ||
+    !hasFreshCourses ||
+    members === undefined ||
+    !hasFreshMembers
+  ) {
     // 다시 받는 중에는 앞선 실패를 보여 주지 않고 기다립니다.
+    const isCoursesFailed =
+      !hasFreshCourses && coursesQuery.isError && !coursesQuery.isFetching;
     const isTripFailed =
       !hasFreshMembers && tripQuery.isError && !tripQuery.isFetching;
 
@@ -120,7 +129,17 @@ export default function NewExpenseScreen() {
   const course = courses.find(item => item.day === day);
   const places = course?.places ?? [];
   // 일차의 날짜가 null 이면 여행 날짜를 정하기 전이라 그 일차에는 등록할 수 없습니다.
-  const date = day === null ? toDateKey(etcDate) : (course?.date ?? null);
+  // 일정을 다시 받는 중이거나 실패한 경우에는 이전 course.date 로 등록하지 않습니다.
+  const isCourseDateReady =
+    hasFreshCourses && !coursesQuery.isFetching && !coursesQuery.isError;
+  const date =
+    day === null
+      ? etcDate === null
+        ? null
+        : toDateKey(etcDate)
+      : isCourseDateReady
+        ? (course?.date ?? null)
+        : null;
 
   const checkedMembers = members.filter(
     member => !excludedIds.includes(member.member_id),
@@ -328,7 +347,9 @@ export default function NewExpenseScreen() {
           {day === null && (
             <View style={styles.card}>
               <AppText style={styles.cardTitle}>언제 썼나요?</AppText>
-              <AppText style={styles.empty}>{date}</AppText>
+              <AppText style={styles.empty}>
+                {date ?? '날짜를 선택해 주세요.'}
+              </AppText>
               <ExpenseDatePicker value={etcDate} onChange={setEtcDate} />
             </View>
           )}
@@ -376,7 +397,26 @@ export default function NewExpenseScreen() {
           </View>
         </ScrollView>
         <View style={styles.footer}>
-          {date === null && (
+          {day === null && date === null && (
+            <AppText style={styles.warning}>지출 날짜를 선택해 주세요.</AppText>
+          )}
+          {day !== null && !isCourseDateReady && (
+            <>
+              <AppText style={styles.warning}>
+                {coursesQuery.isFetching
+                  ? '최신 일정을 불러오는 중이에요.'
+                  : '최신 일정을 불러오지 못했어요. 다시 시도해 주세요.'}
+              </AppText>
+              {!coursesQuery.isFetching && (
+                <Button
+                  title="일정 다시 불러오기"
+                  variant="secondary"
+                  onPress={() => coursesQuery.refetch()}
+                />
+              )}
+            </>
+          )}
+          {day !== null && isCourseDateReady && date === null && (
             <AppText style={styles.warning}>
               여행 날짜를 먼저 정해 주세요. 정하기 전에는 &apos;기타&apos;에서
               날짜를 골라 등록할 수 있어요.

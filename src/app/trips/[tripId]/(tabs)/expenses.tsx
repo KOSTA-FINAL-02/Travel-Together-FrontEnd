@@ -1,5 +1,5 @@
-import { Link, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { Link, router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -19,6 +19,11 @@ import {
   useRefreshExpenseOnFocus,
   useUpdateBudget,
 } from '@/hooks/use-expense';
+import {
+  isTripAccessRefused,
+  isTripNotFound,
+  useClearTripCache,
+} from '@/hooks/use-trip';
 
 const ALL_KEY = 'ALL';
 /** 목록 끝이 '지출 등록' 버튼에 가리지 않게 비워 두는 높이 */
@@ -36,7 +41,20 @@ export default function ExpensesScreen() {
   const [selectedKey, setSelectedKey] = useState(ALL_KEY);
   const [isBudgetOpen, setIsBudgetOpen] = useState(false);
   const [budgetError, setBudgetError] = useState<string | null>(null);
-  useRefreshExpenseOnFocus();
+  const clearTripCache = useClearTripCache(tripId);
+  useRefreshExpenseOnFocus(id);
+
+  const queryErrors = [
+    expensesQuery.error,
+    summaryQuery.error,
+    coursesQuery.error,
+  ];
+  const isAccessRefused = queryErrors.some(isTripAccessRefused);
+
+  // 접근이 거절된 여행은 화면을 벗어나는 즉시 지출·정산·여행 캐시를 폐기합니다.
+  useEffect(() => {
+    if (isAccessRefused) clearTripCache();
+  }, [isAccessRefused, clearTripCache]);
 
   const options: DayChipOption[] = [
     { key: ALL_KEY, label: '전체' },
@@ -67,6 +85,28 @@ export default function ExpensesScreen() {
     return (
       <View style={styles.center}>
         <ActivityIndicator color={Colors.main} />
+      </View>
+    );
+  }
+
+  // 이 여행을 더 볼 수 없다는 응답(나갔거나 강퇴됨 40300, 삭제됨 40403)이면
+  // 받아 둔 지출·합계도 숨기고 접근 거절 안내를 보여 줍니다.
+  if (isAccessRefused) {
+    return (
+      <View style={styles.center}>
+        <AppText style={styles.message}>
+          {queryErrors.some(isTripNotFound)
+            ? '삭제된 여행이에요.'
+            : '여행에서 나갔거나 강퇴되었어요.'}
+        </AppText>
+        <Button
+          title="홈으로"
+          variant="secondary"
+          onPress={() => {
+            router.dismissTo('/');
+            clearTripCache();
+          }}
+        />
       </View>
     );
   }

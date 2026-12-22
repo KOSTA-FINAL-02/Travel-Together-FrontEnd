@@ -15,8 +15,26 @@ import {
   updateBudget,
   updateSettlement,
 } from '@/api/expense';
+import { refreshCourses } from '@/hooks/use-course';
 import { useAuthStore } from '@/stores/auth-store';
 import type { CreateExpenseRequest } from '@/types/expense';
+
+/** 이 여행의 지출·요약·정산 쿼리 키 목록 */
+export function getExpenseQueryKeys(tripId: number) {
+  return [
+    ['expense', 'list', tripId],
+    ['expense', 'summary', tripId],
+    ['expense', 'settlements', tripId],
+  ] as const;
+}
+
+/** 이 여행의 지출·요약·정산 캐시를 지웁니다. (나가기·강퇴·삭제·접근 거절 시) */
+export function clearExpenseCache(queryClient: QueryClient, tripId: number) {
+  if (!Number.isInteger(tripId)) return;
+  for (const queryKey of getExpenseQueryKeys(tripId)) {
+    queryClient.removeQueries({ queryKey });
+  }
+}
 
 export function useExpenses(tripId: number) {
   const isLoggedIn = useAuthStore(state => state.accessToken !== null);
@@ -51,16 +69,19 @@ export function useSettlements(tripId: number) {
 }
 
 /**
- * 이 화면이 보일 때마다 지출 정보를 다시 받습니다.
- * 여행방 탭은 닫히지 않아, 다른 구성원이 등록·정산한 내용이 저절로 들어오지 않습니다.
+ * 이 화면이 보일 때마다 지출 정보와 현재 여행의 일정을 다시 받습니다.
+ * 여행방 탭은 닫히지 않아, 다른 구성원이 등록·정산하거나 여행 날짜를 바꾼 내용이 저절로 들어오지 않습니다.
  */
-export function useRefreshExpenseOnFocus() {
+export function useRefreshExpenseOnFocus(tripId: number) {
   const queryClient = useQueryClient();
 
   useFocusEffect(
     useCallback(() => {
       void queryClient.invalidateQueries({ queryKey: ['expense'] });
-    }, [queryClient]),
+      if (Number.isInteger(tripId)) {
+        void refreshCourses(queryClient, tripId);
+      }
+    }, [queryClient, tripId]),
   );
 }
 
