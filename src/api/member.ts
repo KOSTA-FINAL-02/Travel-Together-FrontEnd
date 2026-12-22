@@ -2,9 +2,12 @@ import { request } from '@/api/client';
 import type {
   CreateMemberRequest,
   CreateMemberResponse,
+  GetMemberResponse,
   LoginKakaoMemberRequest,
   LoginMemberRequest,
   LoginMemberResponse,
+  UpdateMemberPasswordRequest,
+  UpdateMemberRequest,
 } from '@/types/member';
 
 export function createMember(body: CreateMemberRequest) {
@@ -27,4 +30,16 @@ export function createKakaoLogin(body: LoginKakaoMemberRequest) {
     method: 'POST',
     body,
   });
+}
+
+export function getMember(signal?: AbortSignal) {
+  return request<GetMemberResponse>('/members/me', { signal });
+}
+
+export function updateMember(body: UpdateMemberRequest) {
+  return request<number>('/members/me', { method: 'PATCH', body });
+}
+
+export function updateMemberPassword(body: UpdateMemberPasswordRequest) {
+  return request<number>('/members/me/password', { method: 'PATCH', body });
 }

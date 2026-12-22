@@ -27,6 +27,8 @@ type DateCandidateSectionProps = {
   availableDates: GetAvailableDatesResponse;
   /** 이미 정한 여행 날짜. 정하지 않았으면 null */
   confirmedStart: string | null;
+  /** 구성원 날짜나 여행 정보를 다시 받지 못해 옛 값일 수 있으면 true. 이때는 여행 날짜를 정하지 않습니다. */
+  isOutdated: boolean;
 };
 
 /**
@@ -39,6 +41,7 @@ export function DateCandidateSection({
   tripMembers,
   availableDates,
   confirmedStart,
+  isOutdated,
 }: DateCandidateSectionProps) {
   const { pendingNicknames, candidates } = getDateCandidates(
     tripMembers,
@@ -52,7 +55,8 @@ export function DateCandidateSection({
   const picked = candidates.find(item => item.start_date === pickedStart);
 
   function handleConfirm(candidate: DateCandidate) {
-    if (isPending) return;
+    // 옛 값으로 계산한 후보는 그사이 다른 구성원이 뺀 날짜일 수 있습니다. 서버는 확정할 때 다시 확인하지 않습니다.
+    if (isPending || isOutdated) return;
     mutate(candidate);
   }
 
@@ -113,11 +117,17 @@ export function DateCandidateSection({
               {error.message}
             </AppText>
           ) : null}
+          {isOutdated ? (
+            <AppText style={styles.guide}>
+              최신 정보를 다시 불러온 뒤에 정할 수 있어요.
+            </AppText>
+          ) : null}
           <Button
             title={isPending ? '정하는 중...' : '이 날짜로 정하기'}
             disabled={
               picked === undefined ||
               isPending ||
+              isOutdated ||
               picked.start_date === confirmedStart
             }
             onPress={() => picked && handleConfirm(picked)}

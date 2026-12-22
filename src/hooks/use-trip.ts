@@ -4,6 +4,8 @@ import {
   useQueryClient,
   type QueryClient,
 } from '@tanstack/react-query';
+import { useFocusEffect, usePathname } from 'expo-router';
+import { useCallback, useEffect } from 'react';
 
 import { ApiError } from '@/api/client';
 import { ErrorCode } from '@/api/error-code';
@@ -21,7 +23,9 @@ import {
   updateTrip,
 } from '@/api/trip';
 import { clearAssistantCache } from '@/hooks/use-assistant';
+import { useAuthStore } from '@/stores/auth-store';
 import type {
+  GetAvailableDatesResponse,
   UpdateAvailableDatesRequest,
   UpdateTripRequest,
 } from '@/types/trip';
@@ -34,6 +38,59 @@ export function useTrips() {
     queryKey: TRIP_LIST_KEY,
     queryFn: ({ signal }) => getTrips(signal),
   });
+}
+
+/*
+ * 여행 정보는 서버가 바뀌었다고 알려 주지 않습니다. 그래서 다른 구성원이 이름·날짜를 바꿔도
+ * 이 기기는 스스로 다시 받기 전까지 옛 값을 보여 줍니다. 전역 staleTime(60초)은 "다시 받아도 되는 상태"일 뿐이고,
+ * 하단 탭과 여행방 탭은 한 번 열리면 닫히지 않아 "화면이 새로 열릴 때 다시 받기"도 일어나지 않습니다.
+ * 아래 훅들은 화면이 다시 보일 때마다 신선도와 관계없이 다시 받습니다(방금 다른 구성원이 바꿨을 수 있음).
+ * 받는 중인 조회가 있으면 취소하고 새로 받습니다. 그 조회는 다른 구성원이 바꾸기 전에 보냈을 수 있기 때문입니다.
+ * (TanStack 은 받아 둔 데이터가 없을 때(첫 조회)는 취소하지 않고 그 조회를 씁니다. 그 조회는 이 화면이 열리며 시작한 것입니다)
+ */
+
+/** 이 화면이 보일 때마다 내 여행 목록을 다시 받습니다. (홈 여행 카드·여행 탭·마이페이지) */
+export function useRefreshTripsOnFocus() {
+  const queryClient = useQueryClient();
+
+  useFocusEffect(
+    useCallback(() => {
+      void queryClient.invalidateQueries({ queryKey: TRIP_LIST_KEY });
+    }, [queryClient]),
+  );
+}
+
+/** 이 여행의 정보와 구성원 가능한 날짜를 다시 받습니다. */
+function refreshTrip(queryClient: QueryClient, tripId: string) {
+  // ['trip', tripId] 로 시작하는 쿼리(여행 정보, 가능한 날짜)를 함께 다시 받습니다. 보고 있는 화면의 쿼리만 다시 요청됩니다.
+  return queryClient.invalidateQueries({ queryKey: ['trip', tripId] });
+}
+
+/** 이 화면이 보일 때마다 이 여행의 정보(이름·날짜·구성원)와 가능한 날짜를 다시 받습니다. (날짜 화면) */
+export function useRefreshTripOnFocus(tripId: string) {
+  const queryClient = useQueryClient();
+
+  useFocusEffect(
+    useCallback(() => {
+      void refreshTrip(queryClient, tripId);
+    }, [queryClient, tripId]),
+  );
+}
+
+/**
+ * 여행방이 열려 있는 동안 보이는 화면이 바뀔 때마다(여행방 탭 이동, 날짜·장소 상세 등에서 돌아옴)
+ * 이 여행의 정보를 다시 받습니다. 여행방 레이아웃에서 부릅니다.
+ * 여행방 탭은 직접 만든 탭(expo-router/ui)이라 탭마다의 포커스 대신 지금 화면 주소가 바뀌는 것으로 알아챕니다.
+ * 상단 여행 이름은 모든 탭에 보이므로 탭 화면마다 두지 않고 여기서 한 번에 맞춥니다.
+ */
+export function useRefreshTripOnScreenChange(tripId: string) {
+  const queryClient = useQueryClient();
+  const pathname = usePathname();
+
+  // pathname 은 값을 쓰지 않고 "화면이 바뀌었다"는 계기로만 의존값에 둡니다.
+  useEffect(() => {
+    void refreshTrip(queryClient, tripId);
+  }, [pathname, queryClient, tripId]);
 }
 
 export function useCreateTrip() {
@@ -131,6 +188,18 @@ export function useLeaveTrip(tripId: string) {
 /** 여행이 없다는 응답(40403)인지 확인합니다. */
 export function isTripNotFound(error: unknown) {
   return error instanceof ApiError && error.code === ErrorCode.TRIP_NOT_FOUND;
+}
+
+/**
+ * 이 여행을 더 볼 수 없다는 조회 응답인지 확인합니다. 다시 요청해도 결과가 같습니다.
+ * (구성원이 아님 40300 = 나갔거나 강퇴됨, 여행이 없음 40403 = 삭제됨)
+ * 조회 응답에만 씁니다. 수정 요청의 40300 은 "방장이 아님"일 수도 있습니다.
+ */
+export function isTripAccessRefused(error: unknown) {
+  return (
+    isTripNotFound(error) ||
+    (error instanceof ApiError && error.code === ErrorCode.FORBIDDEN)
+  );
 }
 
 /**
@@ -234,13 +303,42 @@ export function useAvailableDates(tripId: string) {
 
 export function useUpdateAvailableDates(tripId: string) {
   const queryClient = useQueryClient();
+  const memberId = useAuthStore(state => state.memberId);
 
   return useMutation({
     mutationFn: (body: UpdateAvailableDatesRequest) =>
       updateAvailableDates(tripId, body),
-    onSuccess: () =>
-      queryClient.invalidateQueries({
-        queryKey: ['trip', tripId, 'available-dates'],
-      }),
+    // 보낸 시각. 이보다 나중에 받은 조회는 이 저장 뒤의 서버 값일 수 있어 아래에서 덮어쓰지 않습니다.
+    onMutate: () => ({ sentAt: Date.now() }),
+    onSuccess: (_, body, { sentAt }) => {
+      const queryKey = ['trip', tripId, 'available-dates'];
+      // 저장이 성공하면 서버의 내 날짜는 보낸 날짜입니다(통째로 바꿈, 응답 본문 없음).
+      // 다시 받기가 실패하거나 오프라인으로 멈춰도 화면과 날짜 후보가 저장한 값을 쓰도록 내 항목을 먼저 바꿉니다.
+      // - 보내기 전에 받은 캐시만 바꿉니다. 보낸 뒤에 받은 조회(로그아웃 뒤 새로 받은 것 등)는 이 저장보다
+      //   새 값일 수 있어 그대로 두고, 이어지는 다시 받기에 맡깁니다.
+      // - 받은 시각은 그대로 둡니다. 바꾼 것은 내 항목뿐이라 다른 구성원의 날짜는 여전히 그때 받은 값이고,
+      //   날짜 화면은 이 시각과 마지막 실패 시각을 비교해 "옛 값일 수 있음"을 판단합니다.
+      //   (setQueryData 는 조회 오류 상태를 지우므로 isError 로는 판단하지 않습니다)
+      const cached = queryClient.getQueryState(queryKey);
+      if (cached !== undefined && cached.dataUpdatedAt <= sentAt) {
+        queryClient.setQueryData<GetAvailableDatesResponse>(
+          queryKey,
+          current =>
+            current?.map(member =>
+              member.member_id === memberId
+                ? { ...member, dates: [...body.dates].sort() }
+                : member,
+            ),
+          { updatedAt: cached.dataUpdatedAt },
+        );
+      }
+      // 다른 구성원의 날짜를 위해 다시 받습니다. (실패하면 마지막 실패 시각이 남아 "옛 값일 수 있음"이 유지됩니다)
+      return queryClient.invalidateQueries({ queryKey });
+    },
+    // 실패하면 서버 상태를 다시 받아 맞춥니다. 기다리지 않아 실패 안내는 바로 보입니다.
+    // 그사이 나갔거나 강퇴됐으면(40300) 다시 받는 조회도 거절되어, 날짜 화면이 옛 날짜 대신 이를 안내합니다.
+    onError: () => {
+      void refreshTrip(queryClient, tripId);
+    },
   });
 }
