@@ -1,15 +1,17 @@
 import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
+import { AccountNoticeModal } from '@/components/expense/account-notice-modal';
 import { formatWon } from '@/components/expense/format-won';
 import { SettlementItem } from '@/components/expense/settlement-item';
 import { SpentSummaryCard } from '@/components/expense/spent-summary-card';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 import { useSettlements, useUpdateSettlement } from '@/hooks/use-expense';
+import { useMember } from '@/hooks/use-member';
 import type { SettlementDirection } from '@/types/expense';
 
 export default function SettleScreen() {
@@ -19,6 +21,10 @@ export default function SettleScreen() {
   const updateSettlement = useUpdateSettlement(id);
   // 웹에서는 Alert 가 보이지 않아 화면에 표시합니다.
   const [actionError, setActionError] = useState<string | null>(null);
+  // 내 정보를 받기 전이거나 받지 못하면 안내하지 않고 정산 내역은 그대로 보여 줍니다.
+  const { data: member } = useMember();
+  const needsAccount = member?.account_num === null;
+  const [isNoticeClosed, setIsNoticeClosed] = useState(false);
 
   if (isPending) {
     return (
@@ -60,6 +66,12 @@ export default function SettleScreen() {
     );
   };
 
+  const handleRegisterAccount = () => {
+    // 창이 다음 화면 위에 남지 않게 먼저 닫습니다.
+    setIsNoticeClosed(true);
+    router.push('/profile/edit');
+  };
+
   return (
     <SafeAreaView style={styles.screen} edges={['bottom']}>
       <ScrollView contentContainerStyle={styles.content}>
@@ -80,7 +92,9 @@ export default function SettleScreen() {
             {actionError}
           </AppText>
         )}
-        <AppText style={styles.hint}>계좌번호를 등록해주세요</AppText>
+        {needsAccount && (
+          <AppText style={styles.hint}>계좌번호를 등록해주세요</AppText>
+        )}
         <View style={styles.card}>
           <AppText style={styles.cardTitle}>정산</AppText>
           {data.length === 0 ? (
@@ -100,6 +114,12 @@ export default function SettleScreen() {
           )}
         </View>
       </ScrollView>
+      {needsAccount && !isNoticeClosed && (
+        <AccountNoticeModal
+          onClose={() => setIsNoticeClosed(true)}
+          onConfirm={handleRegisterAccount}
+        />
+      )}
     </SafeAreaView>
   );
 }
