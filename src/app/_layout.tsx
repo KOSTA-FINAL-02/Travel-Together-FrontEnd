@@ -72,7 +72,11 @@ export default function RootLayout() {
             <Stack.Protected guard={isLoggedIn}>
               <Stack.Screen
                 name="profile/edit"
-                options={{ title: '회원정보 수정' }}
+                options={{ title: '프로필 편집' }}
+              />
+              <Stack.Screen
+                name="profile/password"
+                options={{ title: '비밀번호 변경' }}
               />
               <Stack.Screen
                 name="trips/new"
