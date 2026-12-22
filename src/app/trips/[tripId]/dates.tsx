@@ -1,5 +1,5 @@
-import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -12,7 +12,10 @@ import {
 import { DateCandidateSection } from '@/components/trip/date-candidate-section';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 import {
+  isTripAccessRefused,
+  isTripNotFound,
   useAvailableDates,
+  useClearTripCache,
   useRefreshTripOnFocus,
   useTrip,
   useUpdateAvailableDates,
@@ -59,6 +62,7 @@ export default function DatesScreen() {
   } = useTrip(tripId);
   // 들어올 때마다 여행 정보와 구성원들의 가능한 날짜를 다시 받습니다(다른 구성원이 방금 골랐을 수 있음).
   useRefreshTripOnFocus(tripId);
+  const clearTripCache = useClearTripCache(tripId);
   // 아직 고르지 않았으면 서버에 저장된 내 날짜를 보여줍니다.
   const [editedDates, setEditedDates] = useState<string[] | null>(null);
   // 내 날짜를 저장했는지. 이동은 저장한 순간의 값이 아니라 역할을 확인한 뒤 정합니다(아래 effect).
@@ -70,9 +74,13 @@ export default function DatesScreen() {
 
   // 저장 뒤 구성원으로 확인되면 돌아갑니다(구성원은 여행 날짜를 정하지 않음).
   // 방장이거나 아직 모르면 화면에 남습니다. 저장 중에 여행 정보가 도착해도 그때 맞게 정해집니다.
-  useEffect(() => {
-    if (hasSaved && myRole === 'GUEST') router.back();
-  }, [hasSaved, myRole]);
+  // 이 화면이 보일 때만 돌아갑니다. useFocusEffect 는 보이는 동안 의존값이 바뀌면 다시 실행되고,
+  // 다른 화면에 가려진 동안에는 실행되지 않다가 다시 보일 때 실행됩니다. 그래서 위에 올라온 화면을 닫지 않습니다.
+  useFocusEffect(
+    useCallback(() => {
+      if (hasSaved && myRole === 'GUEST') router.back();
+    }, [hasSaved, myRole]),
+  );
 
   if (isPending) {
     return (
@@ -82,8 +90,34 @@ export default function DatesScreen() {
     );
   }
 
+  // 이 여행을 더 볼 수 없다는 응답(나갔거나 강퇴됨 40300, 삭제됨 40403)은 다시 받아도 같습니다.
+  // 받아 둔 날짜가 있어도 보여 주지 않습니다. 아래 "최신이 아닐 수 있음" 안내로 넘기지 않습니다.
+  // (강퇴는 웹소켓 알림으로도 오지만, 그때 연결이 끊겨 있었으면 이 응답으로만 알 수 있습니다)
+  // 삭제된 여행이면 여행 정보 조회는 40403 이지만, 가능한 날짜 조회는 구성원을 찾지 못해 40300 으로 옵니다.
+  // 그래서 둘 중 하나라도 40403 이면 삭제로 안내합니다.
+  const queryErrors = [error, tripError];
+  if (queryErrors.some(isTripAccessRefused)) {
+    return (
+      <View style={styles.center}>
+        <AppText style={styles.guide}>
+          {queryErrors.some(isTripNotFound)
+            ? '삭제된 여행이에요.'
+            : '여행에서 나갔거나 강퇴되었어요.'}
+        </AppText>
+        <Button
+          title="홈으로"
+          variant="secondary"
+          onPress={() => {
+            router.dismissTo('/');
+            clearTripCache();
+          }}
+        />
+      </View>
+    );
+  }
+
   // 받아 둔 날짜가 없을 때만 전체를 오류 화면으로 바꿉니다.
-  // 받아 둔 날짜가 있는데 다시 받기만 실패했으면 화면(저장 안내·날짜 정하기)은 두고 아래에 안내합니다.
+  // 받아 둔 날짜가 있는데 다시 받기만 실패했으면 화면(저장 안내·달력)은 두고 아래에 안내합니다.
   if (data === undefined) {
     return (
       <View style={styles.center}>
@@ -102,6 +136,16 @@ export default function DatesScreen() {
   const savedDates =
     data.find(member => member.member_id === memberId)?.dates ?? [];
   const selectedDates = editedDates ?? savedDates;
+
+  // 받아 둔 값은 있는데 다시 받기에 실패한 상태(네트워크·서버 오류). 달력과 저장 안내는 두고 위에 안내합니다.
+  // 이때 후보는 그사이 다른 구성원이 뺀 날짜일 수 있어 여행 날짜 확정은 막습니다(서버는 확정할 때 다시 확인하지 않음).
+  // (여행 정보가 아예 없을 때의 실패는 아래 여행 정보 영역이 따로 안내합니다)
+  const isOutdated = isError || (hasTripError && trip !== undefined);
+  const isRefetchingAny = isRefetching || isRefetchingTrip;
+  const handleRefetch = () => {
+    void refetch();
+    void refetchTrip();
+  };
 
   const handleToggle = (date: string) => {
     setHasSaved(false);
@@ -140,17 +184,17 @@ export default function DatesScreen() {
         <AppText style={styles.guide}>
           갈 수 있는 날을 모두 선택해 주세요.
         </AppText>
-        {isError ? (
+        {isOutdated ? (
           <View style={styles.refetchError}>
             <AppText accessibilityRole="alert" style={styles.refetchErrorText}>
-              최신 날짜를 불러오지 못했어요. 다른 구성원의 날짜가 최신이 아닐 수
-              있어요.
+              최신 정보를 불러오지 못했어요. 지금 보이는 날짜와 구성원이 최신이
+              아닐 수 있어요.
             </AppText>
             <Button
-              title={isRefetching ? '다시 불러오는 중...' : '다시 불러오기'}
+              title={isRefetchingAny ? '다시 불러오는 중...' : '다시 불러오기'}
               variant="secondary"
-              disabled={isRefetching}
-              onPress={() => void refetch()}
+              disabled={isRefetchingAny}
+              onPress={handleRefetch}
             />
           </View>
         ) : null}
@@ -182,6 +226,7 @@ export default function DatesScreen() {
             tripMembers={trip.trip_members}
             availableDates={data}
             confirmedStart={trip.start_date}
+            isOutdated={isOutdated}
           />
         ) : null}
       </ScrollView>

@@ -191,6 +191,18 @@ export function isTripNotFound(error: unknown) {
 }
 
 /**
+ * 이 여행을 더 볼 수 없다는 조회 응답인지 확인합니다. 다시 요청해도 결과가 같습니다.
+ * (구성원이 아님 40300 = 나갔거나 강퇴됨, 여행이 없음 40403 = 삭제됨)
+ * 조회 응답에만 씁니다. 수정 요청의 40300 은 "방장이 아님"일 수도 있습니다.
+ */
+export function isTripAccessRefused(error: unknown) {
+  return (
+    isTripNotFound(error) ||
+    (error instanceof ApiError && error.code === ErrorCode.FORBIDDEN)
+  );
+}
+
+/**
  * 방장이 여행을 삭제합니다. 성공하면 내 여행 목록을 다시 받습니다.
  * 여행이 없다는 응답(40403)은 이미 삭제된 상태이므로 성공으로 봅니다.
  * 그 밖의 실패는 서버는 삭제했는데 응답을 잃은 것일 수 있어 한 번 조회해 보고, 없으면 성공으로 봅니다.
@@ -309,6 +321,11 @@ export function useUpdateAvailableDates(tripId: string) {
         ),
       );
       return queryClient.invalidateQueries({ queryKey });
+    },
+    // 실패하면 서버 상태를 다시 받아 맞춥니다. 기다리지 않아 실패 안내는 바로 보입니다.
+    // 그사이 나갔거나 강퇴됐으면(40300) 다시 받는 조회도 거절되어, 날짜 화면이 옛 날짜 대신 이를 안내합니다.
+    onError: () => {
+      void refreshTrip(queryClient, tripId);
     },
   });
 }
