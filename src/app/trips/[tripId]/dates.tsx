@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -45,7 +45,7 @@ function getAvailability(
 export default function DatesScreen() {
   const { tripId } = useLocalSearchParams<{ tripId: string }>();
   const memberId = useAuthStore(state => state.memberId);
-  const { data, isPending, isError, error, refetch } =
+  const { data, isPending, isError, error, refetch, isRefetching } =
     useAvailableDates(tripId);
   const update = useUpdateAvailableDates(tripId);
   // 여행 정보는 방장인지·일수·구성원을 알려 줍니다. 가능한 날짜와 따로 받으므로 실패도 따로 다룹니다.
@@ -61,8 +61,18 @@ export default function DatesScreen() {
   useRefreshTripOnFocus(tripId);
   // 아직 고르지 않았으면 서버에 저장된 내 날짜를 보여줍니다.
   const [editedDates, setEditedDates] = useState<string[] | null>(null);
-  // 방장이 내 날짜를 저장한 뒤 화면에 남아 있을 때 보여 주는 안내
-  const [isSavedNoticeVisible, setIsSavedNoticeVisible] = useState(false);
+  // 내 날짜를 저장했는지. 이동은 저장한 순간의 값이 아니라 역할을 확인한 뒤 정합니다(아래 effect).
+  const [hasSaved, setHasSaved] = useState(false);
+  // 내 역할. 여행 정보를 받기 전에는 모름(null)이고, 모르는 동안은 구성원으로 처리하지 않습니다.
+  const myRole =
+    trip?.trip_members.find(member => member.member_id === memberId)?.role ??
+    null;
+
+  // 저장 뒤 구성원으로 확인되면 돌아갑니다(구성원은 여행 날짜를 정하지 않음).
+  // 방장이거나 아직 모르면 화면에 남습니다. 저장 중에 여행 정보가 도착해도 그때 맞게 정해집니다.
+  useEffect(() => {
+    if (hasSaved && myRole === 'GUEST') router.back();
+  }, [hasSaved, myRole]);
 
   if (isPending) {
     return (
@@ -72,10 +82,14 @@ export default function DatesScreen() {
     );
   }
 
-  if (isError) {
+  // 받아 둔 날짜가 없을 때만 전체를 오류 화면으로 바꿉니다.
+  // 받아 둔 날짜가 있는데 다시 받기만 실패했으면 화면(저장 안내·날짜 정하기)은 두고 아래에 안내합니다.
+  if (data === undefined) {
     return (
       <View style={styles.center}>
-        <AppText style={styles.guide}>{error.message}</AppText>
+        <AppText style={styles.guide}>
+          {error?.message ?? '가능한 날짜를 불러오지 못했어요.'}
+        </AppText>
         <Button
           title="다시 불러오기"
           variant="secondary"
@@ -90,7 +104,7 @@ export default function DatesScreen() {
   const selectedDates = editedDates ?? savedDates;
 
   const handleToggle = (date: string) => {
-    setIsSavedNoticeVisible(false);
+    setHasSaved(false);
     setEditedDates(
       selectedDates.includes(date)
         ? selectedDates.filter(item => item !== date)
@@ -99,26 +113,18 @@ export default function DatesScreen() {
   };
 
   // 방장만 여행 날짜를 정합니다. 후보는 서버에 저장된 구성원 날짜로 계산합니다.
-  const isHost =
-    trip?.trip_members.some(
-      member => member.member_id === memberId && member.role === 'HOST',
-    ) ?? false;
+  const isHost = myRole === 'HOST';
 
   const handleSubmit = () => {
     if (update.isPending) return;
     update.mutate(
       { dates: [...selectedDates].sort() },
       {
-        // 저장이 끝나면 가능한 날짜를 다시 받은 뒤입니다(useUpdateAvailableDates).
-        // 방장은 화면에 남겨, 방금 저장한 날짜가 반영된 후보로 바로 여행 날짜를 정할 수 있게 합니다.
-        // 구성원은 날짜를 정하지 않으므로 지금처럼 돌아갑니다.
+        // 저장한 날짜는 캐시에 이미 들어가 있어(useUpdateAvailableDates) 고른 값을 지워도 화면이 그대로입니다.
+        // 방장은 화면에 남아 방금 저장한 날짜가 반영된 후보로 바로 여행 날짜를 정하고, 구성원은 위 effect 가 돌려보냅니다.
         onSuccess: () => {
-          if (!isHost) {
-            router.back();
-            return;
-          }
           setEditedDates(null);
-          setIsSavedNoticeVisible(true);
+          setHasSaved(true);
         },
       },
     );
@@ -134,6 +140,20 @@ export default function DatesScreen() {
         <AppText style={styles.guide}>
           갈 수 있는 날을 모두 선택해 주세요.
         </AppText>
+        {isError ? (
+          <View style={styles.refetchError}>
+            <AppText accessibilityRole="alert" style={styles.refetchErrorText}>
+              최신 날짜를 불러오지 못했어요. 다른 구성원의 날짜가 최신이 아닐 수
+              있어요.
+            </AppText>
+            <Button
+              title={isRefetching ? '다시 불러오는 중...' : '다시 불러오기'}
+              variant="secondary"
+              disabled={isRefetching}
+              onPress={() => void refetch()}
+            />
+          </View>
+        ) : null}
         <AvailabilityCalendar
           selectedDates={selectedDates}
           availability={getAvailability(data, memberId, selectedDates)}
@@ -166,7 +186,7 @@ export default function DatesScreen() {
         ) : null}
       </ScrollView>
 
-      {isSavedNoticeVisible ? (
+      {hasSaved && myRole !== 'GUEST' ? (
         <AppText accessibilityRole="alert" style={styles.saved}>
           내 날짜를 저장했어요.
         </AppText>
@@ -210,5 +230,7 @@ const styles = StyleSheet.create({
   },
   actions: { padding: Spacing.md },
   tripError: { gap: Spacing.sm },
+  refetchError: { gap: Spacing.sm },
+  refetchErrorText: { fontSize: FontSize.body, color: Colors.errorText },
   tripErrorText: { fontSize: FontSize.body, color: Colors.errorText },
 });

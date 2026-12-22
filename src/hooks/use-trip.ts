@@ -23,7 +23,9 @@ import {
   updateTrip,
 } from '@/api/trip';
 import { clearAssistantCache } from '@/hooks/use-assistant';
+import { useAuthStore } from '@/stores/auth-store';
 import type {
+  GetAvailableDatesResponse,
   UpdateAvailableDatesRequest,
   UpdateTripRequest,
 } from '@/types/trip';
@@ -43,7 +45,8 @@ export function useTrips() {
  * 이 기기는 스스로 다시 받기 전까지 옛 값을 보여 줍니다. 전역 staleTime(60초)은 "다시 받아도 되는 상태"일 뿐이고,
  * 하단 탭과 여행방 탭은 한 번 열리면 닫히지 않아 "화면이 새로 열릴 때 다시 받기"도 일어나지 않습니다.
  * 아래 훅들은 화면이 다시 보일 때마다 신선도와 관계없이 다시 받습니다(방금 다른 구성원이 바꿨을 수 있음).
- * 이미 받는 중이면 새로 보내지 않고 그 조회를 씁니다(화면이 열리며 시작한 첫 조회와 겹쳐도 한 번).
+ * 받는 중인 조회가 있으면 취소하고 새로 받습니다. 그 조회는 다른 구성원이 바꾸기 전에 보냈을 수 있기 때문입니다.
+ * (TanStack 은 받아 둔 데이터가 없을 때(첫 조회)는 취소하지 않고 그 조회를 씁니다. 그 조회는 이 화면이 열리며 시작한 것입니다)
  */
 
 /** 이 화면이 보일 때마다 내 여행 목록을 다시 받습니다. (홈 여행 카드·여행 탭·마이페이지) */
@@ -52,21 +55,15 @@ export function useRefreshTripsOnFocus() {
 
   useFocusEffect(
     useCallback(() => {
-      void queryClient.invalidateQueries(
-        { queryKey: TRIP_LIST_KEY },
-        { cancelRefetch: false },
-      );
+      void queryClient.invalidateQueries({ queryKey: TRIP_LIST_KEY });
     }, [queryClient]),
   );
 }
 
-/** 이 여행의 정보와 구성원 가능한 날짜를 다시 받습니다. 받는 중인 조회가 있으면 그것을 씁니다. */
+/** 이 여행의 정보와 구성원 가능한 날짜를 다시 받습니다. */
 function refreshTrip(queryClient: QueryClient, tripId: string) {
   // ['trip', tripId] 로 시작하는 쿼리(여행 정보, 가능한 날짜)를 함께 다시 받습니다. 보고 있는 화면의 쿼리만 다시 요청됩니다.
-  return queryClient.invalidateQueries(
-    { queryKey: ['trip', tripId] },
-    { cancelRefetch: false },
-  );
+  return queryClient.invalidateQueries({ queryKey: ['trip', tripId] });
 }
 
 /** 이 화면이 보일 때마다 이 여행의 정보(이름·날짜·구성원)와 가능한 날짜를 다시 받습니다. (날짜 화면) */
@@ -294,13 +291,24 @@ export function useAvailableDates(tripId: string) {
 
 export function useUpdateAvailableDates(tripId: string) {
   const queryClient = useQueryClient();
+  const memberId = useAuthStore(state => state.memberId);
 
   return useMutation({
     mutationFn: (body: UpdateAvailableDatesRequest) =>
       updateAvailableDates(tripId, body),
-    onSuccess: () =>
-      queryClient.invalidateQueries({
-        queryKey: ['trip', tripId, 'available-dates'],
-      }),
+    onSuccess: (_, body) => {
+      const queryKey = ['trip', tripId, 'available-dates'];
+      // 저장이 성공하면 서버의 내 날짜는 보낸 날짜입니다(통째로 바꿈, 응답 본문 없음).
+      // 다시 받기가 실패하거나 오프라인으로 멈춰도 화면과 날짜 후보가 저장한 값을 쓰도록 내 항목을 먼저 바꿉니다.
+      // 그다음 다른 구성원의 날짜를 위해 다시 받습니다. (실패하면 그 오류가 조회 상태로 남습니다)
+      queryClient.setQueryData<GetAvailableDatesResponse>(queryKey, current =>
+        current?.map(member =>
+          member.member_id === memberId
+            ? { ...member, dates: [...body.dates].sort() }
+            : member,
+        ),
+      );
+      return queryClient.invalidateQueries({ queryKey });
+    },
   });
 }
