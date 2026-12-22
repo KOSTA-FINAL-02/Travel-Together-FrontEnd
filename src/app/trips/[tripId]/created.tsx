@@ -6,12 +6,12 @@ import {
   ActivityIndicator,
   Pressable,
   ScrollView,
-  Share,
   StyleSheet,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { shareInvite } from '@/api/kakao-share';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { TripSummaryCard } from '@/components/trip/trip-summary-card';
@@ -67,15 +67,13 @@ export default function TripCreatedScreen() {
     setErrorMessage(isSuccess ? '' : '코드를 복사하지 못했어요.');
   };
 
-  // TODO: 카카오 연동 방식이 정해지면 카카오톡 공유로 바꿉니다.
   const handleInvite = async () => {
     try {
-      await Share.share({
-        message: `'${tripName}'에 초대해요. 초대 코드: ${inviteCode}`,
-      });
+      await shareInvite(tripName, inviteCode);
       setErrorMessage('');
-    } catch {
-      setErrorMessage('공유 창을 열지 못했어요. 코드를 복사해 주세요.');
+    } catch (error) {
+      console.warn('초대 공유 실패', error);
+      setErrorMessage('공유하지 못했어요. 코드를 복사해 주세요.');
     }
   };
 
