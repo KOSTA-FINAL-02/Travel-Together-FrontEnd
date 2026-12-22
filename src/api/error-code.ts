@@ -10,6 +10,8 @@ export const ErrorCode = {
   COURSE_PLACE_LIMIT_EXCEEDED: 40003,
   /** 초대 코드가 없거나 맞지 않음 */
   INVALID_INVITATION_CODE: 40001,
+  /** 비밀번호 변경에서 현재 비밀번호가 틀림 */
+  WRONG_PASSWORD: 40009,
   LOGIN_FAILED: 40100,
   /** 토큰이 없거나 만료·변조됨 */
   UNAUTHORIZED: 40101,

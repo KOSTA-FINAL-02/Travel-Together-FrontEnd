@@ -1,6 +1,12 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { createLogin, createMember } from '@/api/member';
+import {
+  createLogin,
+  createMember,
+  getMember,
+  updateMember,
+  updateMemberPassword,
+} from '@/api/member';
 import { useAuthStore } from '@/stores/auth-store';
 import type { LoginMemberRequest } from '@/types/member';
 
@@ -37,4 +43,31 @@ export function useLogin() {
 /** 로그아웃. 쿼리 캐시는 토큰이 지워질 때 query-client.ts 가 비웁니다. */
 export function useLogout() {
   return useAuthStore(state => state.clearAuth);
+}
+
+export function useMember() {
+  return useQuery({
+    queryKey: ['member', 'me'],
+    queryFn: ({ signal }) => getMember(signal),
+    // 편집 화면이 이 값으로 입력칸을 채우므로, 지난번 값을 남기지 않고 매번 새로 받습니다.
+    gcTime: 0,
+  });
+}
+
+export function useUpdateMember() {
+  const queryClient = useQueryClient();
+  const updateNickname = useAuthStore(state => state.updateNickname);
+
+  return useMutation({
+    mutationFn: updateMember,
+    onSuccess: (_, { nickname }) => {
+      void updateNickname(nickname);
+      // 닉네임은 여행 구성원·채팅·지출 등 여러 조회에 실려 있어 모두 다시 받습니다.
+      void queryClient.invalidateQueries();
+    },
+  });
+}
+
+export function useUpdateMemberPassword() {
+  return useMutation({ mutationFn: updateMemberPassword });
 }
