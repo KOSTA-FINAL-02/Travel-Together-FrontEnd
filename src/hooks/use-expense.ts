@@ -4,6 +4,8 @@ import {
   useQueryClient,
   type QueryClient,
 } from '@tanstack/react-query';
+import { useFocusEffect } from 'expo-router';
+import { useCallback } from 'react';
 
 import {
   createExpense,
@@ -39,6 +41,20 @@ export function useSettlements(tripId: number) {
     // 완료는 상대와의 내역 전체에 적용되므로, 옛 금액을 보고 누르지 않게 들어올 때마다 다시 받습니다.
     refetchOnMount: 'always',
   });
+}
+
+/**
+ * 이 화면이 보일 때마다 지출 정보를 다시 받습니다.
+ * 여행방 탭은 닫히지 않아, 다른 구성원이 등록·정산한 내용이 저절로 들어오지 않습니다.
+ */
+export function useRefreshExpenseOnFocus() {
+  const queryClient = useQueryClient();
+
+  useFocusEffect(
+    useCallback(() => {
+      void queryClient.invalidateQueries({ queryKey: ['expense'] });
+    }, [queryClient]),
+  );
 }
 
 /**

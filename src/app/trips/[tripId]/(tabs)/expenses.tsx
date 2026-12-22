@@ -15,6 +15,7 @@ import { useCourses } from '@/hooks/use-course';
 import {
   useExpenses,
   useExpenseSummary,
+  useRefreshExpenseOnFocus,
   useUpdateBudget,
 } from '@/hooks/use-expense';
 
@@ -32,6 +33,7 @@ export default function ExpensesScreen() {
   const [selectedKey, setSelectedKey] = useState(ALL_KEY);
   const [isBudgetOpen, setIsBudgetOpen] = useState(false);
   const [budgetError, setBudgetError] = useState<string | null>(null);
+  useRefreshExpenseOnFocus();
 
   const options: DayChipOption[] = [
     { key: ALL_KEY, label: '전체' },
@@ -41,6 +43,15 @@ export default function ExpensesScreen() {
       subLabel: course.date?.slice(5).replace('-', '.'),
     })),
   ];
+
+  // 일정이 줄어 고른 일차가 없어졌으면 전체를 보여 줍니다.
+  const activeKey = options.some(option => option.key === selectedKey)
+    ? selectedKey
+    : ALL_KEY;
+  const refetchExpenses = () => {
+    expensesQuery.refetch();
+    summaryQuery.refetch();
+  };
 
   // 지출의 일차는 날짜를 일정과 맞춰 정하므로, 일정도 받은 뒤에 목록을 그립니다.
   if (
@@ -55,17 +66,15 @@ export default function ExpensesScreen() {
     );
   }
 
-  if (expensesQuery.isError || summaryQuery.isError) {
+  // 받아 둔 값이 있으면 다시 받기에 실패해도 화면은 두고 머리말에서만 알립니다.
+  if (expensesQuery.data === undefined || summaryQuery.data === undefined) {
     return (
       <View style={styles.center}>
         <AppText style={styles.message}>지출을 불러오지 못했어요.</AppText>
         <Button
           title="다시 시도"
           variant="secondary"
-          onPress={() => {
-            expensesQuery.refetch();
-            summaryQuery.refetch();
-          }}
+          onPress={refetchExpenses}
         />
       </View>
     );
@@ -90,7 +99,7 @@ export default function ExpensesScreen() {
   // 일정을 받지 못하면 일차를 알 수 없어 한 묶음으로 보여 줍니다.
   const noDayLabel = coursesQuery.data === undefined ? '전체' : '기타';
   const groups = days
-    .filter(day => selectedKey === ALL_KEY || String(day) === selectedKey)
+    .filter(day => activeKey === ALL_KEY || String(day) === activeKey)
     .map(day => ({
       key: String(day),
       label: day === null ? noDayLabel : `${day}일차`,
@@ -122,7 +131,7 @@ export default function ExpensesScreen() {
           <View style={styles.header}>
             <DayChips
               options={options}
-              selectedKey={selectedKey}
+              selectedKey={activeKey}
               onSelect={setSelectedKey}
             />
             {coursesQuery.isError && coursesQuery.data === undefined && (
@@ -134,6 +143,18 @@ export default function ExpensesScreen() {
                   title="일정 다시 시도"
                   variant="secondary"
                   onPress={() => coursesQuery.refetch()}
+                />
+              </View>
+            )}
+            {(expensesQuery.isError || summaryQuery.isError) && (
+              <View style={styles.notice}>
+                <AppText style={styles.noticeText}>
+                  최신 지출을 불러오지 못했어요.
+                </AppText>
+                <Button
+                  title="지출 다시 시도"
+                  variant="secondary"
+                  onPress={refetchExpenses}
                 />
               </View>
             )}
@@ -194,6 +215,8 @@ export default function ExpensesScreen() {
           budget={budget}
           spent={spent}
           errorMessage={budgetError}
+          isSubmitting={updateBudget.isPending}
+          onEdit={() => setBudgetError(null)}
           onSubmit={handleSubmitBudget}
           onClose={() => {
             setIsBudgetOpen(false);

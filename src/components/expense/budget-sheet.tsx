@@ -2,7 +2,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { useState } from 'react';
 
 import { AppText } from '@/components/app-text';
-import { AmountInput } from '@/components/expense/amount-input';
+import { AmountInput, MAX_AMOUNT } from '@/components/expense/amount-input';
 import { formatWon } from '@/components/expense/format-won';
 import { FormSheet } from '@/components/form-sheet';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
@@ -20,6 +20,10 @@ type BudgetSheetProps = {
   spent: number;
   /** 저장에 실패했을 때 시트 안에 보여 줄 안내 */
   errorMessage?: string | null;
+  /** 저장 중에는 다시 누를 수 없습니다. */
+  isSubmitting: boolean;
+  /** 금액을 고치면 불립니다. */
+  onEdit: () => void;
   onSubmit: (budget: number) => void;
   onClose: () => void;
 };
@@ -29,6 +33,8 @@ export function BudgetSheet({
   budget,
   spent,
   errorMessage = null,
+  isSubmitting,
+  onEdit,
   onSubmit,
   onClose,
 }: BudgetSheetProps) {
@@ -37,11 +43,16 @@ export function BudgetSheet({
   const percent = value > 0 ? Math.round((spent / value) * 100) : 0;
   const progress = `${Math.min(percent, 100)}%` as const;
 
+  const handleChange = (next: number) => {
+    setValue(Math.min(next, MAX_AMOUNT));
+    onEdit();
+  };
+
   return (
     <FormSheet
       title="예산 수정"
       submitTitle="수정하기"
-      canSubmit
+      canSubmit={!isSubmitting}
       onSubmit={() => onSubmit(value)}
       onClose={onClose}
     >
@@ -50,7 +61,7 @@ export function BudgetSheet({
         <AmountInput
           accessibilityLabel="내 예산"
           value={value}
-          onChange={setValue}
+          onChange={handleChange}
         />
       </View>
 
@@ -60,7 +71,7 @@ export function BudgetSheet({
             key={step.label}
             accessibilityRole="button"
             style={styles.step}
-            onPress={() => setValue(current => current + step.value)}
+            onPress={() => handleChange(value + step.value)}
           >
             <AppText style={styles.stepLabel}>{step.label}</AppText>
           </Pressable>

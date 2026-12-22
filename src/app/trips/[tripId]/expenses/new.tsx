@@ -12,6 +12,8 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { ApiError } from '@/api/client';
+import { ErrorCode } from '@/api/error-code';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { AmountInput } from '@/components/expense/amount-input';
@@ -24,7 +26,7 @@ import {
   Radius,
   Spacing,
 } from '@/constants/theme';
-import { useCourses } from '@/hooks/use-course';
+import { isCoursePlaceNotFound, useCourses } from '@/hooks/use-course';
 import { useCreateExpense } from '@/hooks/use-expense';
 import { useTripAccess } from '@/hooks/use-trip';
 import type { CreateExpenseRequest } from '@/types/expense';
@@ -62,35 +64,41 @@ export default function NewExpenseScreen() {
   // 직접 고친 사람별 금액. 비어 있으면 똑같이 나눈 값입니다.
   const [customShares, setCustomShares] = useState<Record<number, number>>({});
   // 마지막 등록 실패. 어떤 입력을 고치면 requestKey 가 달라져 저절로 사라집니다.
+  // requestKey 가 null 이면 다시 받은 값 때문에 요청이 바뀌므로, 다음 등록까지 남깁니다.
   const [failure, setFailure] = useState<{
-    requestKey: string;
+    requestKey: string | null;
     message: string;
   } | null>(null);
 
   // 일정·멤버를 받기 전에는 폼을 열지 않습니다. (기본 일차가 중간에 바뀌는 것을 막습니다.)
+  // 구성원은 캐시에 있어도 이번에 다시 받을 때까지 기다려, 나간 사람이 분담자에 들어가지 않게 합니다.
   // 이미 받은 뒤의 재조회 실패는 data 가 남아 있어 폼과 입력값이 그대로 유지됩니다.
-  if (courses === undefined || members === undefined) {
-    const failedQuery = coursesQuery.isError
-      ? coursesQuery
-      : tripQuery.isError
-        ? tripQuery
-        : null;
+  if (
+    courses === undefined ||
+    members === undefined ||
+    !tripQuery.isFetchedAfterMount
+  ) {
+    const isCoursesFailed = courses === undefined && coursesQuery.isError;
+    const isTripFailed = members === undefined && tripQuery.isError;
 
     return (
       <View style={styles.center}>
-        {failedQuery === null ? (
+        {!isCoursesFailed && !isTripFailed ? (
           <ActivityIndicator color={Colors.main} />
         ) : (
           <>
             <AppText style={styles.empty}>
-              {failedQuery === coursesQuery
+              {isCoursesFailed
                 ? '일정을 불러오지 못했어요.'
                 : '정산할 멤버를 불러오지 못했어요.'}
             </AppText>
             <Button
               title="다시 시도"
               variant="secondary"
-              onPress={() => failedQuery.refetch()}
+              onPress={() => {
+                if (isCoursesFailed) coursesQuery.refetch();
+                if (isTripFailed) tripQuery.refetch();
+              }}
             />
           </>
         )}
@@ -107,7 +115,9 @@ export default function NewExpenseScreen() {
     { key: ETC_KEY, label: '기타' },
   ];
   // 아직 고르지 않았으면 첫 일차가 선택된 것으로 봅니다.
-  const selectedKey = chosenKey ?? options[0].key;
+  // 일정이 줄어 고른 일차가 없어졌을 때도 첫 칩으로 돌아갑니다.
+  const selectedKey =
+    options.find(option => option.key === chosenKey)?.key ?? options[0].key;
   const day = selectedKey === ETC_KEY ? null : Number(selectedKey);
   // 기타 지출은 장소 없이 기록합니다.
   const mode: PlaceMode = day === null ? 'FREE' : chosenMode;
@@ -178,7 +188,8 @@ export default function NewExpenseScreen() {
   };
   const requestKey = JSON.stringify(request);
   const errorMessage =
-    failure !== null && failure.requestKey === requestKey
+    failure !== null &&
+    (failure.requestKey === null || failure.requestKey === requestKey)
       ? failure.message
       : null;
 
@@ -206,11 +217,34 @@ export default function NewExpenseScreen() {
     createExpense.mutate(request, {
       onSuccess: () => router.back(),
       // 입력값은 그대로 두어 다시 시도할 수 있습니다. 웹에서도 보이도록 화면에 표시합니다.
-      onError: error =>
+      onError: error => {
+        // 그사이 구성원이 나갔거나 장소가 빠졌으면 다시 받아, 남아 있는 것에서 고르게 합니다.
+        if (
+          error instanceof ApiError &&
+          error.code === ErrorCode.INVALID_SPLIT_MEMBER
+        ) {
+          tripQuery.refetch();
+          setFailure({
+            requestKey: null,
+            message:
+              '지출을 등록하지 못했어요. 구성원이 바뀌어 다시 불러왔어요. 나눌 사람을 확인해 주세요.',
+          });
+          return;
+        }
+        if (isCoursePlaceNotFound(error)) {
+          coursesQuery.refetch();
+          setFailure({
+            requestKey: null,
+            message:
+              '지출을 등록하지 못했어요. 일정이 바뀌어 다시 불러왔어요. 장소를 다시 골라 주세요.',
+          });
+          return;
+        }
         setFailure({
           requestKey,
           message: `지출을 등록하지 못했어요. ${error.message} 지출 목록에서 등록 여부를 확인해 주세요.`,
-        }),
+        });
+      },
     });
   };
 
@@ -359,7 +393,7 @@ export default function NewExpenseScreen() {
             </AppText>
           )}
           <Button
-            title="일차에 넣기"
+            title={day === null ? '지출 등록' : '일차에 넣기'}
             size="lg"
             disabled={!canSubmit}
             onPress={handleSubmit}

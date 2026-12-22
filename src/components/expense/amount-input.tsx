@@ -10,6 +10,9 @@ import {
   Spacing,
 } from '@/constants/theme';
 
+/** 서버가 받는 금액의 상한(int) */
+export const MAX_AMOUNT = 2147483647;
+
 type AmountInputProps = {
   value: number;
   onChange: (value: number) => void;
@@ -38,7 +41,9 @@ export function AmountInput({
         placeholder="0"
         placeholderTextColor={Colors.textHint}
         value={value === 0 ? '' : formatNumber(value)}
-        onChangeText={text => onChange(Number(text.replace(/\D/g, '')))}
+        onChangeText={text =>
+          onChange(Math.min(Number(text.replace(/\D/g, '')), MAX_AMOUNT))
+        }
         style={[
           styles.input,
           isLarge ? styles.large : styles.small,
