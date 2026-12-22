@@ -80,13 +80,18 @@ export function useUpdateTrip(tripId: string) {
 
   return useMutation({
     mutationFn: (body: UpdateTripRequest) => updateTrip(tripId, body),
-    onSuccess: () =>
-      Promise.all([
+    onSuccess: (_, body) => {
+      // 날짜를 바꾸면 서버가 일차 날짜도 바꾸므로 코스(일차 칩의 날짜)도 다시 받습니다.
+      // 저장 완료와는 상관없는 다른 화면 맞추기라 기다리지 않습니다(이름만 바꿀 때는 받지 않음).
+      // 다른 멤버 화면은 실시간 메시지로, 이 기기의 코스 탭은 다시 들어갈 때도 다시 받아 맞춰집니다.
+      if (body.start_date !== undefined || body.end_date !== undefined) {
+        void refreshCourses(queryClient, Number(tripId));
+      }
+      return Promise.all([
         queryClient.invalidateQueries({ queryKey: ['trip', tripId] }),
         queryClient.invalidateQueries({ queryKey: TRIP_LIST_KEY }),
-        // 날짜를 바꾸면 서버가 일차 날짜도 바꾸므로 코스(일차 칩의 날짜)도 다시 받습니다.
-        refreshCourses(queryClient, Number(tripId)),
-      ]),
+      ]);
+    },
   });
 }
 

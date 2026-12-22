@@ -518,18 +518,20 @@ export async function refreshCourses(queryClient: QueryClient, tripId: number) {
  */
 export function useQueuedCoursesRefresh(tripId: number) {
   const queryClient = useQueryClient();
-  const isQueuedRef = useRef(false);
+  // 예약 중인 여행 id. 같은 화면에서 여행이 바뀌어도 앞 여행의 예약이 다음 여행의 요청을 막지 않게 여행별로 둡니다.
+  const queuedTripIdsRef = useRef<Set<number>>(new Set());
 
   // 구독과 effect 의 의존값으로 쓰이므로 같은 함수를 유지합니다. 그리는 때마다 바뀌면
   // 다시 받기 → 다시 그리기 → 다시 받기가 되풀이되고, 구독도 매번 다시 걸립니다.
   return useCallback(async () => {
-    if (isQueuedRef.current) return;
-    isQueuedRef.current = true;
+    const queuedTripIds = queuedTripIdsRef.current;
+    if (queuedTripIds.has(tripId)) return;
+    queuedTripIds.add(tripId);
     try {
       await waitForCoursesFetch(queryClient, tripId);
     } finally {
       // 새 조회를 시작하기 바로 전에 풉니다. 이 뒤에 온 요청은 이 조회 뒤로 다시 예약됩니다.
-      isQueuedRef.current = false;
+      queuedTripIds.delete(tripId);
     }
     await queryClient.invalidateQueries({
       queryKey: getCoursesQueryKey(tripId),

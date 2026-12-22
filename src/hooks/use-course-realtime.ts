@@ -31,7 +31,8 @@ export function useCourseRealtime(tripId: number) {
   const requestCoursesRefresh = useQueuedCoursesRefresh(tripId);
   const isConnected = useSocketStore(state => state.status === 'CONNECTED');
   const [isFocused, setIsFocused] = useState(false);
-  const isRejectedRef = useRef(false);
+  // 구독이 거절된 여행 id. 같은 화면에서 다른 여행으로 바뀌면 그 여행은 정상적으로 구독하도록 여행별로 둡니다.
+  const rejectedTripIdRef = useRef<number | null>(null);
   // 지금 걸린 코스 구독의 해제 함수. 거절되면 화면이 닫히기 전에 바로 풀기 위해 둡니다.
   const unsubscribeRef = useRef<(() => void) | null>(null);
   const topic = getCourseTopic(tripId);
@@ -39,8 +40,8 @@ export function useCourseRealtime(tripId: number) {
   useFocusEffect(
     useCallback(() => {
       if (!Number.isInteger(tripId)) return;
-      // 거절돼 홈으로 가는 중이면 다시 구독하지 않습니다.
-      if (isRejectedRef.current) return;
+      // 이 여행이 거절돼 홈으로 가는 중이면 다시 구독하지 않습니다.
+      if (rejectedTripIdRef.current === tripId) return;
       setIsFocused(true);
       const unsubscribe = subscribeSocket<unknown>(topic, () => {
         void requestCoursesRefresh();
@@ -62,8 +63,8 @@ export function useCourseRealtime(tripId: number) {
 
   useSocketErrors(error => {
     if (getRejectedDestination(error.data) !== topic) return;
-    if (isRejectedRef.current) return;
-    isRejectedRef.current = true;
+    if (rejectedTripIdRef.current === tripId) return;
+    rejectedTripIdRef.current = tripId;
     // 구독이 남아 있으면 다시 연결될 때마다 또 요청되어 거절이 되풀이되므로, 안내보다 먼저 풉니다.
     // (해제는 두 번 불러도 됩니다. 화면이 닫힐 때 다시 불립니다)
     unsubscribeRef.current?.();
