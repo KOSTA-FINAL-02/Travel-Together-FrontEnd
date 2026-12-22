@@ -13,6 +13,11 @@ export type LoginMemberRequest = {
   password: string;
 };
 
+/** 카카오 SDK 에서 받은 액세스 토큰 */
+export type LoginKakaoMemberRequest = {
+  access_token: string;
+};
+
 export type LoginMemberResponse = {
   member_id: number;
   nickname: string;

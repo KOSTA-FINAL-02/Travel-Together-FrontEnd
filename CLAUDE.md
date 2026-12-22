@@ -181,6 +181,7 @@ src/
 - store는 대상별로 파일을 나눈다. 값을 꺼낼 때는 필요한 것만 고른다. 예: `useAuthStore(state => state.accessToken)`
 - 로그아웃할 때는 `clearAuth()`만 호출한다. 토큰이 지워지면 `api/query-client.ts`가 `queryClient.clear()`를 함께 실행한다. 서버가 401(`40101`)을 주면 `request()`가 같은 방식으로 로그아웃시킨다.
 - 로그인 토큰은 자동 로그인을 켠 경우에만 `expo-secure-store`에 저장한다(`stores/auth-store.ts`). 웹은 안전한 저장소가 없어 토큰을 저장하지 않으므로 자동 로그인과 이메일 기억하기를 지원하지 않는다(`stores/secure-storage.ts`). 저장·삭제는 `auth-store`의 `setAuth()`/`clearAuth()`가 순서를 지켜 끝까지 처리하고 결과를 돌려준다. 앱을 열 때 저장된 값을 읽어 만료됐거나 깨진 기록은 버리고, 다 읽은 뒤에 화면을 보여준다(`hooks/use-stores-hydrated.ts`).
+- 카카오 로그인은 `@react-native-kakao`로 받은 카카오 액세스 토큰을 `POST /members/login/kakao`에 보낸다. 항상 자동 로그인으로 저장하고, 로그아웃은 우리 토큰만 지운다. Expo Go에는 SDK가 없으므로 `api/kakao-sdk.ts`에서 버튼을 누를 때만 불러온다. 다른 파일에서 `@react-native-kakao/*`를 import하지 않는다.
 - 서버 에러 코드는 `api/error-code.ts`의 `ErrorCode`를 쓰고, 숫자를 화면에 직접 적지 않는다.
 
 ### 4.9 테스트
@@ -194,7 +195,8 @@ src/
 
 - 설치는 `npx expo install <패키지>`를 쓴다.
 - 네이티브 코드가 있는 라이브러리(지도, 카카오 SDK 등)는 개발 빌드가 필요하므로 팀에 먼저 공유한다.
-- `ios/`, `android/` 폴더는 직접 만들거나 고치지 않는다. 네이티브 설정은 `app.json`과 config plugin으로 한다.
+- 개발 빌드는 `npx expo run:android`, `npx expo run:ios`로 만든다. 네이티브 라이브러리나 앱 설정, 카카오 앱 키를 바꾸면 `npx expo prebuild --clean`을 먼저 실행한다. 이때 `package.json`의 스크립트가 바뀌면 되돌린다.
+- `ios/`, `android/` 폴더는 직접 만들거나 고치지 않는다. 네이티브 설정은 `app.json`과 config plugin으로 한다. 환경 변수가 필요한 플러그인(카카오)은 `app.config.ts`에서 더한다.
 
 ### 5.2 환경 변수
 
@@ -206,4 +208,4 @@ src/
 
 정해지면 위 해당 항목에 적는다.
 
-- 카카오 로그인·지도 연동 방식
+- 지도 연동 방식

@@ -21,7 +21,7 @@ import { Button } from '@/components/button';
 import { Input } from '@/components/input';
 import { Checkbox } from '@/components/member/checkbox';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
-import { useLogin } from '@/hooks/use-member';
+import { useKakaoLogin, useLogin } from '@/hooks/use-member';
 import { isSecureStorageAvailable } from '@/stores/secure-storage';
 import { useLoginPreferenceStore } from '@/stores/login-preference-store';
 
@@ -44,6 +44,9 @@ export default function LoginScreen() {
   const [isAutoLogin, setIsAutoLogin] = useState(false);
   const [notice, setNotice] = useState('');
   const login = useLogin();
+  const kakaoLogin = useKakaoLogin();
+  const isPending = login.isPending || kakaoLogin.isPending;
+  const loginError = login.error ?? kakaoLogin.error;
   const insets = useSafeAreaInsets();
 
   function handleBack() {
@@ -52,9 +55,33 @@ export default function LoginScreen() {
     else router.replace('/');
   }
 
-  function handleSubmit() {
-    if (login.isPending) return;
+  function finishLogin(isSaved: boolean) {
+    // 로그인 화면을 닫고 홈으로 돌아갑니다. (replace 는 홈이 두 번 쌓입니다)
+    router.dismissTo('/');
+    if (!isSaved) {
+      Alert.alert(
+        '자동 로그인을 저장하지 못했어요',
+        '이번에는 로그인되지만, 앱을 다시 열면 다시 로그인해야 해요.',
+      );
+    }
+  }
+
+  function handleKakaoLogin() {
+    if (isPending) return;
     login.reset();
+    setNotice('');
+    kakaoLogin.mutate(undefined, {
+      onSuccess: result => {
+        // 사용자가 취소하면 로그인 화면에 그대로 있습니다.
+        if (result) finishLogin(result.isSaved);
+      },
+    });
+  }
+
+  function handleSubmit() {
+    if (isPending) return;
+    login.reset();
+    kakaoLogin.reset();
     if (email.trim() === '' || password === '') {
       setNotice('이메일과 비밀번호를 입력해주세요.');
       return;
@@ -66,14 +93,7 @@ export default function LoginScreen() {
       {
         onSuccess: ({ isSaved }) => {
           void setSavedEmail(isEmailSaved ? trimmedEmail : null);
-          // 로그인 화면을 닫고 홈으로 돌아갑니다. (replace 는 홈이 두 번 쌓입니다)
-          router.dismissTo('/');
-          if (!isSaved) {
-            Alert.alert(
-              '자동 로그인을 저장하지 못했어요',
-              '이번에는 로그인되지만, 앱을 다시 열면 다시 로그인해야 해요.',
-            );
-          }
+          finishLogin(isSaved);
         },
       },
     );
@@ -105,7 +125,10 @@ export default function LoginScreen() {
             <Button
               size="lg"
               variant="kakao"
-              title="카카오로 시작하기"
+              title={
+                kakaoLogin.isPending ? '카카오 로그인 중…' : '카카오로 시작하기'
+              }
+              disabled={isPending}
               icon={
                 <MessageCircle
                   color={Colors.kakaoText}
@@ -113,7 +136,7 @@ export default function LoginScreen() {
                   size={20}
                 />
               }
-              onPress={() => setNotice('카카오 로그인은 준비 중입니다.')}
+              onPress={handleKakaoLogin}
             />
 
             <View style={styles.divider}>
@@ -162,15 +185,15 @@ export default function LoginScreen() {
             </View>
 
             {notice ? <AppText style={styles.notice}>{notice}</AppText> : null}
-            {login.error ? (
+            {loginError ? (
               <AppText accessibilityRole="alert" style={styles.error}>
-                {login.error.message}
+                {loginError.message}
               </AppText>
             ) : null}
             <Button
               size="lg"
               title={login.isPending ? '로그인 중…' : '로그인'}
-              disabled={login.isPending}
+              disabled={isPending}
               onPress={handleSubmit}
             />
           </View>
