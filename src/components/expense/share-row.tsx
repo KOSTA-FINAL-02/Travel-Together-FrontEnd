@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { AmountInput } from '@/components/expense/amount-input';
-import { Colors, FontSize, Spacing } from '@/constants/theme';
+import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 
 type ShareRowProps = {
   nickname: string;
@@ -53,7 +53,7 @@ export function ShareRow({
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
-  avatar: { width: 28, height: 28, borderRadius: 14 },
+  avatar: { width: 28, height: 28, borderRadius: Radius.pill },
   name: {
     flex: 1,
     fontSize: FontSize.title,

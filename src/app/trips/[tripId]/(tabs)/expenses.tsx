@@ -1,5 +1,5 @@
-import { Link, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { Link, router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -9,24 +9,52 @@ import { BudgetSheet } from '@/components/expense/budget-sheet';
 import { DayChips, type DayChipOption } from '@/components/expense/day-chips';
 import { ExpenseGroup } from '@/components/expense/expense-group';
 import { formatWon } from '@/components/expense/format-won';
+import { InvalidTripNotice } from '@/components/expense/invalid-trip-notice';
 import { SpentSummaryCard } from '@/components/expense/spent-summary-card';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 import { useCourses } from '@/hooks/use-course';
-import { useExpenses, useUpdateBudget } from '@/hooks/use-expense';
+import {
+  useExpenses,
+  useExpenseSummary,
+  useRefreshExpenseOnFocus,
+  useUpdateBudget,
+} from '@/hooks/use-expense';
+import {
+  isTripAccessRefused,
+  isTripNotFound,
+  useClearTripCache,
+} from '@/hooks/use-trip';
 
 const ALL_KEY = 'ALL';
+/** 목록 끝이 '지출 등록' 버튼에 가리지 않게 비워 두는 높이 */
+const FAB_CLEARANCE = 96;
 
 export default function ExpensesScreen() {
   const { tripId } = useLocalSearchParams<{ tripId: string }>();
   const id = Number(tripId);
   const insets = useSafeAreaInsets();
-  const { data, isPending, isError, refetch } = useExpenses(id);
+  const expensesQuery = useExpenses(id);
+  const summaryQuery = useExpenseSummary(id);
   const coursesQuery = useCourses(id);
   const courses = coursesQuery.data ?? [];
   const updateBudget = useUpdateBudget(id);
   const [selectedKey, setSelectedKey] = useState(ALL_KEY);
   const [isBudgetOpen, setIsBudgetOpen] = useState(false);
   const [budgetError, setBudgetError] = useState<string | null>(null);
+  const clearTripCache = useClearTripCache(tripId);
+  useRefreshExpenseOnFocus(id);
+
+  const queryErrors = [
+    expensesQuery.error,
+    summaryQuery.error,
+    coursesQuery.error,
+  ];
+  const isAccessRefused = queryErrors.some(isTripAccessRefused);
+
+  // 접근이 거절된 여행은 화면을 벗어나는 즉시 지출·정산·여행 캐시를 폐기합니다.
+  useEffect(() => {
+    if (isAccessRefused) clearTripCache();
+  }, [isAccessRefused, clearTripCache]);
 
   const options: DayChipOption[] = [
     { key: ALL_KEY, label: '전체' },
@@ -37,7 +65,23 @@ export default function ExpensesScreen() {
     })),
   ];
 
-  if (isPending) {
+  // 일정이 줄어 고른 일차가 없어졌으면 전체를 보여 줍니다.
+  const activeKey = options.some(option => option.key === selectedKey)
+    ? selectedKey
+    : ALL_KEY;
+  const refetchExpenses = () => {
+    expensesQuery.refetch();
+    summaryQuery.refetch();
+  };
+
+  if (!Number.isInteger(id)) return <InvalidTripNotice />;
+
+  // 지출의 일차는 날짜를 일정과 맞춰 정하므로, 일정도 받은 뒤에 목록을 그립니다.
+  if (
+    expensesQuery.isPending ||
+    summaryQuery.isPending ||
+    coursesQuery.isPending
+  ) {
     return (
       <View style={styles.center}>
         <ActivityIndicator color={Colors.main} />
@@ -45,33 +89,68 @@ export default function ExpensesScreen() {
     );
   }
 
-  if (isError) {
+  // 이 여행을 더 볼 수 없다는 응답(나갔거나 강퇴됨 40300, 삭제됨 40403)이면
+  // 받아 둔 지출·합계도 숨기고 접근 거절 안내를 보여 줍니다.
+  if (isAccessRefused) {
+    return (
+      <View style={styles.center}>
+        <AppText style={styles.message}>
+          {queryErrors.some(isTripNotFound)
+            ? '삭제된 여행이에요.'
+            : '여행에서 나갔거나 강퇴되었어요.'}
+        </AppText>
+        <Button
+          title="홈으로"
+          variant="secondary"
+          onPress={() => {
+            router.dismissTo('/');
+            clearTripCache();
+          }}
+        />
+      </View>
+    );
+  }
+
+  // 받아 둔 값이 있으면 다시 받기에 실패해도 화면은 두고 머리말에서만 알립니다.
+  if (expensesQuery.data === undefined || summaryQuery.data === undefined) {
     return (
       <View style={styles.center}>
         <AppText style={styles.message}>지출을 불러오지 못했어요.</AppText>
         <Button
           title="다시 시도"
           variant="secondary"
-          onPress={() => refetch()}
+          onPress={refetchExpenses}
         />
       </View>
     );
   }
 
-  const { expenses, per_person_budget: perPersonBudget, member_count } = data;
-  const spent = expenses.reduce((sum, expense) => sum + expense.amount, 0);
-  const totalBudget = perPersonBudget * member_count;
-  const progress = totalBudget > 0 ? spent / totalBudget : 0;
+  const {
+    spent_amount: spent,
+    budget,
+    usage_rate: usageRate,
+  } = summaryQuery.data;
 
-  // 일차 순, 기타(null)는 맨 뒤
-  const days = [...new Set(expenses.map(expense => expense.day))].sort(
-    (a, b) => (a ?? Infinity) - (b ?? Infinity),
+  const dayByDate = new Map(courses.map(course => [course.date, course.day]));
+  // 날짜가 맞는 일차가 없으면 기타(null)
+  const expenses = expensesQuery.data.map(expense => ({
+    expense,
+    day: dayByDate.get(expense.date) ?? null,
+  }));
+  // 일차 순, 기타는 맨 뒤
+  const days = [...new Set(expenses.map(item => item.day))].sort(
+    (first, second) => (first ?? Infinity) - (second ?? Infinity),
   );
+  // 일정을 받지 못하면 일차를 알 수 없어 한 묶음으로 보여 줍니다.
+  const noDayLabel = coursesQuery.data === undefined ? '전체' : '기타';
   const groups = days
-    .filter(day => selectedKey === ALL_KEY || String(day) === selectedKey)
+    .filter(day => activeKey === ALL_KEY || String(day) === activeKey)
     .map(day => ({
-      day,
-      expenses: expenses.filter(expense => expense.day === day),
+      key: String(day),
+      label: day === null ? noDayLabel : `${day}일차`,
+      expenses: expenses
+        .filter(item => item.day === day)
+        .map(item => item.expense),
     }));
 
   const handleSubmitBudget = (value: number) => {
@@ -88,16 +167,16 @@ export default function ExpensesScreen() {
     <View style={styles.screen}>
       <FlatList
         data={groups}
-        keyExtractor={group => String(group.day)}
+        keyExtractor={group => group.key}
         contentContainerStyle={[
           styles.content,
-          { paddingBottom: insets.bottom + 96 },
+          { paddingBottom: insets.bottom + FAB_CLEARANCE },
         ]}
         ListHeaderComponent={
           <View style={styles.header}>
             <DayChips
               options={options}
-              selectedKey={selectedKey}
+              selectedKey={activeKey}
               onSelect={setSelectedKey}
             />
             {coursesQuery.isError && coursesQuery.data === undefined && (
@@ -112,21 +191,27 @@ export default function ExpensesScreen() {
                 />
               </View>
             )}
+            {(expensesQuery.isError || summaryQuery.isError) && (
+              <View style={styles.notice}>
+                <AppText style={styles.noticeText}>
+                  최신 지출을 불러오지 못했어요.
+                </AppText>
+                <Button
+                  title="지출 다시 시도"
+                  variant="secondary"
+                  onPress={refetchExpenses}
+                />
+              </View>
+            )}
             <View style={styles.headerCard}>
               <SpentSummaryCard
-                title="지금까지 쓴 돈"
+                title="내가 쓴 돈"
                 amount={spent}
-                progress={progress}
+                progress={usageRate / 100}
               >
-                <View style={styles.captionRow}>
-                  <AppText style={styles.caption}>
-                    예산 {formatWon(totalBudget)} 중{' '}
-                    {Math.round(progress * 100)}%
-                  </AppText>
-                  <AppText style={styles.caption}>
-                    예산 {formatWon(perPersonBudget)}
-                  </AppText>
-                </View>
+                <AppText style={styles.caption}>
+                  내 예산 {formatWon(budget)} 중 {usageRate}%
+                </AppText>
                 <View style={styles.actions}>
                   <View style={styles.action}>
                     <Button
@@ -156,7 +241,7 @@ export default function ExpensesScreen() {
           <AppText style={styles.message}>아직 등록한 지출이 없어요.</AppText>
         }
         renderItem={({ item }) => (
-          <ExpenseGroup day={item.day} expenses={item.expenses} />
+          <ExpenseGroup label={item.label} expenses={item.expenses} />
         )}
       />
       <View style={[styles.fab, { bottom: insets.bottom + Spacing.md }]}>
@@ -172,10 +257,11 @@ export default function ExpensesScreen() {
       </View>
       {isBudgetOpen && (
         <BudgetSheet
-          perPersonBudget={perPersonBudget}
-          memberCount={member_count}
+          budget={budget}
           spent={spent}
           errorMessage={budgetError}
+          isSubmitting={updateBudget.isPending}
+          onEdit={() => setBudgetError(null)}
           onSubmit={handleSubmitBudget}
           onClose={() => {
             setIsBudgetOpen(false);
@@ -211,7 +297,6 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
     textAlign: 'center',
   },
-  captionRow: { flexDirection: 'row', justifyContent: 'space-between' },
   caption: {
     fontSize: FontSize.body,
     fontWeight: '700',

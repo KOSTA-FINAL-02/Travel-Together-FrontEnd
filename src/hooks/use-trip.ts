@@ -23,6 +23,7 @@ import {
   updateTrip,
 } from '@/api/trip';
 import { clearAssistantCache } from '@/hooks/use-assistant';
+import { clearExpenseCache, getExpenseQueryKeys } from '@/hooks/use-expense';
 import { useAuthStore } from '@/stores/auth-store';
 import type {
   GetAvailableDatesResponse,
@@ -238,18 +239,28 @@ export function useDeleteTrip(tripId: string) {
 }
 
 /**
- * 나갔거나 삭제한 여행의 정보(상세·가능한 날짜·비서 대화)를 캐시에서 지웁니다.
+ * 나갔거나 삭제·접근 거절된 여행의 정보(상세·가능한 날짜·비서 대화·지출·정산)를 캐시에서 지웁니다.
  * 열려 있는 화면의 캐시를 지우면 다시 받으려다 실패하므로, 보는 화면이 있으면 모두 닫힌 뒤에 지웁니다.
  */
 function clearTripCacheWhenClosed(queryClient: QueryClient, tripId: string) {
   const queryCache = queryClient.getQueryCache();
-  const isOpen = () =>
-    queryCache
+  const numericTripId = Number(tripId);
+  const isOpen = () => {
+    const isTripOpen = queryCache
       .findAll({ queryKey: ['trip', tripId] })
       .some(query => query.getObserversCount() > 0);
+    if (isTripOpen) return true;
+    if (!Number.isInteger(numericTripId)) return false;
+    return getExpenseQueryKeys(numericTripId).some(queryKey =>
+      queryCache
+        .findAll({ queryKey })
+        .some(query => query.getObserversCount() > 0),
+    );
+  };
   const clear = () => {
     queryClient.removeQueries({ queryKey: ['trip', tripId] });
-    clearAssistantCache(queryClient, Number(tripId));
+    clearAssistantCache(queryClient, numericTripId);
+    clearExpenseCache(queryClient, numericTripId);
     void queryClient.invalidateQueries({ queryKey: TRIP_LIST_KEY });
   };
 
@@ -273,9 +284,9 @@ function clearTripCacheWhenClosed(queryClient: QueryClient, tripId: string) {
 export function useClearTripCache(tripId: string) {
   const queryClient = useQueryClient();
 
-  return function clearTripCache() {
+  return useCallback(() => {
     clearTripCacheWhenClosed(queryClient, tripId);
-  };
+  }, [queryClient, tripId]);
 }
 
 /** 방장이 구성원을 내보냅니다. 성공하면 여행 정보를 다시 받습니다. */

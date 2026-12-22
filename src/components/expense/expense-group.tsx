@@ -6,22 +6,20 @@ import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 import type { Expense } from '@/types/expense';
 
 type ExpenseGroupProps = {
-  /** null 이면 기타 */
-  day: number | null;
+  /** 배지 글자. 예: 1일차, 기타 */
+  label: string;
   expenses: Expense[];
 };
 
 /** 일차 하나의 지출 묶음: 일차 배지, 합계, 지출 카드 */
-export function ExpenseGroup({ day, expenses }: ExpenseGroupProps) {
+export function ExpenseGroup({ label, expenses }: ExpenseGroupProps) {
   const total = expenses.reduce((sum, expense) => sum + expense.amount, 0);
 
   return (
     <View style={styles.group}>
       <View style={styles.header}>
         <View style={styles.badge}>
-          <AppText style={styles.badgeText}>
-            {day === null ? '기타' : `${day}일차`}
-          </AppText>
+          <AppText style={styles.badgeText}>{label}</AppText>
         </View>
         <AppText style={styles.total}>총 {formatWon(total)}</AppText>
       </View>
@@ -32,13 +30,15 @@ export function ExpenseGroup({ day, expenses }: ExpenseGroupProps) {
             style={[styles.item, index > 0 && styles.divider]}
           >
             <View style={styles.itemRow}>
-              <AppText style={styles.place}>{expense.place_name}</AppText>
+              <AppText style={styles.place}>{expense.title ?? '지출'}</AppText>
               <AppText style={styles.amount}>
                 {formatWon(expense.amount)}
               </AppText>
             </View>
             <AppText style={styles.meta}>
-              {expense.payer_name} 결제 · {expense.participant_count}명 정산
+              {expense.payer_nickname} 결제
+              {expense.splits.length > 0 &&
+                ` · ${expense.splits.length}명에게 받을 지출`}
             </AppText>
           </View>
         ))}

@@ -1,60 +1,91 @@
-/** 모임 멤버 (정산 대상) */
-export type ExpenseMember = {
+export type ExpenseSplit = {
   member_id: number;
   nickname: string;
+  amount: number;
+  /** null 이면 미정산 */
+  ended_at: string | null;
 };
 
-/** 지출 한 건. day 가 null 이면 일차에 속하지 않는 기타 지출 */
 export type Expense = {
   expense_id: number;
-  day: number | null;
-  place_name: string;
+  payer_id: number;
+  payer_nickname: string;
+  title: string | null;
   amount: number;
-  payer_name: string;
-  /** 정산에 참여한 인원 */
-  participant_count: number;
+  /** YYYY-MM-DD */
+  date: string;
+  course_place_id: number | null;
+  /** 결제자 본인과 0원 분담자는 빠집니다. */
+  splits: ExpenseSplit[];
 };
 
 /** GET /api/v1/trips/{tripId}/expenses */
-export type GetExpensesResponse = {
-  per_person_budget: number;
-  member_count: number;
-  expenses: Expense[];
-};
+export type GetExpensesResponse = Expense[];
 
-/** PATCH /api/v1/trips/{tripId}/expenses/budget */
-export type UpdateBudgetRequest = {
-  per_person_budget: number;
+/** GET /api/v1/trips/{tripId}/expenses/summary. 내 기준 값입니다. */
+export type GetExpenseSummaryResponse = {
+  spent_amount: number;
+  budget: number;
+  /** 퍼센트 정수. 예산이 0이면 0 */
+  usage_rate: number;
 };
 
 /** POST /api/v1/trips/{tripId}/expenses */
 export type CreateExpenseRequest = {
-  day: number | null;
+  /** 100자 이하 */
+  title: string;
+  /** 1 이상 정수 */
+  amount: number;
+  /** YYYY-MM-DD */
+  date: string;
   /** 코스의 장소를 골랐을 때만. 직접 입력이면 null */
-  place_id: number | null;
-  place_name: string;
-  amount: number;
+  course_place_id: number | null;
   /** 사람별 부담 금액. 합계가 amount 와 같아야 합니다. */
-  shares: { member_id: number; amount: number }[];
+  split_with_user_id: { member_id: number; amount: number }[];
 };
 
-/** GET /api/v1/trips/{tripId}/expenses/members */
-export type GetExpenseMembersResponse = ExpenseMember[];
+/** 등록한 지출 id */
+export type CreateExpenseResponse = number;
 
-/** 내가 멤버 한 명(nickname)에게 보낼 정산 한 건. 피그마 "이름에게 보내기" 기준 */
+/** PATCH /api/v1/trips/{tripId}/budget. 내 예산입니다. */
+export type UpdateBudgetRequest = {
+  budget: number;
+};
+
+/** 저장한 예산 */
+export type UpdateBudgetResponse = number;
+
+/** 나 기준 방향: 받을 돈, 보낼 돈, 0원 */
+export type SettlementDirection = 'RECEIVE' | 'SEND' | 'NONE';
+
+/** 상대 한 명과의 정산 */
 export type Settlement = {
-  settlement_id: number;
+  /** 상대 */
+  member_id: number;
   nickname: string;
+  direction: SettlementDirection;
+  /** 상계한 순액 */
   amount: number;
-  is_done: boolean;
-  /** 받는 사람(nickname)에게 보내는 카카오페이 송금 링크. 아직 없으면 null */
-  kakao_pay_url: string | null;
+  completed: boolean;
+  /** 아래 셋은 direction 이 SEND 이고 미완료일 때만 값이 있습니다. */
+  member_name: string | null;
+  bank_code: string | null;
+  account_num: string | null;
+  items: {
+    settlement_id: number;
+    expense_id: number;
+    title: string | null;
+    date: string;
+    amount: number;
+    direction: SettlementDirection;
+    ended_at: string | null;
+  }[];
 };
 
-/** GET /api/v1/trips/{tripId}/expenses/settlements */
+/** GET /api/v1/trips/{tripId}/settlements */
 export type GetSettlementsResponse = Settlement[];
 
-/** PATCH /api/v1/trips/{tripId}/expenses/settlements/{settlementId} */
+/** PATCH /api/v1/trips/{tripId}/settlements/{memberId} */
 export type UpdateSettlementRequest = {
-  is_done: boolean;
+  completed: boolean;
 };

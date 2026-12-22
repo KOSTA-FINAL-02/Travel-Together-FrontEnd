@@ -2,7 +2,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { useState } from 'react';
 
 import { AppText } from '@/components/app-text';
-import { AmountInput } from '@/components/expense/amount-input';
+import { AmountInput, MAX_AMOUNT } from '@/components/expense/amount-input';
 import { formatWon } from '@/components/expense/format-won';
 import { FormSheet } from '@/components/form-sheet';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
@@ -14,50 +14,56 @@ const ADD_STEPS = [
 ] as const;
 
 type BudgetSheetProps = {
-  perPersonBudget: number;
-  memberCount: number;
+  /** 내 예산 */
+  budget: number;
+  /** 내가 쓴 돈 */
   spent: number;
   /** 저장에 실패했을 때 시트 안에 보여 줄 안내 */
   errorMessage?: string | null;
-  onSubmit: (perPersonBudget: number) => void;
+  /** 저장 중에는 다시 누를 수 없습니다. */
+  isSubmitting: boolean;
+  /** 금액을 고치면 불립니다. */
+  onEdit: () => void;
+  onSubmit: (budget: number) => void;
   onClose: () => void;
 };
 
 /** 예산 수정 하단 창. 열 때만 렌더링합니다. */
 export function BudgetSheet({
-  perPersonBudget,
-  memberCount,
+  budget,
   spent,
   errorMessage = null,
+  isSubmitting,
+  onEdit,
   onSubmit,
   onClose,
 }: BudgetSheetProps) {
-  const [value, setValue] = useState(perPersonBudget);
-  const total = value * memberCount;
-  const remaining = total - spent;
-  const percent = total > 0 ? Math.round((spent / total) * 100) : 0;
+  const [value, setValue] = useState(budget);
+  const remaining = value - spent;
+  const percent = value > 0 ? Math.round((spent / value) * 100) : 0;
   const progress = `${Math.min(percent, 100)}%` as const;
+
+  const handleChange = (next: number) => {
+    setValue(Math.min(next, MAX_AMOUNT));
+    onEdit();
+  };
 
   return (
     <FormSheet
       title="예산 수정"
       submitTitle="수정하기"
-      canSubmit={value > 0}
+      canSubmit={!isSubmitting}
       onSubmit={() => onSubmit(value)}
       onClose={onClose}
     >
       <View style={styles.field}>
-        <AppText style={styles.label}>1인당 예산</AppText>
+        <AppText style={styles.label}>내 예산</AppText>
         <AmountInput
-          accessibilityLabel="1인당 예산"
+          accessibilityLabel="내 예산"
           value={value}
-          onChange={setValue}
+          isDisabled={isSubmitting}
+          onChange={handleChange}
         />
-      </View>
-
-      <View style={styles.totalBox}>
-        <AppText style={styles.totalLabel}>{memberCount}명 총 예산</AppText>
-        <AppText style={styles.totalValue}>{formatWon(total)}</AppText>
       </View>
 
       <View style={styles.steps}>
@@ -65,8 +71,9 @@ export function BudgetSheet({
           <Pressable
             key={step.label}
             accessibilityRole="button"
-            style={styles.step}
-            onPress={() => setValue(current => current + step.value)}
+            disabled={isSubmitting}
+            style={[styles.step, isSubmitting && styles.stepDisabled]}
+            onPress={() => handleChange(value + step.value)}
           >
             <AppText style={styles.stepLabel}>{step.label}</AppText>
           </Pressable>
@@ -75,7 +82,7 @@ export function BudgetSheet({
 
       <View style={styles.summary}>
         <View style={styles.summaryRow}>
-          <AppText style={styles.summaryLabel}>지금까지 쓴 돈</AppText>
+          <AppText style={styles.summaryLabel}>내가 쓴 돈</AppText>
           <AppText style={styles.summaryValue}>{formatWon(spent)}</AppText>
         </View>
         <View style={styles.summaryRow}>
@@ -103,20 +110,6 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: Colors.textSecondary,
   },
-  totalBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: Spacing.md,
-    borderRadius: Radius.md,
-    backgroundColor: Colors.lightBlue,
-  },
-  totalLabel: { fontSize: FontSize.body, color: Colors.textSecondary },
-  totalValue: {
-    fontSize: FontSize.title,
-    fontWeight: '700',
-    color: Colors.navy,
-  },
   steps: { flexDirection: 'row', gap: Spacing.sm },
   step: {
     flex: 1,
@@ -126,6 +119,7 @@ const styles = StyleSheet.create({
     borderColor: Colors.borderLight,
     borderRadius: Radius.sm,
   },
+  stepDisabled: { opacity: 0.6 },
   stepLabel: {
     fontSize: FontSize.body,
     fontWeight: '700',

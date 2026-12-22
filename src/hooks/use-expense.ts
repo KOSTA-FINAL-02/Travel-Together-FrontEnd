@@ -1,52 +1,105 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query';
+import { useFocusEffect } from 'expo-router';
+import { useCallback } from 'react';
 
 import {
   createExpense,
-  getExpenseMembers,
+  getExpenseSummary,
   getExpenses,
   getSettlements,
   updateBudget,
   updateSettlement,
 } from '@/api/expense';
+import { refreshCourses } from '@/hooks/use-course';
+import { useAuthStore } from '@/stores/auth-store';
 import type { CreateExpenseRequest } from '@/types/expense';
 
+/** 이 여행의 지출·요약·정산 쿼리 키 목록 */
+export function getExpenseQueryKeys(tripId: number) {
+  return [
+    ['expense', 'list', tripId],
+    ['expense', 'summary', tripId],
+    ['expense', 'settlements', tripId],
+  ] as const;
+}
+
+/** 이 여행의 지출·요약·정산 캐시를 지웁니다. (나가기·강퇴·삭제·접근 거절 시) */
+export function clearExpenseCache(queryClient: QueryClient, tripId: number) {
+  if (!Number.isInteger(tripId)) return;
+  for (const queryKey of getExpenseQueryKeys(tripId)) {
+    queryClient.removeQueries({ queryKey });
+  }
+}
+
 export function useExpenses(tripId: number) {
+  const isLoggedIn = useAuthStore(state => state.accessToken !== null);
+
   return useQuery({
     queryKey: ['expense', 'list', tripId],
     queryFn: ({ signal }) => getExpenses(tripId, signal),
-    enabled: Number.isInteger(tripId),
+    enabled: isLoggedIn && Number.isInteger(tripId),
   });
 }
 
-export function useExpenseMembers(tripId: number) {
+export function useExpenseSummary(tripId: number) {
+  const isLoggedIn = useAuthStore(state => state.accessToken !== null);
+
   return useQuery({
-    queryKey: ['expense', 'members', tripId],
-    queryFn: ({ signal }) => getExpenseMembers(tripId, signal),
-    enabled: Number.isInteger(tripId),
+    queryKey: ['expense', 'summary', tripId],
+    queryFn: ({ signal }) => getExpenseSummary(tripId, signal),
+    enabled: isLoggedIn && Number.isInteger(tripId),
   });
 }
 
 export function useSettlements(tripId: number) {
+  const isLoggedIn = useAuthStore(state => state.accessToken !== null);
+
   return useQuery({
     queryKey: ['expense', 'settlements', tripId],
     queryFn: ({ signal }) => getSettlements(tripId, signal),
-    enabled: Number.isInteger(tripId),
+    enabled: isLoggedIn && Number.isInteger(tripId),
+    // 완료는 상대와의 내역 전체에 적용되므로, 옛 금액을 보고 누르지 않게 들어올 때마다 다시 받습니다.
+    refetchOnMount: 'always',
   });
+}
+
+/**
+ * 이 화면이 보일 때마다 지출 정보와 현재 여행의 일정을 다시 받습니다.
+ * 여행방 탭은 닫히지 않아, 다른 구성원이 등록·정산하거나 여행 날짜를 바꾼 내용이 저절로 들어오지 않습니다.
+ */
+export function useRefreshExpenseOnFocus(tripId: number) {
+  const queryClient = useQueryClient();
+
+  useFocusEffect(
+    useCallback(() => {
+      void queryClient.invalidateQueries({ queryKey: ['expense'] });
+      if (Number.isInteger(tripId)) {
+        void refreshCourses(queryClient, tripId);
+      }
+    }, [queryClient, tripId]),
+  );
+}
+
+/**
+ * 지출·요약·정산은 서로 맞물려 있어 함께 다시 받습니다. 응답이 유실된 경우를 위해 실패해도 다시 받되,
+ * 실패 안내가 재조회 응답을 기다리지 않도록 성공일 때만 기다립니다.
+ */
+function refreshExpense(queryClient: QueryClient, error: Error | null) {
+  const refetch = queryClient.invalidateQueries({ queryKey: ['expense'] });
+  return error ? undefined : refetch;
 }
 
 export function useUpdateBudget(tripId: number) {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (perPersonBudget: number) =>
-      updateBudget(tripId, { per_person_budget: perPersonBudget }),
-    // 응답이 유실돼도 서버 예산을 다시 불러옵니다. 실패 안내는 기다리지 않습니다.
-    onSettled: (_data, error) => {
-      const refetch = queryClient.invalidateQueries({
-        queryKey: ['expense', 'list', tripId],
-      });
-      return error ? undefined : refetch;
-    },
+    mutationFn: (budget: number) => updateBudget(tripId, { budget }),
+    onSettled: (_data, error) => refreshExpense(queryClient, error),
   });
 }
 
@@ -55,12 +108,7 @@ export function useCreateExpense(tripId: number) {
 
   return useMutation({
     mutationFn: (body: CreateExpenseRequest) => createExpense(tripId, body),
-    // 지출이 늘면 목록과 정산이 모두 달라집니다. 응답이 유실된 경우를 위해 실패해도 다시 불러옵니다.
-    onSettled: (_data, error) => {
-      const refetch = queryClient.invalidateQueries({ queryKey: ['expense'] });
-      // 실패 안내가 재조회 응답을 기다리지 않도록 성공일 때만 기다립니다.
-      return error ? undefined : refetch;
-    },
+    onSettled: (_data, error) => refreshExpense(queryClient, error),
   });
 }
 
@@ -69,18 +117,12 @@ export function useUpdateSettlement(tripId: number) {
 
   return useMutation({
     mutationFn: ({
-      settlementId,
-      isDone,
+      memberId,
+      completed,
     }: {
-      settlementId: number;
-      isDone: boolean;
-    }) => updateSettlement(tripId, settlementId, { is_done: isDone }),
-    // 응답이 유실돼도 서버 상태를 다시 불러옵니다. 실패 안내는 기다리지 않습니다.
-    onSettled: (_data, error) => {
-      const refetch = queryClient.invalidateQueries({
-        queryKey: ['expense', 'settlements', tripId],
-      });
-      return error ? undefined : refetch;
-    },
+      memberId: number;
+      completed: boolean;
+    }) => updateSettlement(tripId, memberId, { completed }),
+    onSettled: (_data, error) => refreshExpense(queryClient, error),
   });
 }

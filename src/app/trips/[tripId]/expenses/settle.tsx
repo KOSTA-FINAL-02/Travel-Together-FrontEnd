@@ -1,29 +1,46 @@
-import {
-  ActivityIndicator,
-  Linking,
-  ScrollView,
-  StyleSheet,
-  View,
-} from 'react-native';
-import { useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
+import { AccountNoticeModal } from '@/components/expense/account-notice-modal';
+import { formatWon } from '@/components/expense/format-won';
+import { InvalidTripNotice } from '@/components/expense/invalid-trip-notice';
 import { SettlementItem } from '@/components/expense/settlement-item';
 import { SpentSummaryCard } from '@/components/expense/spent-summary-card';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 import { useSettlements, useUpdateSettlement } from '@/hooks/use-expense';
-import type { Settlement } from '@/types/expense';
+import { useMember } from '@/hooks/use-member';
+import {
+  isTripAccessRefused,
+  isTripNotFound,
+  useClearTripCache,
+} from '@/hooks/use-trip';
+import type { SettlementDirection } from '@/types/expense';
 
 export default function SettleScreen() {
   const { tripId } = useLocalSearchParams<{ tripId: string }>();
   const id = Number(tripId);
-  const { data, isPending, isError, refetch } = useSettlements(id);
+  const { data, isPending, isError, error, isFetching, refetch } =
+    useSettlements(id);
   const updateSettlement = useUpdateSettlement(id);
+  const clearTripCache = useClearTripCache(tripId);
+  const isAccessRefused = isTripAccessRefused(error);
+
+  // 접근이 거절된 여행은 화면을 벗어나는 즉시 지출·정산·여행 캐시를 폐기합니다.
+  useEffect(() => {
+    if (isAccessRefused) clearTripCache();
+  }, [isAccessRefused, clearTripCache]);
   // 웹에서는 Alert 가 보이지 않아 화면에 표시합니다.
   const [actionError, setActionError] = useState<string | null>(null);
+  // 내 정보를 받기 전이거나 받지 못하면 안내하지 않고 정산 내역은 그대로 보여 줍니다.
+  const { data: member } = useMember();
+  const needsAccount = member?.account_num === null;
+  const [isNoticeClosed, setIsNoticeClosed] = useState(false);
+
+  if (!Number.isInteger(id)) return <InvalidTripNotice />;
 
   if (isPending) {
     return (
@@ -33,61 +50,104 @@ export default function SettleScreen() {
     );
   }
 
-  if (isError) {
+  // 이 여행을 더 볼 수 없다는 응답(나갔거나 강퇴됨 40300, 삭제됨 40403)이면
+  // 받아 둔 구성원 이름과 금액을 숨기고 접근 거절 안내를 보여 줍니다.
+  if (isAccessRefused) {
+    return (
+      <View style={styles.center}>
+        <AppText style={styles.message}>
+          {isTripNotFound(error)
+            ? '삭제된 여행이에요.'
+            : '여행에서 나갔거나 강퇴되었어요.'}
+        </AppText>
+        <Button
+          title="홈으로"
+          variant="secondary"
+          onPress={() => {
+            router.dismissTo('/');
+            clearTripCache();
+          }}
+        />
+      </View>
+    );
+  }
+
+  // 받아 둔 값이 있으면 다시 받기에 실패해도 목록은 두고, 완료 처리와 계좌 표시는 막습니다.
+  if (data === undefined) {
     return (
       <View style={styles.center}>
         <AppText style={styles.message}>정산 내역을 불러오지 못했어요.</AppText>
         <Button
           title="다시 시도"
           variant="secondary"
+          disabled={isFetching}
           onPress={() => refetch()}
         />
       </View>
     );
   }
 
-  const total = data.reduce((sum, item) => sum + item.amount, 0);
-  const doneCount = data.filter(item => item.is_done).length;
+  /** 아직 완료하지 않은 순액의 합 */
+  const sumOpen = (direction: SettlementDirection) =>
+    data
+      .filter(item => !item.completed && item.direction === direction)
+      .reduce((sum, item) => sum + item.amount, 0);
+  const doneCount = data.filter(item => item.completed).length;
 
-  const handleSend = (settlement: Settlement) => {
-    if (settlement.kakao_pay_url === null) {
-      setActionError('송금 링크가 아직 없어요.');
-      return;
-    }
+  const handleToggleDone = (memberId: number, completed: boolean) => {
     setActionError(null);
-    Linking.openURL(settlement.kakao_pay_url).catch(() =>
-      setActionError('카카오페이를 열지 못했어요.'),
+    updateSettlement.mutate(
+      { memberId, completed },
+      // 나간 구성원과의 되돌리기처럼 서버가 거절한 이유를 그대로 보여 줍니다.
+      {
+        onError: error =>
+          setActionError(`정산 상태를 바꾸지 못했어요. ${error.message}`),
+      },
     );
   };
 
-  // mutate 의 콜백은 마지막 호출에만 불리므로, 연속 요청마다 실패를 받도록 mutateAsync 를 씁니다.
-  const handleToggleDone = (settlementId: number, isDone: boolean) => {
-    setActionError(null);
-    updateSettlement
-      .mutateAsync({ settlementId, isDone })
-      .catch((error: Error) =>
-        setActionError(`정산 상태를 바꾸지 못했어요. ${error.message}`),
-      );
+  const handleRegisterAccount = () => {
+    // 창이 다음 화면 위에 남지 않게 먼저 닫습니다.
+    setIsNoticeClosed(true);
+    router.push('/profile/edit');
   };
 
   return (
     <SafeAreaView style={styles.screen} edges={['bottom']}>
       <ScrollView contentContainerStyle={styles.content}>
         <SpentSummaryCard
-          title="총 결제 금액"
-          amount={total}
+          title="받을 금액"
+          amount={sumOpen('RECEIVE')}
           progress={data.length > 0 ? doneCount / data.length : 0}
         >
+          <AppText style={styles.sendText}>
+            보낼 금액 {formatWon(sumOpen('SEND'))}
+          </AppText>
           <AppText style={styles.progressText}>
             {data.length}건 중 {doneCount}건 완료
           </AppText>
         </SpentSummaryCard>
+        {isError && (
+          <View style={styles.notice}>
+            <AppText style={styles.error}>
+              최신 정산 내역을 불러오지 못했어요.
+            </AppText>
+            <Button
+              title="다시 시도"
+              variant="secondary"
+              disabled={isFetching}
+              onPress={() => refetch()}
+            />
+          </View>
+        )}
         {actionError !== null && (
           <AppText accessibilityRole="alert" style={styles.error}>
             {actionError}
           </AppText>
         )}
-        <AppText style={styles.hint}>계좌번호를 등록해주세요</AppText>
+        {needsAccount && (
+          <AppText style={styles.hint}>계좌번호를 등록해주세요</AppText>
+        )}
         <View style={styles.card}>
           <AppText style={styles.cardTitle}>정산</AppText>
           {data.length === 0 ? (
@@ -95,17 +155,25 @@ export default function SettleScreen() {
           ) : (
             data.map(settlement => (
               <SettlementItem
-                key={settlement.settlement_id}
+                key={settlement.member_id}
                 settlement={settlement}
-                onSend={() => handleSend(settlement)}
-                onToggleDone={isDone =>
-                  handleToggleDone(settlement.settlement_id, isDone)
+                // 옛 금액을 보고 누르거나 두 번 누르지 않게 막습니다.
+                isDisabled={isFetching || isError || updateSettlement.isPending}
+                isStale={isError}
+                onToggleDone={completed =>
+                  handleToggleDone(settlement.member_id, completed)
                 }
               />
             ))
           )}
         </View>
       </ScrollView>
+      {needsAccount && !isNoticeClosed && (
+        <AccountNoticeModal
+          onClose={() => setIsNoticeClosed(true)}
+          onConfirm={handleRegisterAccount}
+        />
+      )}
     </SafeAreaView>
   );
 }
@@ -126,6 +194,12 @@ const styles = StyleSheet.create({
     color: Colors.surface,
     textAlign: 'right',
   },
+  sendText: {
+    fontSize: FontSize.title,
+    fontWeight: '700',
+    color: Colors.surface,
+  },
+  notice: { gap: Spacing.sm },
   error: { fontSize: FontSize.body, color: Colors.errorText },
   hint: { fontSize: FontSize.body, fontWeight: '600', color: Colors.black },
   card: {
