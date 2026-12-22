@@ -16,8 +16,6 @@ export type TripForm = {
   duration: number;
   /** 지금은 받지 않습니다. */
   destination?: Destination;
-  /** 1인 예산(만원). 정하지 않았으면 null */
-  budget: number | null;
 };
 
 export type CreateTripRequest = {

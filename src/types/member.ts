@@ -18,3 +18,25 @@ export type LoginMemberResponse = {
   nickname: string;
   access_token: string;
 };
+
+/** 내 정보. 아직 입력하지 않은 값은 null 입니다. 카카오 회원은 email 도 null 입니다. */
+export type GetMemberResponse = {
+  email: string | null;
+  nickname: string;
+  member_name: string | null;
+  bank_code: string | null;
+  account_num: string | null;
+};
+
+/** member_name, bank_code, account_num 은 함께 보내거나 모두 뺍니다. */
+export type UpdateMemberRequest = {
+  nickname: string;
+  member_name?: string;
+  bank_code?: string;
+  account_num?: string;
+};
+
+export type UpdateMemberPasswordRequest = {
+  current_password: string;
+  new_password: string;
+};
