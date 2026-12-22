@@ -4,13 +4,18 @@ import { getKakaoAccessToken } from '@/api/kakao-sdk';
 import {
   createKakaoLogin,
   createLogin,
+  createLogout,
   createMember,
   getMember,
   updateMember,
   updateMemberPassword,
 } from '@/api/member';
 import { useAuthStore } from '@/stores/auth-store';
-import type { LoginMemberRequest, LoginMemberResponse } from '@/types/member';
+import type {
+  LoginMemberRequest,
+  LoginMemberResponse,
+  UpdateMemberPasswordRequest,
+} from '@/types/member';
 
 type LoginVariables = LoginMemberRequest & {
   /** 켜면 앱을 다시 켜도 로그인이 유지됩니다. */
@@ -33,6 +38,7 @@ function useStartSession() {
     // isSaved: 요청한 자동 로그인 설정을 기기에 저장했는지
     return setAuth({
       accessToken: data.access_token,
+      refreshToken: data.refresh_token,
       memberId: data.member_id,
       nickname: data.nickname,
       isAutoLogin,
@@ -65,9 +71,19 @@ export function useKakaoLogin() {
   });
 }
 
-/** 로그아웃. 쿼리 캐시는 토큰이 지워질 때 query-client.ts 가 비웁니다. */
+/**
+ * 로그아웃. 쿼리 캐시는 토큰이 지워질 때 query-client.ts 가 비웁니다.
+ * 서버의 리프레시 토큰은 기다리지 않고 지웁니다. 실패해도 이 기기에는 토큰이 남지 않습니다.
+ */
 export function useLogout() {
-  return useAuthStore(state => state.clearAuth);
+  return () => {
+    const { refreshToken, clearAuth } = useAuthStore.getState();
+    const result = clearAuth();
+    if (refreshToken !== null) {
+      void createLogout({ refresh_token: refreshToken }).catch(() => undefined);
+    }
+    return result;
+  };
 }
 
 export function useMember() {
@@ -94,6 +110,17 @@ export function useUpdateMember() {
   });
 }
 
+/** 비밀번호 변경. 다른 기기는 다시 로그인해야 하고, 이 기기는 새 토큰으로 로그인을 유지합니다. */
 export function useUpdateMemberPassword() {
-  return useMutation({ mutationFn: updateMemberPassword });
+  return useMutation({
+    mutationFn: async (body: UpdateMemberPasswordRequest) => {
+      const { memberId, updateTokens } = useAuthStore.getState();
+      const tokens = await updateMemberPassword(body);
+      if (memberId === null) return;
+      updateTokens(memberId, {
+        accessToken: tokens.access_token,
+        refreshToken: tokens.refresh_token,
+      });
+    },
+  });
 }
