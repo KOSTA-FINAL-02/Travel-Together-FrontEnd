@@ -7,6 +7,7 @@ import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { AccountNoticeModal } from '@/components/expense/account-notice-modal';
 import { formatWon } from '@/components/expense/format-won';
+import { InvalidTripNotice } from '@/components/expense/invalid-trip-notice';
 import { SettlementItem } from '@/components/expense/settlement-item';
 import { SpentSummaryCard } from '@/components/expense/spent-summary-card';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
@@ -26,6 +27,8 @@ export default function SettleScreen() {
   const needsAccount = member?.account_num === null;
   const [isNoticeClosed, setIsNoticeClosed] = useState(false);
 
+  if (!Number.isInteger(id)) return <InvalidTripNotice />;
+
   if (isPending) {
     return (
       <View style={styles.center}>
@@ -34,13 +37,15 @@ export default function SettleScreen() {
     );
   }
 
-  if (isError) {
+  // 받아 둔 값이 있으면 다시 받기에 실패해도 목록은 두고, 누를 수만 없게 합니다.
+  if (data === undefined) {
     return (
       <View style={styles.center}>
         <AppText style={styles.message}>정산 내역을 불러오지 못했어요.</AppText>
         <Button
           title="다시 시도"
           variant="secondary"
+          disabled={isFetching}
           onPress={() => refetch()}
         />
       </View>
@@ -87,6 +92,19 @@ export default function SettleScreen() {
             {data.length}건 중 {doneCount}건 완료
           </AppText>
         </SpentSummaryCard>
+        {isError && (
+          <View style={styles.notice}>
+            <AppText style={styles.error}>
+              최신 정산 내역을 불러오지 못했어요.
+            </AppText>
+            <Button
+              title="다시 시도"
+              variant="secondary"
+              disabled={isFetching}
+              onPress={() => refetch()}
+            />
+          </View>
+        )}
         {actionError !== null && (
           <AppText accessibilityRole="alert" style={styles.error}>
             {actionError}
@@ -105,7 +123,7 @@ export default function SettleScreen() {
                 key={settlement.member_id}
                 settlement={settlement}
                 // 옛 금액을 보고 누르거나 두 번 누르지 않게 막습니다.
-                isDisabled={isFetching || updateSettlement.isPending}
+                isDisabled={isFetching || isError || updateSettlement.isPending}
                 onToggleDone={completed =>
                   handleToggleDone(settlement.member_id, completed)
                 }
@@ -145,6 +163,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: Colors.surface,
   },
+  notice: { gap: Spacing.sm },
   error: { fontSize: FontSize.body, color: Colors.errorText },
   hint: { fontSize: FontSize.body, fontWeight: '600', color: Colors.black },
   card: {

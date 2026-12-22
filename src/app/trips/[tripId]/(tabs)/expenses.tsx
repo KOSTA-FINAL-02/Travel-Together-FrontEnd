@@ -9,6 +9,7 @@ import { BudgetSheet } from '@/components/expense/budget-sheet';
 import { DayChips, type DayChipOption } from '@/components/expense/day-chips';
 import { ExpenseGroup } from '@/components/expense/expense-group';
 import { formatWon } from '@/components/expense/format-won';
+import { InvalidTripNotice } from '@/components/expense/invalid-trip-notice';
 import { SpentSummaryCard } from '@/components/expense/spent-summary-card';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 import { useCourses } from '@/hooks/use-course';
@@ -20,6 +21,8 @@ import {
 } from '@/hooks/use-expense';
 
 const ALL_KEY = 'ALL';
+/** 목록 끝이 '지출 등록' 버튼에 가리지 않게 비워 두는 높이 */
+const FAB_CLEARANCE = 96;
 
 export default function ExpensesScreen() {
   const { tripId } = useLocalSearchParams<{ tripId: string }>();
@@ -52,6 +55,8 @@ export default function ExpensesScreen() {
     expensesQuery.refetch();
     summaryQuery.refetch();
   };
+
+  if (!Number.isInteger(id)) return <InvalidTripNotice />;
 
   // 지출의 일차는 날짜를 일정과 맞춰 정하므로, 일정도 받은 뒤에 목록을 그립니다.
   if (
@@ -125,7 +130,7 @@ export default function ExpensesScreen() {
         keyExtractor={group => group.key}
         contentContainerStyle={[
           styles.content,
-          { paddingBottom: insets.bottom + 96 },
+          { paddingBottom: insets.bottom + FAB_CLEARANCE },
         ]}
         ListHeaderComponent={
           <View style={styles.header}>

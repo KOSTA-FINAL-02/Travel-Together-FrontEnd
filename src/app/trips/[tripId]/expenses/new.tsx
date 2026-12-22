@@ -1,13 +1,13 @@
 import { DateTimePicker } from '@expo/ui/community/datetime-picker';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useHeaderHeight } from 'expo-router/react-navigation';
+import { useRef, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Pressable,
   ScrollView,
   StyleSheet,
-  TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -18,14 +18,10 @@ import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { AmountInput } from '@/components/expense/amount-input';
 import { DayChips, type DayChipOption } from '@/components/expense/day-chips';
+import { InvalidTripNotice } from '@/components/expense/invalid-trip-notice';
 import { ShareRow } from '@/components/expense/share-row';
-import {
-  Colors,
-  FontFamily,
-  FontSize,
-  Radius,
-  Spacing,
-} from '@/constants/theme';
+import { Input } from '@/components/input';
+import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 import { isCoursePlaceNotFound, useCourses } from '@/hooks/use-course';
 import { useCreateExpense } from '@/hooks/use-expense';
 import { useTripAccess } from '@/hooks/use-trip';
@@ -52,6 +48,9 @@ export default function NewExpenseScreen() {
   const courses = coursesQuery.data;
   const members = tripQuery.data?.trip_members;
   const createExpense = useCreateExpense(id);
+  const headerHeight = useHeaderHeight();
+  // 버튼이 비활성화되기 전의 연타와, 성공한 뒤 화면이 닫히는 동안의 누름을 막습니다.
+  const isSubmitLockedRef = useRef(false);
 
   const [chosenKey, setChosenKey] = useState<string | null>(null);
   const [chosenMode, setChosenMode] = useState<PlaceMode>('PLACE');
@@ -69,6 +68,8 @@ export default function NewExpenseScreen() {
     requestKey: string | null;
     message: string;
   } | null>(null);
+
+  if (!Number.isInteger(id)) return <InvalidTripNotice />;
 
   // 일정·멤버를 받기 전에는 폼을 열지 않습니다. (기본 일차가 중간에 바뀌는 것을 막습니다.)
   // 구성원은 캐시에 있어도 이번에 다시 받을 때까지 기다려, 나간 사람이 분담자에 들어가지 않게 합니다.
@@ -213,11 +214,14 @@ export default function NewExpenseScreen() {
   };
 
   const handleSubmit = () => {
+    if (isSubmitLockedRef.current) return;
+    isSubmitLockedRef.current = true;
     setFailure(null);
     createExpense.mutate(request, {
       onSuccess: () => router.back(),
       // 입력값은 그대로 두어 다시 시도할 수 있습니다. 웹에서도 보이도록 화면에 표시합니다.
       onError: error => {
+        isSubmitLockedRef.current = false;
         // 그사이 구성원이 나갔거나 장소가 빠졌으면 다시 받아, 남아 있는 것에서 고르게 합니다.
         if (
           error instanceof ApiError &&
@@ -250,7 +254,11 @@ export default function NewExpenseScreen() {
 
   return (
     <SafeAreaView style={styles.screen} edges={['bottom']}>
-      <KeyboardAvoidingView style={styles.flex} behavior="padding">
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior="padding"
+        keyboardVerticalOffset={headerHeight}
+      >
         <View style={styles.chips}>
           <DayChips
             isMuted
@@ -290,14 +298,12 @@ export default function NewExpenseScreen() {
               </View>
             )}
             {mode === 'FREE' ? (
-              <TextInput
+              <Input
                 accessibilityLabel="장소 직접 입력"
                 placeholder="장소나 항목을 입력해 주세요"
-                placeholderTextColor={Colors.textHint}
                 value={freePlaceName}
                 maxLength={MAX_TITLE_LENGTH}
                 onChangeText={setFreePlaceName}
-                style={styles.textInput}
               />
             ) : places.length === 0 ? (
               <AppText style={styles.empty}>
@@ -446,16 +452,6 @@ const styles = StyleSheet.create({
   },
   toggleOn: { backgroundColor: Colors.surface },
   toggleLabel: { fontSize: FontSize.md, fontWeight: '700', color: Colors.navy },
-  textInput: {
-    minHeight: 48,
-    paddingHorizontal: Spacing.md,
-    borderWidth: 1,
-    borderColor: Colors.borderLight,
-    borderRadius: Radius.md,
-    fontFamily: FontFamily.base,
-    fontSize: FontSize.title,
-    color: Colors.text,
-  },
   empty: { fontSize: FontSize.body, color: Colors.textSecondary },
   place: {
     gap: Spacing.xs,

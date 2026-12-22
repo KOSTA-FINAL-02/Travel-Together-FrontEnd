@@ -15,29 +15,36 @@ import {
   updateBudget,
   updateSettlement,
 } from '@/api/expense';
+import { useAuthStore } from '@/stores/auth-store';
 import type { CreateExpenseRequest } from '@/types/expense';
 
 export function useExpenses(tripId: number) {
+  const isLoggedIn = useAuthStore(state => state.accessToken !== null);
+
   return useQuery({
     queryKey: ['expense', 'list', tripId],
     queryFn: ({ signal }) => getExpenses(tripId, signal),
-    enabled: Number.isInteger(tripId),
+    enabled: isLoggedIn && Number.isInteger(tripId),
   });
 }
 
 export function useExpenseSummary(tripId: number) {
+  const isLoggedIn = useAuthStore(state => state.accessToken !== null);
+
   return useQuery({
     queryKey: ['expense', 'summary', tripId],
     queryFn: ({ signal }) => getExpenseSummary(tripId, signal),
-    enabled: Number.isInteger(tripId),
+    enabled: isLoggedIn && Number.isInteger(tripId),
   });
 }
 
 export function useSettlements(tripId: number) {
+  const isLoggedIn = useAuthStore(state => state.accessToken !== null);
+
   return useQuery({
     queryKey: ['expense', 'settlements', tripId],
     queryFn: ({ signal }) => getSettlements(tripId, signal),
-    enabled: Number.isInteger(tripId),
+    enabled: isLoggedIn && Number.isInteger(tripId),
     // 완료는 상대와의 내역 전체에 적용되므로, 옛 금액을 보고 누르지 않게 들어올 때마다 다시 받습니다.
     refetchOnMount: 'always',
   });

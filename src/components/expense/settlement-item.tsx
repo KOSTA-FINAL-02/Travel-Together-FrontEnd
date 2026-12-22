@@ -150,7 +150,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Spacing.md,
   },
-  avatar: { width: 35, height: 35, borderRadius: 18 },
+  avatar: { width: 35, height: 35, borderRadius: Radius.pill },
   name: {
     flexShrink: 1,
     fontSize: FontSize.body,

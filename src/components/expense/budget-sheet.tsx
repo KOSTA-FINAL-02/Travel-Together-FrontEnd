@@ -61,6 +61,7 @@ export function BudgetSheet({
         <AmountInput
           accessibilityLabel="내 예산"
           value={value}
+          isDisabled={isSubmitting}
           onChange={handleChange}
         />
       </View>
@@ -70,7 +71,8 @@ export function BudgetSheet({
           <Pressable
             key={step.label}
             accessibilityRole="button"
-            style={styles.step}
+            disabled={isSubmitting}
+            style={[styles.step, isSubmitting && styles.stepDisabled]}
             onPress={() => handleChange(value + step.value)}
           >
             <AppText style={styles.stepLabel}>{step.label}</AppText>
@@ -117,6 +119,7 @@ const styles = StyleSheet.create({
     borderColor: Colors.borderLight,
     borderRadius: Radius.sm,
   },
+  stepDisabled: { opacity: 0.6 },
   stepLabel: {
     fontSize: FontSize.body,
     fontWeight: '700',
