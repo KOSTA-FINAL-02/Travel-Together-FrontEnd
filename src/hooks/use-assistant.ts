@@ -116,11 +116,11 @@ export function useAssistantChat(tripId: number) {
     gcTime: Infinity,
     mutationFn: (body: CreateAssistantMessageRequest) =>
       createAssistantMessage(tripId, body),
-    onMutate: () => ({ accessToken: useAuthStore.getState().accessToken }),
+    onMutate: () => ({ memberId: useAuthStore.getState().memberId }),
     // 답을 기다리다 화면을 나가도 여기서 저장합니다.
     onSuccess: (answer, _body, context) => {
       // 그 사이 로그아웃했다면 이전 계정의 답은 버립니다.
-      if (context.accessToken !== useAuthStore.getState().accessToken) return;
+      if (context.memberId !== useAuthStore.getState().memberId) return;
       // 그 사이 기록을 버렸다면(여행에서 나감) 답으로 되살리지 않습니다.
       const message = createMessage(
         answer.content,

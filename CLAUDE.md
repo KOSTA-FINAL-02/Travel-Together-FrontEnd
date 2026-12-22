@@ -179,8 +179,10 @@ src/
 - `queryKey`는 `[도메인, ...]`으로 시작한다. 예: `['trip', tripId]`, `['expense', 'list', tripId]`
 - 조회·변경 훅은 `hooks/use-<대상>.ts`에 두고, 그 안에서 `api/<도메인>.ts` 함수를 호출한다.
 - store는 대상별로 파일을 나눈다. 값을 꺼낼 때는 필요한 것만 고른다. 예: `useAuthStore(state => state.accessToken)`
-- 로그아웃할 때는 `clearAuth()`만 호출한다. 토큰이 지워지면 `api/query-client.ts`가 `queryClient.clear()`를 함께 실행한다. 서버가 401(`40101`)을 주면 `request()`가 같은 방식으로 로그아웃시킨다.
-- 로그인 토큰은 자동 로그인을 켠 경우에만 `expo-secure-store`에 저장한다(`stores/auth-store.ts`). 웹은 안전한 저장소가 없어 토큰을 저장하지 않으므로 자동 로그인과 이메일 기억하기를 지원하지 않는다(`stores/secure-storage.ts`). 저장·삭제는 `auth-store`의 `setAuth()`/`clearAuth()`가 순서를 지켜 끝까지 처리하고 결과를 돌려준다. 앱을 열 때 저장된 값을 읽어 만료됐거나 깨진 기록은 버리고, 다 읽은 뒤에 화면을 보여준다(`hooks/use-stores-hydrated.ts`).
+- 로그아웃할 때는 `clearAuth()`만 호출한다. 토큰이 지워지면 `api/query-client.ts`가 `queryClient.clear()`를 함께 실행한다. 화면의 로그아웃 버튼은 서버의 리프레시 토큰도 지우는 `useLogout()`을 쓴다.
+- 액세스 토큰은 1시간, 리프레시 토큰은 14일 유효하다. 서버가 401(`40101`)을 주면 `request()`가 `refreshAuth()`로 두 토큰을 재발급받아 한 번 다시 보내고, 리프레시 토큰도 무효(`40103`)이면 로그아웃시킨다. 리프레시 토큰은 한 번만 쓸 수 있으므로 재발급은 `refreshAuth()`로만 한다.
+- 토큰은 로그인 중에도 바뀐다. 요청 중에 계정이 바뀌었는지는 `accessToken`이 아니라 `memberId`로 비교한다.
+- 로그인 토큰은 자동 로그인을 켠 경우에만 `expo-secure-store`에 저장한다(`stores/auth-store.ts`). 웹은 안전한 저장소가 없어 토큰을 저장하지 않으므로 자동 로그인과 이메일 기억하기를 지원하지 않는다(`stores/secure-storage.ts`). 저장·삭제는 `auth-store`의 `setAuth()`/`clearAuth()`가 순서를 지켜 끝까지 처리하고 결과를 돌려준다. 앱을 열 때 저장된 값을 읽어 깨졌거나 리프레시 토큰이 없는 기록은 버리고, 다 읽은 뒤에 화면을 보여준다(`hooks/use-stores-hydrated.ts`).
 - 카카오 로그인은 `@react-native-kakao`로 받은 카카오 액세스 토큰을 `POST /members/login/kakao`에 보낸다. 항상 자동 로그인으로 저장하고, 로그아웃은 우리 토큰만 지운다. Expo Go에는 SDK가 없으므로 `api/kakao-sdk.ts`에서 버튼을 누를 때만 불러온다. 다른 파일에서 `@react-native-kakao/*`를 import하지 않는다.
 - 서버 에러 코드는 `api/error-code.ts`의 `ErrorCode`를 쓰고, 숫자를 화면에 직접 적지 않는다.
 

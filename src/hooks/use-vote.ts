@@ -70,7 +70,7 @@ type CreateVoteChoiceVariables = {
  * 투표합니다. 누르자마자 그 투표의 선택과 참여 수를 먼저 바꾸고, 실패하면 그 투표만 되돌립니다.
  * 같은 투표의 요청은 끝날 때까지 화면이 막습니다(usePendingVoteIds). 그래서 한 투표에 요청이 겹치지 않습니다.
  * 끝나면 성공·실패와 상관없이 목록을 서버 값으로 다시 받습니다.
- * 요청 중에 로그아웃·계정 변경으로 토큰이 바뀌었으면 되돌리기와 다시 받기를 하지 않습니다.
+ * 요청 중에 로그아웃했거나 계정이 바뀌었으면 되돌리기와 다시 받기를 하지 않습니다.
  * (이전 계정의 목록이 지워진 캐시에 다시 들어가지 않게 합니다)
  * 실패 안내는 화면이 사라져도 뜨도록 여기서 띄웁니다. 로그인 만료는 자동 로그아웃되므로 안내하지 않습니다.
  */
@@ -84,7 +84,7 @@ export function useCreateVoteChoice(tripId: number) {
       createVoteChoice(tripId, voteId, { vote_option_ids: optionIds }),
     networkMode: VOTE_WRITE_NETWORK_MODE,
     onMutate: async ({ voteId, optionIds }) => {
-      const { accessToken } = useAuthStore.getState();
+      const { memberId } = useAuthStore.getState();
       // 진행 중인 조회가 끝나며 먼저 바꾼 값을 덮어쓰지 않게 멈춥니다.
       await queryClient.cancelQueries({ queryKey });
       const previousVote = queryClient
@@ -95,14 +95,14 @@ export function useCreateVoteChoice(tripId: number) {
           vote.vote_id === voteId ? selectOptions(vote, optionIds) : vote,
         ),
       );
-      return { accessToken, previousVote };
+      return { memberId, previousVote };
     },
     onError: (error, { voteId }, context) => {
       if (error instanceof ApiError && error.code === ErrorCode.UNAUTHORIZED) {
         return;
       }
       if (context !== undefined) {
-        if (useAuthStore.getState().accessToken !== context.accessToken) return;
+        if (useAuthStore.getState().memberId !== context.memberId) return;
         const { previousVote } = context;
         if (previousVote !== undefined) {
           queryClient.setQueryData<GetVotesResponse>(queryKey, votes =>
@@ -119,7 +119,7 @@ export function useCreateVoteChoice(tripId: number) {
     onSettled: (_data, _error, _variables, context) => {
       if (
         context !== undefined &&
-        useAuthStore.getState().accessToken !== context.accessToken
+        useAuthStore.getState().memberId !== context.memberId
       ) {
         return;
       }

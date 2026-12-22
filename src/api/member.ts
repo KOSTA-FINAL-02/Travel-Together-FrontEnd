@@ -6,6 +6,8 @@ import type {
   LoginKakaoMemberRequest,
   LoginMemberRequest,
   LoginMemberResponse,
+  LogoutMemberRequest,
+  ReissueTokenResponse,
   UpdateMemberPasswordRequest,
   UpdateMemberRequest,
 } from '@/types/member';
@@ -32,6 +34,11 @@ export function createKakaoLogin(body: LoginKakaoMemberRequest) {
   });
 }
 
+/** 서버의 리프레시 토큰을 지웁니다. 액세스 토큰이 없어도 부를 수 있습니다. */
+export function createLogout(body: LogoutMemberRequest) {
+  return request<null>('/members/logout', { method: 'POST', body });
+}
+
 export function getMember(signal?: AbortSignal) {
   return request<GetMemberResponse>('/members/me', { signal });
 }
@@ -40,6 +47,10 @@ export function updateMember(body: UpdateMemberRequest) {
   return request<number>('/members/me', { method: 'PATCH', body });
 }
 
+/** 모든 기기의 리프레시 토큰이 무효가 되므로, 응답의 새 토큰으로 바꿔야 합니다. */
 export function updateMemberPassword(body: UpdateMemberPasswordRequest) {
-  return request<number>('/members/me/password', { method: 'PATCH', body });
+  return request<ReissueTokenResponse>('/members/me/password', {
+    method: 'PATCH',
+    body,
+  });
 }

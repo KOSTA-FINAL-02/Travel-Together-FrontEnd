@@ -7,6 +7,7 @@ import {
 } from '@stomp/stompjs';
 import { AppState } from 'react-native';
 
+import { refreshAuth } from '@/api/client';
 import { ErrorCode } from '@/api/error-code';
 import { useAuthStore } from '@/stores/auth-store';
 import { isTokenExpired } from '@/stores/auth-token';
@@ -54,7 +55,7 @@ type SocketErrorListener = (
 
 const errorListeners = new Set<SocketErrorListener>();
 let holdCount = 0;
-/** 지금 연결에 쓴 토큰. 서버가 40101로 거절했을 때 그 사이 다시 로그인했는지 가립니다. */
+/** 지금 연결에 쓴 토큰. 서버가 40101로 거절했을 때 그 사이 토큰이 바뀌었는지 가립니다. */
 let connectionToken: string | null = null;
 let isAppActive = AppState.currentState !== 'background';
 
@@ -69,10 +70,15 @@ const client = new Client({
   forceBinaryWSFrames: true,
 });
 
-// 연결할 때마다(다시 연결 포함) 그때의 토큰을 담습니다. 토큰이 없거나 만료됐으면 연결하지 않습니다.
+// 연결할 때마다(다시 연결 포함) 그때의 토큰을 담습니다. 만료됐으면 먼저 재발급받습니다.
 client.beforeConnect = async () => {
-  const { accessToken } = useAuthStore.getState();
-  if (!accessToken || isTokenExpired(accessToken)) {
+  let { accessToken } = useAuthStore.getState();
+  if (accessToken && isTokenExpired(accessToken)) {
+    // 네트워크 오류로 실패하면 이전 토큰으로 이어 갑니다. 연결도 실패해 잠시 뒤 다시 시도합니다.
+    await refreshAuth().catch(() => undefined);
+    ({ accessToken } = useAuthStore.getState());
+  }
+  if (!accessToken) {
     await stopClient();
     return;
   }
@@ -105,11 +111,11 @@ client.onWebSocketClose = () => {
 client.onStompError = frame => {
   const code = Number(frame.headers.code);
   const { accessToken } = useAuthStore.getState();
-  // 토큰이 만료됐거나 잘못됐으면 REST(api/client.ts)와 같이 로그아웃합니다.
-  // 그 연결을 연 뒤 다시 로그인했다면 새 세션은 지우지 않습니다.
+  // 토큰이 만료됐거나 잘못됐으면 재발급받습니다. 끊긴 연결은 새 토큰으로 다시 연결됩니다.
+  // 리프레시 토큰도 무효이면 refreshAuth() 가 로그아웃합니다.
   if (code === ErrorCode.UNAUTHORIZED) {
     if (accessToken && accessToken === connectionToken) {
-      void useAuthStore.getState().clearAuth();
+      void refreshAuth().catch(() => undefined);
     }
     return;
   }
@@ -178,8 +184,9 @@ AppState.addEventListener('change', status => {
 });
 
 // 로그아웃하면 끊고, 다른 계정으로 바뀌면 새 토큰으로 다시 연결합니다.
+// 토큰만 재발급됐으면 그대로 둡니다. 서버는 연결할 때만 토큰을 확인합니다.
 useAuthStore.subscribe((state, previousState) => {
-  if (state.accessToken === previousState.accessToken) return;
+  if (state.memberId === previousState.memberId) return;
   void stopClient().then(syncConnection);
 });
 

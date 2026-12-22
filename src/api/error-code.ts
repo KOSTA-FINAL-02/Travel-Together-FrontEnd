@@ -15,6 +15,8 @@ export const ErrorCode = {
   LOGIN_FAILED: 40100,
   /** 토큰이 없거나 만료·변조됨 */
   UNAUTHORIZED: 40101,
+  /** 리프레시 토큰이 만료됐거나 이미 쓰였음. 다시 로그인해야 합니다. */
+  INVALID_REFRESH_TOKEN: 40103,
   /** 나갔거나 내보내진 여행에는 다시 참여할 수 없음 */
   CANNOT_REJOIN: 40303,
   /** 방장은 여행에서 나갈 수 없음 */

@@ -22,6 +22,17 @@ export type LoginMemberResponse = {
   member_id: number;
   nickname: string;
   access_token: string;
+  refresh_token: string;
+};
+
+/** 새로 발급된 두 토큰. 이전 리프레시 토큰은 더 쓸 수 없습니다. */
+export type ReissueTokenResponse = {
+  access_token: string;
+  refresh_token: string;
+};
+
+export type LogoutMemberRequest = {
+  refresh_token: string;
 };
 
 /** 내 정보. 아직 입력하지 않은 값은 null 입니다. 카카오 회원은 email 도 null 입니다. */
