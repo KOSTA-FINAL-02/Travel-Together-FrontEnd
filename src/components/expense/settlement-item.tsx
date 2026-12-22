@@ -20,6 +20,8 @@ const DONE_LABELS = {
 type SettlementItemProps = {
   settlement: Settlement;
   isDisabled: boolean;
+  /** 최신 내역을 받지 못한 상태. 옛 금액으로 송금하지 않게 계좌를 숨깁니다. */
+  isStale: boolean;
   onToggleDone: (completed: boolean) => void;
 };
 
@@ -27,6 +29,7 @@ type SettlementItemProps = {
 export function SettlementItem({
   settlement,
   isDisabled,
+  isStale,
   onToggleDone,
 }: SettlementItemProps) {
   const { nickname, direction, amount, completed } = settlement;
@@ -98,6 +101,10 @@ export function SettlementItem({
           disabled={isDisabled}
           onPress={() => onToggleDone(true)}
         />
+      ) : isStale ? (
+        <AppText style={styles.sub}>
+          최신 내역을 불러온 뒤 계좌를 볼 수 있어요.
+        </AppText>
       ) : bankCode === null || accountNum === null ? (
         <AppText style={styles.sub}>
           상대가 아직 계좌를 등록하지 않았어요.

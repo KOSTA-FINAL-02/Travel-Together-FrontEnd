@@ -1,4 +1,3 @@
-import { DateTimePicker } from '@expo/ui/community/datetime-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useHeaderHeight } from 'expo-router/react-navigation';
 import { useRef, useState } from 'react';
@@ -18,8 +17,10 @@ import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { AmountInput } from '@/components/expense/amount-input';
 import { DayChips, type DayChipOption } from '@/components/expense/day-chips';
+import { ExpenseDatePicker } from '@/components/expense/expense-date-picker';
 import { InvalidTripNotice } from '@/components/expense/invalid-trip-notice';
 import { ShareRow } from '@/components/expense/share-row';
+import { toDateKey } from '@/components/expense/to-date-key';
 import { Input } from '@/components/input';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 import { isCoursePlaceNotFound, useCourses } from '@/hooks/use-course';
@@ -32,13 +33,6 @@ const MAX_TITLE_LENGTH = 100;
 
 type PlaceMode = 'PLACE' | 'FREE';
 
-/** 기기 시간대의 'YYYY-MM-DD'. toISOString 은 오전 9시 전에 하루 전 날짜가 됩니다. */
-function toDateKey(date: Date) {
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${date.getFullYear()}-${month}-${day}`;
-}
-
 export default function NewExpenseScreen() {
   const { tripId } = useLocalSearchParams<{ tripId: string }>();
   const id = Number(tripId);
@@ -47,6 +41,9 @@ export default function NewExpenseScreen() {
   const tripQuery = useTripAccess(tripId);
   const courses = coursesQuery.data;
   const members = tripQuery.data?.trip_members;
+  // 이번에 들어온 뒤 구성원을 받는 데 성공했는지. isFetchedAfterMount 는 실패해도 true 가 됩니다.
+  const [mountedAt] = useState(() => Date.now());
+  const hasFreshMembers = tripQuery.dataUpdatedAt >= mountedAt;
   const createExpense = useCreateExpense(id);
   const headerHeight = useHeaderHeight();
   // 버튼이 비활성화되기 전의 연타와, 성공한 뒤 화면이 닫히는 동안의 누름을 막습니다.
@@ -72,15 +69,13 @@ export default function NewExpenseScreen() {
   if (!Number.isInteger(id)) return <InvalidTripNotice />;
 
   // 일정·멤버를 받기 전에는 폼을 열지 않습니다. (기본 일차가 중간에 바뀌는 것을 막습니다.)
-  // 구성원은 캐시에 있어도 이번에 다시 받을 때까지 기다려, 나간 사람이 분담자에 들어가지 않게 합니다.
+  // 구성원은 캐시에 있어도 이번에 다시 받는 데 성공할 때까지 기다려, 나간 사람이 분담자에 들어가지 않게 합니다.
   // 이미 받은 뒤의 재조회 실패는 data 가 남아 있어 폼과 입력값이 그대로 유지됩니다.
-  if (
-    courses === undefined ||
-    members === undefined ||
-    !tripQuery.isFetchedAfterMount
-  ) {
+  if (courses === undefined || members === undefined || !hasFreshMembers) {
     const isCoursesFailed = courses === undefined && coursesQuery.isError;
-    const isTripFailed = members === undefined && tripQuery.isError;
+    // 다시 받는 중에는 앞선 실패를 보여 주지 않고 기다립니다.
+    const isTripFailed =
+      !hasFreshMembers && tripQuery.isError && !tripQuery.isFetching;
 
     return (
       <View style={styles.center}>
@@ -334,13 +329,7 @@ export default function NewExpenseScreen() {
             <View style={styles.card}>
               <AppText style={styles.cardTitle}>언제 썼나요?</AppText>
               <AppText style={styles.empty}>{date}</AppText>
-              <DateTimePicker
-                mode="date"
-                display="inline"
-                presentation="inline"
-                value={etcDate}
-                onValueChange={(_event, selected) => setEtcDate(selected)}
-              />
+              <ExpenseDatePicker value={etcDate} onChange={setEtcDate} />
             </View>
           )}
 

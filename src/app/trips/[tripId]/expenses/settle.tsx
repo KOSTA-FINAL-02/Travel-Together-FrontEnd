@@ -37,7 +37,7 @@ export default function SettleScreen() {
     );
   }
 
-  // 받아 둔 값이 있으면 다시 받기에 실패해도 목록은 두고, 누를 수만 없게 합니다.
+  // 받아 둔 값이 있으면 다시 받기에 실패해도 목록은 두고, 완료 처리와 계좌 표시는 막습니다.
   if (data === undefined) {
     return (
       <View style={styles.center}>
@@ -124,6 +124,7 @@ export default function SettleScreen() {
                 settlement={settlement}
                 // 옛 금액을 보고 누르거나 두 번 누르지 않게 막습니다.
                 isDisabled={isFetching || isError || updateSettlement.isPending}
+                isStale={isError}
                 onToggleDone={completed =>
                   handleToggleDone(settlement.member_id, completed)
                 }
