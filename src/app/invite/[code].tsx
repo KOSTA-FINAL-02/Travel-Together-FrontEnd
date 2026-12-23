@@ -1,33 +1,77 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { getJoinErrorMessage } from '@/components/trip/join-error-message';
-import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
-import { useJoinTrip } from '@/hooks/use-trip';
-import { useAuthStore } from '@/stores/auth-store';
+import { getTripSchedule } from '@/components/trip/trip-schedule';
+import { TripSummaryCard } from '@/components/trip/trip-summary-card';
+import { Colors, FontSize, Spacing } from '@/constants/theme';
+import { useRequireLogin } from '@/hooks/use-login-guard';
+import { useInviteTrip, useJoinTrip } from '@/hooks/use-trip';
 
-/** 초대 링크로 들어온 화면. 코드를 확인하고 여행에 참여합니다. */
+/** 초대 링크로 들어온 화면. 여행을 확인하고 참여합니다. */
 export default function InviteScreen() {
   const { code } = useLocalSearchParams<{ code: string }>();
   const inviteCode = code.toUpperCase();
-  const isLoggedIn = useAuthStore(state => state.accessToken !== null);
-  const { mutate, isPending, error } = useJoinTrip();
+  const runWithLogin = useRequireLogin();
+  const { data: trip, error: loadError, refetch } = useInviteTrip(inviteCode);
+  const { mutate, isPending, error: joinError } = useJoinTrip();
 
-  const handleJoin = () => {
-    mutate(
-      { invitation_code: inviteCode },
-      {
-        onSuccess: tripId => {
-          router.replace({
-            pathname: '/trips/[tripId]/course',
-            params: { tripId: String(tripId) },
-          });
+  // 로그인하지 않았으면 참여 대신 로그인 안내를 띄웁니다.
+  const handleJoin = () =>
+    runWithLogin(() =>
+      mutate(
+        { invitation_code: inviteCode },
+        {
+          onSuccess: tripId => {
+            router.replace({
+              pathname: '/trips/[tripId]/course',
+              params: { tripId: String(tripId) },
+            });
+          },
         },
-      },
+      ),
     );
+
+  const renderTrip = () => {
+    if (trip) {
+      return (
+        <TripSummaryCard
+          tripName={trip.trip_name}
+          {...getTripSchedule(trip.start_date, trip.end_date)}
+        >
+          <View style={styles.actions}>
+            <Button
+              title={isPending ? '참여하는 중...' : '참여하기'}
+              disabled={isPending}
+              onPress={handleJoin}
+            />
+            {joinError ? (
+              <AppText accessibilityRole="alert" style={styles.error}>
+                {getJoinErrorMessage(joinError)}
+              </AppText>
+            ) : null}
+          </View>
+        </TripSummaryCard>
+      );
+    }
+    if (loadError) {
+      return (
+        <>
+          <AppText accessibilityRole="alert" style={styles.error}>
+            {getJoinErrorMessage(loadError)}
+          </AppText>
+          <Button
+            title="다시 불러오기"
+            variant="secondary"
+            onPress={() => void refetch()}
+          />
+        </>
+      );
+    }
+    return <ActivityIndicator color={Colors.textSecondary} />;
   };
 
   return (
@@ -36,30 +80,7 @@ export default function InviteScreen() {
         <AppText accessibilityRole="header" style={styles.title}>
           여행에 초대받았어요
         </AppText>
-        <View style={styles.codeBox}>
-          <AppText selectable style={styles.code}>
-            {inviteCode}
-          </AppText>
-        </View>
-        {isLoggedIn ? (
-          <Button
-            title={isPending ? '참여하는 중...' : '참여하기'}
-            disabled={isPending}
-            onPress={handleJoin}
-          />
-        ) : (
-          <>
-            <AppText style={styles.description}>
-              로그인한 뒤 초대 메시지의 버튼을 다시 눌러 주세요.
-            </AppText>
-            <Button title="로그인" onPress={() => router.push('/login')} />
-          </>
-        )}
-        {error ? (
-          <AppText accessibilityRole="alert" style={styles.error}>
-            {getJoinErrorMessage(error)}
-          </AppText>
-        ) : null}
+        {renderTrip()}
         <Button
           title="홈으로 돌아가기"
           variant="secondary"
@@ -74,18 +95,6 @@ const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: Colors.background },
   content: { padding: Spacing.md, gap: Spacing.md },
   title: { fontSize: FontSize.lg, fontWeight: '700', color: Colors.text },
-  description: { fontSize: FontSize.body, color: Colors.textSecondary },
-  codeBox: {
-    alignItems: 'center',
-    paddingVertical: Spacing.md,
-    borderRadius: Radius.md,
-    backgroundColor: Colors.highlight,
-  },
-  code: {
-    fontSize: FontSize.xl,
-    fontWeight: '700',
-    letterSpacing: 2,
-    color: Colors.text,
-  },
+  actions: { gap: Spacing.sm },
   error: { fontSize: FontSize.sm, color: Colors.danger },
 });

@@ -80,6 +80,14 @@ export type GetTripResponse = TripListItem & {
   invitation_code: string | null;
 };
 
+/** 초대받은 여행 미리보기. 참여 전이라 카드에 보여 줄 값만 옵니다. */
+export type GetInviteTripResponse = {
+  trip_name: string;
+  /** 날짜를 정하기 전에는 null */
+  start_date: string | null;
+  end_date: string | null;
+};
+
 /** 내가 갈 수 있는 날짜 전체. 기존에 저장한 날짜를 이 값으로 바꿉니다. */
 export type UpdateAvailableDatesRequest = {
   /** YYYY-MM-DD */
