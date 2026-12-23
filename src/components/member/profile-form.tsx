@@ -158,17 +158,24 @@ export function ProfileForm({ member }: ProfileFormProps) {
           placeholder="예금주 이름을 입력해주세요."
           value={memberName}
           onChangeText={setMemberName}
+          // 삭제에 성공하면 계좌 칸을 비우므로, 그동안은 입력을 받지 않습니다.
+          editable={!deleteAccount.isPending}
           error={nameError}
           maxLength={20}
         />
         <View style={styles.account}>
           <AppText style={styles.label}>계좌번호</AppText>
-          <BankSelect bankCode={bankCode} onSelect={setBankCode}>
+          <BankSelect
+            bankCode={bankCode}
+            onSelect={setBankCode}
+            disabled={deleteAccount.isPending}
+          >
             <Input
               accessibilityLabel="계좌번호"
               placeholder="숫자만 입력해주세요."
               value={accountNum}
               onChangeText={value => setAccountNum(value.replace(/\D/g, ''))}
+              editable={!deleteAccount.isPending}
               keyboardType="number-pad"
               maxLength={30}
             />
