@@ -6,6 +6,7 @@ import { Button } from '@/components/button';
 import { EmptyTripCard } from '@/components/trip/empty-trip-card';
 import { JoinTripCard } from '@/components/trip/join-trip-card';
 import { NewTripCard } from '@/components/trip/new-trip-card';
+import { NoticeSection } from '@/components/trip/notice-section';
 import {
   getTripSchedule,
   getUpcomingTrips,
@@ -112,6 +113,7 @@ export function HomeTripList() {
       )}
       ListFooterComponent={
         <View style={styles.footer}>
+          <NoticeSection />
           {trips.length > 0 ? <NewTripCard /> : <EmptyTripCard />}
           <JoinTripCard />
         </View>
