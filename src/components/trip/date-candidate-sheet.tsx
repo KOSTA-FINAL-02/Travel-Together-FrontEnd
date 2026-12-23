@@ -35,7 +35,11 @@ export function DateCandidateSheet({
   onSubmit,
   onClose,
 }: DateCandidateSheetProps) {
-  const [pickedStart, setPickedStart] = useState(confirmedStart);
+  // 방장이 이 창에서 직접 고른 시작일. 확정일로 초기화하면 안 됩니다.
+  // 창을 연 사이 다른 기기에서 확정일이 바뀌면, 고르지도 않은 옛 확정일을 보내 되돌리게 됩니다.
+  const [pickedStart, setPickedStart] = useState<string | null>(null);
+  // 표시용. 아직 고르지 않았으면 지금의 확정일을 고른 것처럼 보여 줍니다.
+  const highlightedStart = pickedStart ?? confirmedStart;
   // 창을 연 사이 후보에서 빠진 구간은 고른 것으로 보지 않습니다.
   const picked = candidates.find(item => item.start_date === pickedStart);
   const canSubmit =
@@ -77,18 +81,21 @@ export function DateCandidateSheet({
               contentContainerStyle={styles.list}
             >
               {candidates.map(candidate => {
-                const isPicked = candidate.start_date === pickedStart;
+                const isHighlighted = candidate.start_date === highlightedStart;
                 return (
                   <Pressable
                     key={candidate.start_date}
                     accessibilityRole="button"
                     accessibilityState={{
-                      selected: isPicked,
+                      selected: isHighlighted,
                       disabled: isPending,
                     }}
                     disabled={isPending}
                     onPress={() => setPickedStart(candidate.start_date)}
-                    style={[styles.item, isPicked && styles.itemPicked]}
+                    style={[
+                      styles.item,
+                      isHighlighted && styles.itemHighlighted,
+                    ]}
                   >
                     <AppText style={styles.itemLabel}>
                       {formatDateRange(
@@ -99,7 +106,9 @@ export function DateCandidateSheet({
                     {candidate.start_date === confirmedStart ? (
                       <AppText style={styles.confirmed}>정해진 날짜</AppText>
                     ) : null}
-                    {isPicked ? <Check size={20} color={Colors.main} /> : null}
+                    {isHighlighted ? (
+                      <Check size={20} color={Colors.main} />
+                    ) : null}
                   </Pressable>
                 );
               })}
@@ -137,7 +146,10 @@ const styles = StyleSheet.create({
     borderColor: Colors.borderLight,
     backgroundColor: Colors.surface,
   },
-  itemPicked: { borderColor: Colors.main, backgroundColor: Colors.lightBlue },
+  itemHighlighted: {
+    borderColor: Colors.main,
+    backgroundColor: Colors.lightBlue,
+  },
   itemLabel: {
     flex: 1,
     fontSize: FontSize.md,
