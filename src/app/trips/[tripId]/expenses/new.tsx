@@ -253,8 +253,12 @@ export default function NewExpenseScreen() {
 
   const handleConfirmAccountNotice = () => {
     setIsNoticeDismissed(true);
-    // 계좌 등록 화면에서 뒤로 갈 때 지출 등록 화면이 아니라 지출 페이지로 돌아가게 교체 이동합니다.
-    router.replace('/profile/edit');
+    // 계좌 등록 화면에서 돌아올 때 지출 등록 화면이 아니라 지출 페이지로 복귀하도록 교체 이동합니다.
+    // 직접 진입해 이전 스택이 없는 경우를 위해 복귀할 여행 id 도 함께 전달합니다.
+    router.replace({
+      pathname: '/profile/edit',
+      params: { returnTripId: tripId },
+    });
   };
 
   const handleSubmit = () => {

@@ -20,9 +20,11 @@ import type { GetMemberResponse } from '@/types/member';
 type ProfileFormProps = {
   /** 입력칸을 처음 채울 값. 그 뒤에 바뀌어도 입력 중인 값을 덮지 않습니다. */
   member: GetMemberResponse;
+  /** 직접 진입으로 이전 스택이 없을 때 저장 후 돌아갈 여행의 지출 페이지 id */
+  returnTripId?: string;
 };
 
-export function ProfileForm({ member }: ProfileFormProps) {
+export function ProfileForm({ member, returnTripId }: ProfileFormProps) {
   const [nickname, setNickname] = useState(member.nickname);
   const [memberName, setMemberName] = useState(member.member_name ?? '');
   const [bankCode, setBankCode] = useState(member.bank_code);
@@ -130,7 +132,18 @@ export function ProfileForm({ member }: ProfileFormProps) {
         }),
       },
       {
-        onSuccess: () => router.back(),
+        onSuccess: () => {
+          if (router.canGoBack()) {
+            router.back();
+            return;
+          }
+          if (returnTripId) {
+            router.replace({
+              pathname: '/trips/[tripId]/(tabs)/expenses',
+              params: { tripId: returnTripId },
+            });
+          }
+        },
       },
     );
   }
