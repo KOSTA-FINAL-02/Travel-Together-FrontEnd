@@ -49,6 +49,7 @@ import {
   useToggleBookmark,
   useUpdateReview,
 } from '@/hooks/use-place';
+import { useRequireLogin } from '@/hooks/use-login-guard';
 import { useCreateVote } from '@/hooks/use-vote';
 import { useAuthStore } from '@/stores/auth-store';
 import { getSelection, useCourseAddStore } from '@/stores/course-add-store';
@@ -92,13 +93,22 @@ export default function PlaceScreen() {
   //    칸이 없으면(일정 추가 화면이 닫혔거나 주소로 바로 열림) 고를 곳이 없으므로 버튼을 숨깁니다.
   //  - 없음(코스 일차 탭 등): 담는 버튼 없음
   //  day: 'add' 일 때 일정 추가 화면의 일차. [선택하기]도 그 화면과 같은 상한(그 일차 기준)을 따릅니다.
-  const { placeId, tripId, from, selectionId, day } = useLocalSearchParams<{
+  const {
+    placeId,
+    tripId: tripIdParam,
+    from,
+    selectionId,
+    day,
+  } = useLocalSearchParams<{
     placeId: string;
     tripId?: string;
     from?: 'bookmark' | 'add';
     selectionId?: string;
     day?: string;
   }>();
+  const isLoggedIn = useAuthStore(state => state.accessToken !== null);
+  // 로그인 전에는 여행 밖에서 연 것처럼 정보와 리뷰만 보여 줍니다. (여행 데이터를 조회하지 않습니다)
+  const tripId = isLoggedIn ? tripIdParam : undefined;
   const { places } = usePlaces();
   // 북마크는 이 여행(tripId)의 서버 값입니다. 여행 밖에서 열면 조회하지 않고 버튼도 없습니다.
   const {
@@ -146,6 +156,7 @@ export default function PlaceScreen() {
   const storedPlace = places.find(item => item.place_id === Number(placeId));
   const place = mergePlace(storedPlace, fetchedPlace);
   const memberId = useAuthStore(state => state.memberId);
+  const runWithLogin = useRequireLogin();
   const {
     data: reviews,
     isError: hasReviewsError,
@@ -166,6 +177,8 @@ export default function PlaceScreen() {
   const [openSheet, setOpenSheet] = useState<'REVIEW' | 'VOTE' | 'DAY' | null>(
     null,
   );
+  // 로그인이 끊기면 열린 창을 닫습니다. (다시 로그인해도 저절로 열리지 않게)
+  if (!isLoggedIn && openSheet !== null) setOpenSheet(null);
 
   if (place === undefined) {
     return (
@@ -378,7 +391,7 @@ export default function PlaceScreen() {
               {categoryId !== undefined && (
                 <Pressable
                   accessibilityRole="button"
-                  onPress={() => openReviewSheet(null)}
+                  onPress={() => runWithLogin(() => openReviewSheet(null))}
                 >
                   <View style={styles.writeButton}>
                     <AppText style={styles.writeLabel}>리뷰 쓰기</AppText>

@@ -14,6 +14,7 @@ import {
   createTrip,
   deleteTrip,
   getAvailableDates,
+  getInviteTrip,
   getTrip,
   getTrips,
   joinTrip,
@@ -111,6 +112,14 @@ export function useJoinTrip() {
   return useMutation({
     mutationFn: joinTrip,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: TRIP_LIST_KEY }),
+  });
+}
+
+/** 초대받은 여행 미리보기. 로그인하지 않아도 조회합니다. */
+export function useInviteTrip(inviteCode: string) {
+  return useQuery({
+    queryKey: ['trip', 'invitation', inviteCode],
+    queryFn: ({ signal }) => getInviteTrip(inviteCode, signal),
   });
 }
 

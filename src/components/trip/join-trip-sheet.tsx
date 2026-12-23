@@ -9,11 +9,10 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { ApiError } from '@/api/client';
-import { ErrorCode } from '@/api/error-code';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { Input } from '@/components/input';
+import { getJoinErrorMessage } from '@/components/trip/join-error-message';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 import { useJoinTrip } from '@/hooks/use-trip';
 
@@ -23,22 +22,6 @@ const INVITE_CODE_LENGTH = 6;
 type JoinTripSheetProps = {
   onClose: () => void;
 };
-
-/** 서버 코드로 나눈 참여 실패 안내. 코드 입력칸 아래에 보여 줍니다. */
-function getJoinErrorMessage(error: Error) {
-  if (error instanceof ApiError) {
-    if (error.code === ErrorCode.INVALID_INVITATION_CODE) {
-      return '초대 코드를 다시 확인해 주세요.';
-    }
-    if (error.code === ErrorCode.ALREADY_JOINED) {
-      return '이미 참여 중인 여행이에요.';
-    }
-    if (error.code === ErrorCode.CANNOT_REJOIN) {
-      return '나갔거나 내보내진 여행에는 다시 참여할 수 없어요.';
-    }
-  }
-  return error.message;
-}
 
 /** 초대 코드를 입력해 여행에 참여하는 하단 창. 열 때만 렌더링합니다. */
 export function JoinTripSheet({ onClose }: JoinTripSheetProps) {

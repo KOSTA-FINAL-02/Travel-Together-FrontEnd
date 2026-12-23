@@ -22,7 +22,11 @@ export default function createConfig({ config }: ConfigContext): ExpoConfig {
       '@react-native-kakao/core',
       {
         nativeAppKey: kakaoAppKey,
-        android: { authCodeHandlerActivity: true },
+        android: {
+          authCodeHandlerActivity: true,
+          // 카카오톡 공유 메시지의 버튼으로 앱을 열 수 있게 합니다.
+          forwardKakaoLinkIntentFilterToMainActivity: true,
+        },
         ios: { handleKakaoOpenUrl: true },
       },
     ]);
