@@ -4,6 +4,6 @@
  */
 export function redirectSystemPath({ path }: { path: string }) {
   if (!/^kakao[0-9a-z]+:\/\/kakaolink(?=[/?#]|$)/i.test(path)) return path;
-  const code = /[?&]code=([A-Z0-9]+)/i.exec(path)?.[1];
+  const code = /[?&]code=([A-Z0-9]+)(?=[&#]|$)/i.exec(path)?.[1];
   return code ? `/invite/${code}` : '/';
 }
