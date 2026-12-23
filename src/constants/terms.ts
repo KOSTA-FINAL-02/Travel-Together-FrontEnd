@@ -260,3 +260,29 @@ export const PRIVACY_TERMS: Terms = {
     },
   ],
 };
+
+/** 계좌를 처음 등록할 때 보여 줍니다. 바꾸면 docs/terms/privacy-consent.md 도 함께 고칩니다. */
+export const ACCOUNT_TERMS: Terms = {
+  title: '정산 계좌 수집·이용 동의 (선택)',
+  sections: [
+    {
+      title: null,
+      items: [
+        { label: '수집 항목', text: '이름, 은행, 계좌번호' },
+        {
+          label: '목적',
+          text: '정산할 때 돈을 보낼 멤버에게 받을 계좌 안내',
+        },
+        {
+          label: '공개 범위',
+          text: '같은 여행방에서 나에게 보낼 돈이 남아 있는 멤버에게만 표시',
+        },
+        { label: '보유 기간', text: '회원 탈퇴 또는 삭제 요청 시까지' },
+        {
+          label: '거부할 권리',
+          text: '동의하지 않아도 다른 기능은 쓸 수 있습니다. 다만 멤버에게 계좌가 표시되지 않습니다.',
+        },
+      ],
+    },
+  ],
+};

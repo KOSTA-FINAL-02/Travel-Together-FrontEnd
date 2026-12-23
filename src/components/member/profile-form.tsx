@@ -7,6 +7,8 @@ import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { Input } from '@/components/input';
 import { BankSelect } from '@/components/member/bank-select';
+import { TermsAgreement } from '@/components/member/terms-agreement';
+import { ACCOUNT_TERMS } from '@/constants/terms';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 import { useUpdateMember } from '@/hooks/use-member';
 import type { GetMemberResponse } from '@/types/member';
@@ -21,6 +23,7 @@ export function ProfileForm({ member }: ProfileFormProps) {
   const [memberName, setMemberName] = useState(member.member_name ?? '');
   const [bankCode, setBankCode] = useState(member.bank_code);
   const [accountNum, setAccountNum] = useState(member.account_num ?? '');
+  const [isAccountAgreed, setIsAccountAgreed] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
   const update = useUpdateMember();
 
@@ -31,6 +34,8 @@ export function ProfileForm({ member }: ProfileFormProps) {
   // 서버는 계좌 정보를 비우는 요청을 무시하므로, 지운 것처럼 보이지 않게 막습니다.
   const isAccountCleared = member.account_num !== null && !hasAccount;
   const needsAccount = hasAccount || isAccountCleared;
+  // 계좌를 처음 등록할 때는 보내기 전에 따로 동의를 받습니다.
+  const needsConsent = member.account_num === null && hasAccount;
 
   const nicknameError =
     isSubmitted && nickname.trim() === ''
@@ -44,12 +49,24 @@ export function ProfileForm({ member }: ProfileFormProps) {
     isSubmitted && needsAccount && (!hasBank || !hasNumber)
       ? '은행과 계좌번호를 모두 입력해주세요.'
       : undefined;
+  const consentError =
+    isSubmitted && needsConsent && !isAccountAgreed
+      ? '동의해야 계좌를 저장할 수 있어요.'
+      : undefined;
+
+  function handleClearAccount() {
+    setMemberName('');
+    setBankCode(null);
+    setAccountNum('');
+    setIsAccountAgreed(false);
+  }
 
   function handleSubmit() {
     if (update.isPending) return;
     setIsSubmitted(true);
     if (nickname.trim() === '') return;
     if (needsAccount && !(hasName && hasBank && hasNumber)) return;
+    if (needsConsent && !isAccountAgreed) return;
     update.mutate(
       {
         nickname: nickname.trim(),
@@ -107,6 +124,27 @@ export function ProfileForm({ member }: ProfileFormProps) {
             <AppText style={styles.error}>{accountError}</AppText>
           ) : null}
         </View>
+        {needsConsent ? (
+          <View style={styles.account}>
+            <TermsAgreement
+              label="정산 계좌 수집·이용 동의 (선택)"
+              terms={ACCOUNT_TERMS}
+              isAgreed={isAccountAgreed}
+              onChange={setIsAccountAgreed}
+            />
+            {consentError ? (
+              <AppText accessibilityRole="alert" style={styles.error}>
+                {consentError}
+              </AppText>
+            ) : null}
+            {/* 고른 은행은 해제할 수 없어, 동의하지 않을 때 입력을 비울 방법을 둡니다. */}
+            <Pressable accessibilityRole="button" onPress={handleClearAccount}>
+              <AppText style={styles.clear}>
+                동의하지 않고 계좌 입력 지우기
+              </AppText>
+            </Pressable>
+          </View>
+        ) : null}
         {/* 카카오 회원(이메일 없음)은 비밀번호가 없습니다. */}
         {member.email !== null ? (
           <Pressable
@@ -147,6 +185,11 @@ const styles = StyleSheet.create({
   },
   account: { gap: Spacing.sm },
   label: { fontSize: FontSize.sm, color: Colors.textLabel },
+  clear: {
+    fontSize: FontSize.sm,
+    color: Colors.textSecondary,
+    textDecorationLine: 'underline',
+  },
   passwordLink: {
     flexDirection: 'row',
     alignItems: 'center',
