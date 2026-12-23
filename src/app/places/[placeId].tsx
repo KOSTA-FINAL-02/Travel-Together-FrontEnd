@@ -169,6 +169,8 @@ export default function PlaceScreen() {
   const [openSheet, setOpenSheet] = useState<'REVIEW' | 'VOTE' | 'DAY' | null>(
     null,
   );
+  // 로그인이 끊기면 열린 창을 닫습니다. (다시 로그인해도 저절로 열리지 않게)
+  if (!isLoggedIn && openSheet !== null) setOpenSheet(null);
 
   if (place === undefined) {
     return (
