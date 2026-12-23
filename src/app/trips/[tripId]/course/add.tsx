@@ -214,6 +214,15 @@ export default function CourseAddScreen() {
   const [pickedPlaces, setPickedPlaces] = useState<
     { placeId: number; conditionKey: string }[]
   >([]);
+  // 체크를 푼 장소는 잘못 눌러도 다시 고를 수 있게 그 조건에 있는 동안만 남깁니다.
+  // 조건이 바뀌면 체크된 장소만 남겨, 돌아왔을 때 해제한 장소가 다시 나오지 않게 합니다.
+  const [lastConditionKey, setLastConditionKey] = useState(conditionKey);
+  if (conditionKey !== lastConditionKey) {
+    setLastConditionKey(conditionKey);
+    setPickedPlaces(current =>
+      current.filter(item => selectedPlaceIds.includes(item.placeId)),
+    );
+  }
   // 지도의 핀으로 아직 고르지 않은 장소를 열었으면 true. 돌아왔을 때 골랐는지 봅니다.
   const [isPickPending, setIsPickPending] = useState(false);
   const [mapFocus, setMapFocus] = useState<MapFocus | null>(null);
@@ -225,9 +234,9 @@ export default function CourseAddScreen() {
       setIsPickPending(false);
       // 고르고 돌아왔으면 시트를 올려 고른 장소의 줄을 보여 주고, 핀은 시트에 가리지 않게 가운데로 옮깁니다.
       if (openedPlaceId !== null && selectedPlaceIds.includes(openedPlaceId)) {
-        setPickedPlaces([
+        setPickedPlaces(current => [
           { placeId: openedPlaceId, conditionKey },
-          ...pickedPlaces.filter(
+          ...current.filter(
             item =>
               item.placeId !== openedPlaceId ||
               item.conditionKey !== conditionKey,
@@ -632,7 +641,7 @@ function toMapPlace(place: {
   return { id: String(place.place_id), latitude: place.y, longitude: place.x };
 }
 
-/** 같은 장소가 여러 번 있으면 처음 것만 남깁니다. (지도의 마커 id 는 겹치면 안 됩니다) */
+/** 같은 장소가 여러 번 있으면 하나만 남깁니다. (지도의 마커 id 는 겹치면 안 됩니다) */
 function getUniquePlaces(places: MapPlace[]) {
   return [...new Map(places.map(place => [place.id, place])).values()];
 }
