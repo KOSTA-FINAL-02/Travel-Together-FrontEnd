@@ -225,19 +225,16 @@ export default function CourseAddScreen() {
     setFixedBookmarks(bookmarks);
   }
 
-  // 지도의 핀으로 열어 고른 장소들(최근에 고른 것부터)과 고를 때의 조건.
-  // 목록의 아래쪽이나 다음 쪽에 있거나 목록에 없는 장소도 체크박스가 보이도록, 그 조건의 목록에서는 맨 위에 둡니다.
-  const [pickedPlaces, setPickedPlaces] = useState<
-    { placeId: number; conditionKey: string }[]
-  >([]);
-  // 체크를 푼 장소는 잘못 눌러도 다시 고를 수 있게 그 조건에 있는 동안만 남깁니다.
-  // 조건이 바뀌면 체크된 장소만 남겨, 돌아왔을 때 해제한 장소가 다시 나오지 않게 합니다.
+  // 북마크보다도 위에 둘 고른 장소(최근에 고른 것부터). 받은 목록에 없는 장소도 보여, 어떻게 골랐든
+  // 보이지 않는 채로 담기거나 뺄 수 없는 장소가 없게 합니다.
+  // 체크를 켜고 꺼도 줄이 움직이지 않게 조건이 바뀔 때만 다시 정하고, 검색 중에는 검색 결과만 보이도록 비웁니다.
+  const [topPlaceIds, setTopPlaceIds] = useState(NO_SELECTION);
   const [lastConditionKey, setLastConditionKey] = useState(conditionKey);
   if (conditionKey !== lastConditionKey) {
     setLastConditionKey(conditionKey);
     setFixedBookmarks(null);
-    setPickedPlaces(current =>
-      current.filter(item => selectedPlaceIds.includes(item.placeId)),
+    setTopPlaceIds(
+      isSearching ? NO_SELECTION : [...selectedPlaceIds].reverse(),
     );
   }
   // 지도의 핀으로 아직 고르지 않은 장소를 열었으면 true. 돌아왔을 때 골랐는지 봅니다.
@@ -251,13 +248,9 @@ export default function CourseAddScreen() {
       setIsPickPending(false);
       // 고르고 돌아왔으면 시트를 올려 고른 장소의 줄을 보여 주고, 핀은 시트에 가리지 않게 가운데로 옮깁니다.
       if (openedPlaceId !== null && selectedPlaceIds.includes(openedPlaceId)) {
-        setPickedPlaces(current => [
-          { placeId: openedPlaceId, conditionKey },
-          ...current.filter(
-            item =>
-              item.placeId !== openedPlaceId ||
-              item.conditionKey !== conditionKey,
-          ),
+        setTopPlaceIds(current => [
+          openedPlaceId,
+          ...current.filter(id => id !== openedPlaceId),
         ]);
         setIsSheetExpanded(true);
         setMapFocus({
@@ -268,35 +261,31 @@ export default function CourseAddScreen() {
       }
     }
   }
-  const pickedRows = pickedPlaces
-    .filter(item => item.conditionKey === conditionKey)
-    .flatMap(({ placeId }) => knownPlaces[placeId] ?? [])
-    .map(toRow);
-  // 일차에 담으러 들어와 아직 검색하지 않았을 때만 북마크를 위에 둡니다. 여행 지역이 있으면 그 지역의 것만 둡니다.
+  // 일차에 담으러 들어와 아직 검색하지 않았을 때만 북마크를 위에 둡니다.
   // (여행 정보를 받기 전에는 지역을 몰라 두지 않습니다)
-  const bookmarkRows =
+  const topBookmarks =
     isSelectable && !isSearching && trip !== undefined
       ? (fixedBookmarks ?? bookmarks ?? [])
-          .filter(
-            place => tripRegionId === null || place.region_id === tripRegionId,
-          )
-          .map(toRow)
       : [];
-  // 목록 순서: 지도의 핀으로 고른 장소 → 북마크 → 받은 목록. 겹치면 앞의 자리에 한 줄만 둡니다.
+  // 받은 목록보다 위에 둘 줄: 고른 장소 → 북마크. 여행 지역이 있으면 그 지역의 것만 둡니다.
+  const topRows = [
+    ...topPlaceIds.flatMap(id => knownPlaces[id] ?? []),
+    ...topBookmarks,
+  ]
+    .filter(place => tripRegionId === null || place.region_id === tripRegionId)
+    .map(toRow);
+  // 겹치면 앞의 자리에 한 줄만 둡니다.
   const rows = [
     ...new Map(
-      [...pickedRows, ...bookmarkRows, ...places].map(place => [
-        place.place_id,
-        place,
-      ]),
+      [...topRows, ...places].map(place => [place.place_id, place]),
     ).values(),
   ];
-  // 목록을 내려 둔 채로 핀을 골라도 맨 위의 줄이 보이게 합니다.
+  // 목록을 내려 둔 채로 검색 조건을 바꾸거나 핀을 골라도 맨 위의 줄이 보이게 합니다.
+  // (안드로이드는 목록의 내용이 바뀌어도 스크롤 위치를 그대로 둡니다)
   const listRef = useRef<FlatList<TripPlaceSummary>>(null);
   useEffect(() => {
-    if (mapFocus === null) return;
     listRef.current?.scrollToOffset({ offset: 0, animated: false });
-  }, [mapFocus]);
+  }, [conditionKey, mapFocus]);
 
   const listMapPlaces = places.map(toMapPlace);
   // 여행 지역도 검색 조건도 없는 첫 화면에서는 이 여행에 담긴 장소(모든 일차와 북마크)를 지도에 함께
@@ -314,8 +303,7 @@ export default function CourseAddScreen() {
   // 맨 위에 둔 장소는 북마크를 풀어 담긴 장소에서 빠져도 줄이 있는 동안 핀을 남깁니다.
   const mapPlaces = getUniquePlaces([
     ...listMapPlaces,
-    ...pickedRows.map(toMapPlace),
-    ...[...bookmarkRows.map(toMapPlace), ...savedMapPlaces].filter(
+    ...[...topRows.map(toMapPlace), ...savedMapPlaces].filter(
       place => !coursePlaceIds?.includes(place.id),
     ),
   ]);
