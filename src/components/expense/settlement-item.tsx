@@ -37,7 +37,6 @@ export function SettlementItem({
   const sendTotal = sumItems(settlement, 'SEND');
   const receiveTotal = sumItems(settlement, 'RECEIVE');
   const hasSend = sendTotal > 0;
-  const hasReceive = receiveTotal > 0;
   const rows = [
     { label: '받을 금액', value: receiveTotal },
     { label: '보낼 금액', value: sendTotal },
@@ -117,7 +116,7 @@ export function SettlementItem({
               onPress={() => undefined}
             />
           )}
-          {(hasReceive || !hasSend) && (
+          {!isSender && (
             <Button
               title="완료"
               variant="outline"

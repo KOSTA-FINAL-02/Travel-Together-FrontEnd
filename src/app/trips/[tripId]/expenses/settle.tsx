@@ -36,8 +36,8 @@ export default function SettleScreen() {
   }, [isAccessRefused, clearTripCache]);
   // 웹에서는 Alert 가 보이지 않아 화면에 표시합니다.
   const [actionError, setActionError] = useState<string | null>(null);
-  // 누른 카드의 버튼만 비활성화되도록 현재 요청 중인 상대를 추적합니다.
-  const [pendingMemberId, setPendingMemberId] = useState<number | null>(null);
+  // 구성원별로 요청 대기 상태를 추적해 다른 카드의 완료·되돌리기 요청을 막지 않습니다.
+  const [pendingMemberIds, setPendingMemberIds] = useState<number[]>([]);
   const [focusCount, setFocusCount] = useState(0);
   // 내 정보를 받기 전이거나 받지 못하면 안내하지 않고 정산 내역은 그대로 보여 줍니다.
   const { data: member } = useMember();
@@ -113,16 +113,19 @@ export default function SettleScreen() {
   }
 
   const handleToggleDone = (memberId: number, completed: boolean) => {
-    if (pendingMemberId !== null) return;
+    if (isFetching || isError || pendingMemberIds.includes(memberId)) return;
     setActionError(null);
-    setPendingMemberId(memberId);
+    setPendingMemberIds(current => [...current, memberId]);
     updateSettlement.mutate(
       { memberId, completed },
       // 나간 구성원과의 되돌리기처럼 서버가 거절한 이유를 그대로 보여 줍니다.
       {
         onError: error =>
           setActionError(`정산 상태를 바꾸지 못했어요. ${error.message}`),
-        onSettled: () => setPendingMemberId(null),
+        onSettled: () =>
+          setPendingMemberIds(current =>
+            current.filter(item => item !== memberId),
+          ),
       },
     );
   };
@@ -171,8 +174,12 @@ export default function SettleScreen() {
             <SettlementItem
               key={settlement.member_id}
               settlement={settlement}
-              // 누른 카드의 버튼만 비활성화하고, 재조회 오류 시에는 잘못된 조작을 막습니다.
-              isDisabled={isError || pendingMemberId === settlement.member_id}
+              // 재조회 중이거나 오류가 있을 때, 또는 해당 구성원의 요청이 진행 중일 때 조작을 막습니다.
+              isDisabled={
+                isFetching ||
+                isError ||
+                pendingMemberIds.includes(settlement.member_id)
+              }
               isStale={isError}
               onToggleDone={completed =>
                 handleToggleDone(settlement.member_id, completed)
