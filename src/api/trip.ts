@@ -4,11 +4,13 @@ import type {
   CreateTripRequest,
   CreateTripResponse,
   GetAvailableDatesResponse,
+  GetInviteTripResponse,
   GetTripResponse,
   GetTripsResponse,
   JoinTripRequest,
   JoinTripResponse,
   UpdateAvailableDatesRequest,
+  UpdateChatNotificationRequest,
   UpdateTripRequest,
   UpdateTripResponse,
 } from '@/types/trip';
@@ -68,6 +70,14 @@ export function updateTripRegion(tripId: string, regionId: number) {
   );
 }
 
+/** 초대 코드로 참여 전에 여행을 미리 봅니다. */
+export function getInviteTrip(inviteCode: string, signal?: AbortSignal) {
+  return request<GetInviteTripResponse>(
+    `/trips/invitations/${encodeURIComponent(inviteCode)}`,
+    { signal },
+  );
+}
+
 /** 초대 코드로 여행에 참여합니다. 참여한 여행의 id 를 돌려줍니다. */
 export function joinTrip(body: JoinTripRequest) {
   return request<JoinTripResponse>('/trips/join', { method: 'POST', body });
@@ -103,6 +113,17 @@ export function updateAvailableDates(
 ) {
   return request<null>(`/trips/${tripId}/available-dates`, {
     method: 'PUT',
+    body,
+  });
+}
+
+/** 이 여행방의 내 채팅 알림을 켜거나 끕니다. */
+export function updateChatNotification(
+  tripId: string,
+  body: UpdateChatNotificationRequest,
+) {
+  return request<null>(`/trips/${tripId}/chat-notification`, {
+    method: 'PATCH',
     body,
   });
 }

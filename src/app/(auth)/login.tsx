@@ -41,7 +41,7 @@ export default function LoginScreen() {
   const email = typedEmail ?? savedEmail ?? '';
   const isEmailSaved = emailSavedChoice ?? savedEmail !== null;
   const [password, setPassword] = useState('');
-  const [isAutoLogin, setIsAutoLogin] = useState(false);
+  const [isAutoLogin, setIsAutoLogin] = useState(true);
   const [notice, setNotice] = useState('');
   const login = useLogin();
   const kakaoLogin = useKakaoLogin();
@@ -56,8 +56,9 @@ export default function LoginScreen() {
   }
 
   function finishLogin(isSaved: boolean) {
-    // 로그인 화면을 닫고 홈으로 돌아갑니다. (replace 는 홈이 두 번 쌓입니다)
-    router.dismissTo('/');
+    // 로그인 화면만 닫아 보던 화면(초대·장소 상세 등)으로 돌아갑니다.
+    if (router.canGoBack()) router.back();
+    else router.replace('/');
     if (!isSaved) {
       Alert.alert(
         '자동 로그인을 저장하지 못했어요',
@@ -200,7 +201,13 @@ export default function LoginScreen() {
 
           <View style={styles.footer}>
             <AppText style={styles.footerText}>처음이신가요?</AppText>
-            <Link href="/signup">
+            {/* 로그인 요청 중에 가입 화면이 위에 쌓이면, 완료 뒤 그 화면만 닫힙니다. */}
+            <Link
+              href="/signup"
+              onPress={event => {
+                if (isPending) event.preventDefault();
+              }}
+            >
               <AppText style={styles.footerLink}>이메일로 가입하기</AppText>
             </Link>
           </View>

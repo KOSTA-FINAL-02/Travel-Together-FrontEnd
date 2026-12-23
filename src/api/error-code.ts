@@ -58,6 +58,8 @@ export const ErrorCode = {
   EXPENSE_NOT_FOUND: 40410,
   /** 정산 내역이 없음 */
   SETTLEMENT_NOT_FOUND: 40412,
+  /** 알림이 없음(여행에서 나가 지워졌거나 다른 회원의 알림) */
+  NOTIFICATION_NOT_FOUND: 40413,
   /** 정산이 완료된 지출은 삭제할 수 없음 */
   SETTLED_EXPENSE: 40907,
 } as const;

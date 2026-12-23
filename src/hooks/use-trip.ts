@@ -15,12 +15,14 @@ import {
   createTrip,
   deleteTrip,
   getAvailableDates,
+  getInviteTrip,
   getTrip,
   getTrips,
   joinTrip,
   kickTripMember,
   leaveTrip,
   updateAvailableDates,
+  updateChatNotification,
   updateTrip,
   updateTripRegion,
 } from '@/api/trip';
@@ -31,6 +33,7 @@ import type {
   GetAvailableDatesResponse,
   GetTripResponse,
   UpdateAvailableDatesRequest,
+  UpdateChatNotificationRequest,
   UpdateTripRequest,
 } from '@/types/trip';
 
@@ -114,6 +117,14 @@ export function useJoinTrip() {
   return useMutation({
     mutationFn: joinTrip,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: TRIP_LIST_KEY }),
+  });
+}
+
+/** 초대받은 여행 미리보기. 로그인하지 않아도 조회합니다. */
+export function useInviteTrip(inviteCode: string) {
+  return useQuery({
+    queryKey: ['trip', 'invitation', inviteCode],
+    queryFn: ({ signal }) => getInviteTrip(inviteCode, signal),
   });
 }
 
@@ -397,5 +408,13 @@ export function useUpdateAvailableDates(tripId: string) {
     onError: () => {
       void refreshTrip(queryClient, tripId);
     },
+  });
+}
+
+/** 이 여행방의 내 채팅 알림 켜기·끄기. 현재 값을 조회하는 API 가 없어 아직 화면에서 쓰지 않습니다. */
+export function useUpdateChatNotification(tripId: string) {
+  return useMutation({
+    mutationFn: (body: UpdateChatNotificationRequest) =>
+      updateChatNotification(tripId, body),
   });
 }

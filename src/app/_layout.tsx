@@ -9,6 +9,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { queryClient } from '@/api/query-client';
 import { Colors, FontFamily } from '@/constants/theme';
 import { useAppStateFocus } from '@/hooks/use-app-state-focus';
+import { usePushNotification } from '@/hooks/use-push-notification';
 import { useStoresHydrated } from '@/hooks/use-stores-hydrated';
 import { useAuthStore } from '@/stores/auth-store';
 
@@ -35,6 +36,7 @@ export default function RootLayout() {
   // 저장된 로그인 정보를 읽은 뒤에 화면을 보여줍니다.
   const isHydrated = useStoresHydrated();
   const isReady = (isFontLoaded || fontError !== null) && isHydrated;
+  usePushNotification(isReady);
 
   useEffect(() => {
     if (isReady) SplashScreen.hide();
@@ -68,6 +70,13 @@ export default function RootLayout() {
               name="(auth)/signup"
               options={{ headerShown: false }}
             />
+            {/* 초대 링크는 로그인 전에도 열고, 화면 안에서 로그인을 안내합니다. */}
+            <Stack.Screen name="invite/[code]" options={{ title: '초대' }} />
+            {/* 지도에서 연 장소 정보는 로그인 없이 볼 수 있습니다. */}
+            <Stack.Screen
+              name="places/[placeId]"
+              options={{ title: '장소 상세', headerShown: false }}
+            />
             {/* 둘러보기는 로그인 없이, 나머지 화면은 로그인 뒤에만 열립니다. */}
             <Stack.Protected guard={isLoggedIn}>
               <Stack.Screen
@@ -82,7 +91,6 @@ export default function RootLayout() {
                 name="trips/new"
                 options={{ title: '새 여행 만들기' }}
               />
-              <Stack.Screen name="invite/[code]" options={{ title: '초대' }} />
               <Stack.Screen
                 name="trips/[tripId]/chatbot"
                 options={{ title: 'AI 비서' }}
@@ -114,10 +122,6 @@ export default function RootLayout() {
               <Stack.Screen
                 name="trips/[tripId]/votes"
                 options={{ title: '투표' }}
-              />
-              <Stack.Screen
-                name="places/[placeId]"
-                options={{ title: '장소 상세', headerShown: false }}
               />
             </Stack.Protected>
           </Stack>
