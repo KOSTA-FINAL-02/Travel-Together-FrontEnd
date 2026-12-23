@@ -110,11 +110,12 @@ export function SettlementItem({
       ) : (
         <View style={styles.actionGroup}>
           {hasSend && (
+            // 송금 기능을 연결하기 전까지 막아 둡니다.
             <Button
-              title="카카오페이로 보내기"
+              title="카카오페이 송금 준비 중"
               variant="kakao"
               size="lg"
-              onPress={() => undefined}
+              disabled
             />
           )}
           {!isSender && (
