@@ -95,10 +95,12 @@ export default function CourseAddScreen() {
     ? sheetHeight
     : PEEK_HEIGHT_WITH_LINE + insets.bottom;
   const { mutate: toggleBookmark } = useToggleBookmark(Number(tripId));
-  // 여행 지역이 없을 때 지도에 보여 주고 맞출 곳(담긴 장소)을 정하는 데 씁니다.
-  const { data: bookmarks, isLoading: isBookmarksLoading } = useBookmarks(
-    Number(tripId),
-  );
+  // 목록 맨 위에 둘 장소와, 여행 지역이 없을 때 지도에 보여 주고 맞출 곳(담긴 장소)을 정하는 데 씁니다.
+  const {
+    data: bookmarks,
+    isLoading: isBookmarksLoading,
+    isFetching: isFetchingBookmarks,
+  } = useBookmarks(Number(tripId));
   // 담긴 일차 배지와 담을 일차(course_id)는 코스 데이터에서 가져옵니다.
   const {
     data: courses,
@@ -208,6 +210,20 @@ export default function CourseAddScreen() {
 
   // 여행·검색 조건·지역이 같은 동안 그대로인 값. 지도를 맞추는 때와 맨 위에 둘 장소를 정합니다.
   const conditionKey = `${tripId}|${trip?.region_id}|${searchedKeyword}|${filter}`;
+  const isSearching = searchedKeyword !== '' || filter !== null;
+
+  // 목록 맨 위에 둘 북마크(최근에 한 것부터). 북마크를 켜고 꺼도 줄이 움직이지 않게 처음 다 받은 목록으로 고정하고,
+  // 고정하기 전에는(null) 받은 그대로 씁니다. 조건이 바뀌면 비워, 돌아왔을 때 그때의 북마크로 다시 고정합니다.
+  const [fixedBookmarks, setFixedBookmarks] = useState<PlaceSummary[] | null>(
+    null,
+  );
+  if (
+    fixedBookmarks === null &&
+    bookmarks !== undefined &&
+    !isFetchingBookmarks
+  ) {
+    setFixedBookmarks(bookmarks);
+  }
 
   // 지도의 핀으로 열어 고른 장소들(최근에 고른 것부터)과 고를 때의 조건.
   // 목록의 아래쪽이나 다음 쪽에 있거나 목록에 없는 장소도 체크박스가 보이도록, 그 조건의 목록에서는 맨 위에 둡니다.
@@ -219,6 +235,7 @@ export default function CourseAddScreen() {
   const [lastConditionKey, setLastConditionKey] = useState(conditionKey);
   if (conditionKey !== lastConditionKey) {
     setLastConditionKey(conditionKey);
+    setFixedBookmarks(null);
     setPickedPlaces(current =>
       current.filter(item => selectedPlaceIds.includes(item.placeId)),
     );
@@ -253,20 +270,26 @@ export default function CourseAddScreen() {
   }
   const pickedRows = pickedPlaces
     .filter(item => item.conditionKey === conditionKey)
-    .flatMap(({ placeId }): TripPlaceSummary[] => {
-      const listed = places.find(place => place.place_id === placeId);
-      if (listed !== undefined) return [listed];
-      const known = knownPlaces[placeId];
-      if (known === undefined) return [];
-      const isBookmarked =
-        bookmarks?.some(bookmark => bookmark.place_id === placeId) ?? false;
-      return [{ ...known, is_bookmarked: isBookmarked }];
-    });
+    .flatMap(({ placeId }) => knownPlaces[placeId] ?? [])
+    .map(toRow);
+  // 일차에 담으러 들어와 아직 검색하지 않았을 때만 북마크를 위에 둡니다. 여행 지역이 있으면 그 지역의 것만 둡니다.
+  // (여행 정보를 받기 전에는 지역을 몰라 두지 않습니다)
+  const bookmarkRows =
+    isSelectable && !isSearching && trip !== undefined
+      ? (fixedBookmarks ?? bookmarks ?? [])
+          .filter(
+            place => tripRegionId === null || place.region_id === tripRegionId,
+          )
+          .map(toRow)
+      : [];
+  // 목록 순서: 지도의 핀으로 고른 장소 → 북마크 → 받은 목록. 겹치면 앞의 자리에 한 줄만 둡니다.
   const rows = [
-    ...pickedRows,
-    ...places.filter(
-      place => !pickedRows.some(row => row.place_id === place.place_id),
-    ),
+    ...new Map(
+      [...pickedRows, ...bookmarkRows, ...places].map(place => [
+        place.place_id,
+        place,
+      ]),
+    ).values(),
   ];
   // 목록을 내려 둔 채로 핀을 골라도 맨 위의 줄이 보이게 합니다.
   const listRef = useRef<FlatList<TripPlaceSummary>>(null);
@@ -278,7 +301,6 @@ export default function CourseAddScreen() {
   const listMapPlaces = places.map(toMapPlace);
   // 여행 지역도 검색 조건도 없는 첫 화면에서는 이 여행에 담긴 장소(모든 일차와 북마크)를 지도에 함께
   // 보여 주고 그곳에 맞춥니다. 이때 받은 목록은 전국 장소의 앞부분이라 여행과 관련이 없습니다.
-  const isSearching = searchedKeyword !== '' || filter !== null;
   const canShowSaved = trip?.region_id === null && !isSearching;
   const savedMapPlaces = canShowSaved
     ? [
@@ -289,11 +311,13 @@ export default function CourseAddScreen() {
   // 담을 일차에 이미 있는 장소는 아래의 번호 마커로 보이므로, 담긴 장소로 한 번 더 그리지 않습니다.
   const coursePlaceIds = course?.places.map(row => String(row.place.place_id));
   // 같은 장소가 여러 곳에 있으면 마커는 하나만 그립니다.
-  // 맨 위에 둔 장소는 북마크를 풀어 담긴 장소에서 빠져도 핀을 남깁니다.
+  // 맨 위에 둔 장소는 북마크를 풀어 담긴 장소에서 빠져도 줄이 있는 동안 핀을 남깁니다.
   const mapPlaces = getUniquePlaces([
     ...listMapPlaces,
     ...pickedRows.map(toMapPlace),
-    ...savedMapPlaces.filter(place => !coursePlaceIds?.includes(place.id)),
+    ...[...bookmarkRows.map(toMapPlace), ...savedMapPlaces].filter(
+      place => !coursePlaceIds?.includes(place.id),
+    ),
   ]);
 
   // 담을 일차에 이미 있는 코스는 번호·경로 선으로 고정해 보여 주고, 검색 결과는 선 없이 따로 띄웁니다.
@@ -330,9 +354,18 @@ export default function CourseAddScreen() {
     }
   }
 
-  /** 지금 검색 결과에 있는 장소의 정보를 보관합니다. (결과에 없으면 보관해 둔 값을 그대로 둡니다) */
+  /** 목록에 없는 장소도 줄로 그릴 수 있게 북마크 여부를 더합니다. 받은 목록에 있으면 그 값을 씁니다. */
+  function toRow(place: PlaceSummary): TripPlaceSummary {
+    const listed = places.find(item => item.place_id === place.place_id);
+    if (listed !== undefined) return listed;
+    const isBookmarked =
+      bookmarks?.some(item => item.place_id === place.place_id) ?? false;
+    return { ...place, is_bookmarked: isBookmarked };
+  }
+
+  /** 지금 목록에 보이는 장소의 정보를 보관합니다. (목록에 없으면 보관해 둔 값을 그대로 둡니다) */
   function rememberPlace(placeId: number) {
-    const place = places.find(item => item.place_id === placeId);
+    const place = rows.find(item => item.place_id === placeId);
     if (place === undefined) return;
     setKnownPlaces(current => ({ ...current, [placeId]: place }));
   }
@@ -537,7 +570,7 @@ export default function CourseAddScreen() {
                 disabled={isFetchingPlaces}
                 onPress={() => void fetchNextPage()}
               />
-            ) : places.length === 0 && pickedRows.length > 0 ? (
+            ) : places.length === 0 && rows.length > 0 ? (
               // 맨 위에 둔 장소만 있을 때도 받는 중·실패·다시 시도가 보이게 합니다.
               emptyNotice
             ) : undefined
