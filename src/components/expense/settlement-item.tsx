@@ -7,6 +7,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { formatWon } from '@/components/expense/format-won';
+import { sumItems } from '@/components/expense/sum-items';
 import { BANKS } from '@/constants/bank';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 import type { Settlement } from '@/types/expense';
@@ -31,10 +32,20 @@ export function SettlementItem({
   const accountNum = settlement.account_num;
   const [copyMessage, setCopyMessage] = useState<string | null>(null);
 
-  const title =
-    direction === 'NONE'
-      ? `${nickname} · 주고받을 금액 없음`
-      : `${nickname}에게`;
+  // 완료는 받는 사람만 할 수 있습니다. 보낼 쪽이 누르면 서버가 거절합니다.
+  const isSender = direction === 'SEND';
+  const sendTotal = sumItems(settlement, 'SEND');
+  const receiveTotal = sumItems(settlement, 'RECEIVE');
+  const title = isSender
+    ? `${nickname}에게 보내기`
+    : direction === 'RECEIVE'
+      ? `${nickname}에게 받기`
+      : `${nickname} · 상계하면 0원`;
+  const total = isSender
+    ? sendTotal
+    : direction === 'RECEIVE'
+      ? receiveTotal
+      : amount;
 
   const handleCopy = async (text: string) => {
     // 웹에서는 실패해도 예외 없이 false 를 돌려줄 수 있습니다.
@@ -62,84 +73,91 @@ export function SettlementItem({
           <AppText style={styles.name}>{title}</AppText>
         </View>
         <AppText style={[styles.amount, completed && styles.doneAmount]}>
-          {formatWon(amount)}
+          {formatWon(total)}
         </AppText>
       </View>
+      {sendTotal > 0 && receiveTotal > 0 && (
+        <AppText style={styles.sub}>
+          받을 금액 {formatWon(receiveTotal)} · 보낼 금액 {formatWon(sendTotal)}
+        </AppText>
+      )}
       {completed ? (
         <View style={styles.header}>
           <View style={styles.doneRow}>
             <Check color={Colors.blue} size={18} />
-            <AppText style={styles.done}>보냈어요</AppText>
+            <AppText style={styles.done}>
+              {isSender
+                ? '보냈어요'
+                : direction === 'RECEIVE'
+                  ? '받았어요'
+                  : '완료했어요'}
+            </AppText>
           </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{ disabled: isDisabled }}
-            disabled={isDisabled}
-            hitSlop={Spacing.sm}
-            onPress={() => onToggleDone(false)}
-          >
-            <AppText style={styles.undo}>되돌리기</AppText>
-          </Pressable>
+          {!isSender && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ disabled: isDisabled }}
+              disabled={isDisabled}
+              hitSlop={Spacing.sm}
+              onPress={() => onToggleDone(false)}
+            >
+              <AppText style={styles.undo}>되돌리기</AppText>
+            </Pressable>
+          )}
         </View>
+      ) : !isSender ? (
+        <Button
+          title="완료"
+          variant="outline"
+          size="lg"
+          disabled={isDisabled}
+          onPress={() => onToggleDone(true)}
+        />
       ) : (
         <View style={styles.actionGroup}>
-          <View style={styles.buttons}>
-            {/* 보낼 입장일 때만 카카오페이 버튼을 노출합니다. */}
-            {direction === 'SEND' && (
-              <View style={styles.kakaoButton}>
+          <Button
+            title="카카오페이로 보내기"
+            variant="kakao"
+            size="lg"
+            onPress={() => undefined}
+          />
+          <AppText style={styles.sub}>
+            받는 사람이 완료하면 정산이 끝나요.
+          </AppText>
+          {isStale ? (
+            <AppText style={styles.sub}>
+              최신 내역을 불러온 뒤 계좌를 볼 수 있어요.
+            </AppText>
+          ) : bankCode === null || accountNum === null ? (
+            <AppText style={styles.sub}>
+              상대가 아직 계좌를 등록하지 않았어요.
+            </AppText>
+          ) : (
+            <View style={styles.account}>
+              <View style={styles.header}>
+                <View style={styles.accountText}>
+                  <AppText selectable style={styles.name}>
+                    {BANKS.find(bank => bank.code === bankCode)?.label ??
+                      bankCode}{' '}
+                    {accountNum}
+                  </AppText>
+                  {name !== null && (
+                    <AppText style={styles.sub}>예금주 {name}</AppText>
+                  )}
+                </View>
                 <Button
-                  title="카카오페이로 보내기"
-                  variant="kakao"
-                  size="lg"
-                  onPress={() => undefined}
+                  title="복사"
+                  variant="secondary"
+                  onPress={() => handleCopy(accountNum)}
                 />
               </View>
-            )}
-            <View style={styles.doneButton}>
-              <Button
-                title="완료"
-                variant="outline"
-                size="lg"
-                disabled={isDisabled}
-                onPress={() => onToggleDone(true)}
-              />
+              {copyMessage !== null && (
+                <AppText accessibilityRole="alert" style={styles.sub}>
+                  {copyMessage}
+                </AppText>
+              )}
             </View>
-          </View>
-          {direction === 'SEND' &&
-            (isStale ? (
-              <AppText style={styles.sub}>
-                최신 내역을 불러온 뒤 계좌를 볼 수 있어요.
-              </AppText>
-            ) : bankCode === null || accountNum === null ? (
-              <AppText style={styles.sub}>
-                상대가 아직 계좌를 등록하지 않았어요.
-              </AppText>
-            ) : (
-              <View style={styles.account}>
-                <View style={styles.header}>
-                  <View style={styles.accountText}>
-                    <AppText selectable style={styles.name}>
-                      {BANKS.find(bank => bank.code === bankCode)?.label ??
-                        bankCode}{' '}
-                      {accountNum}
-                    </AppText>
-                    {name !== null && (
-                      <AppText style={styles.sub}>예금주 {name}</AppText>
-                    )}
-                  </View>
-                  <Button
-                    title="복사"
-                    variant="secondary"
-                    onPress={() => handleCopy(accountNum)}
-                  />
-                </View>
-                {copyMessage !== null && (
-                  <AppText accessibilityRole="alert" style={styles.sub}>
-                    {copyMessage}
-                  </AppText>
-                )}
-              </View>
-            ))}
+          )}
         </View>
       )}
     </View>
@@ -180,13 +198,6 @@ const styles = StyleSheet.create({
   amount: { fontSize: FontSize.title, fontWeight: '700', color: Colors.black },
   doneAmount: { color: Colors.textSecondary },
   actionGroup: { gap: Spacing.sm },
-  buttons: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm,
-  },
-  kakaoButton: { flex: 2 },
-  doneButton: { flex: 1 },
   account: {
     gap: Spacing.sm,
     padding: Spacing.md,
