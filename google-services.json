@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "481637924330",
+    "project_id": "travel-together-1a91a",
+    "storage_bucket": "travel-together-1a91a.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:481637924330:android:ac7908813001fc95854693",
+        "android_client_info": {
+          "package_name": "com.kostatraveltogether"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDt5Od3xqfnD-hrvUyxVyCVHgsqHTWc4j8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -21,6 +21,7 @@ import {
   kickTripMember,
   leaveTrip,
   updateAvailableDates,
+  updateChatNotification,
   updateTrip,
 } from '@/api/trip';
 import { clearAssistantCache } from '@/hooks/use-assistant';
@@ -29,6 +30,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import type {
   GetAvailableDatesResponse,
   UpdateAvailableDatesRequest,
+  UpdateChatNotificationRequest,
   UpdateTripRequest,
 } from '@/types/trip';
 
@@ -360,5 +362,13 @@ export function useUpdateAvailableDates(tripId: string) {
     onError: () => {
       void refreshTrip(queryClient, tripId);
     },
+  });
+}
+
+/** 이 여행방의 내 채팅 알림 켜기·끄기. 현재 값을 조회하는 API 가 없어 아직 화면에서 쓰지 않습니다. */
+export function useUpdateChatNotification(tripId: string) {
+  return useMutation({
+    mutationFn: (body: UpdateChatNotificationRequest) =>
+      updateChatNotification(tripId, body),
   });
 }

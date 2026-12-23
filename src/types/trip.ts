@@ -94,6 +94,11 @@ export type UpdateAvailableDatesRequest = {
   dates: string[];
 };
 
+/** 이 여행방의 채팅 푸시를 받을지 */
+export type UpdateChatNotificationRequest = {
+  enabled: boolean;
+};
+
 /** 구성원 한 명이 갈 수 있다고 고른 날짜 */
 export type MemberAvailableDates = {
   trip_member_id: number;
