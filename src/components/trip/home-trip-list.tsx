@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -5,7 +6,9 @@ import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { EmptyTripCard } from '@/components/trip/empty-trip-card';
 import { JoinTripCard } from '@/components/trip/join-trip-card';
+import { JoinTripSheet } from '@/components/trip/join-trip-sheet';
 import { NewTripCard } from '@/components/trip/new-trip-card';
+import { NoticeSection } from '@/components/trip/notice-section';
 import {
   getTripSchedule,
   getUpcomingTrips,
@@ -41,6 +44,7 @@ export function HomeTripList() {
   const nickname = useAuthStore(state => state.nickname);
   const insets = useSafeAreaInsets();
   const { data, isPending, isError, error, refetch, isRefetching } = useTrips();
+  const [isJoining, setIsJoining] = useState(false);
   // 홈 탭은 닫히지 않으므로, 다시 보일 때마다 받아 다른 구성원이 바꾼 여행 이름·날짜를 맞춥니다.
   useRefreshTripsOnFocus();
 
@@ -72,51 +76,57 @@ export function HomeTripList() {
   const trips = getUpcomingTrips(data ?? []);
 
   return (
-    <FlatList
-      data={trips}
-      keyExtractor={trip => String(trip.trip_id)}
-      contentContainerStyle={[
-        styles.content,
-        // 하단 탭 바에 마지막 요소가 가리지 않게 그만큼 더 스크롤합니다.
-        { paddingBottom: Spacing.md + insets.bottom },
-      ]}
-      refreshing={isRefetching}
-      onRefresh={() => void refetch()}
-      ListHeaderComponent={
-        <View style={styles.header}>
-          {isError ? (
-            <View style={styles.refreshError}>
-              <AppText accessibilityRole="alert" style={styles.error}>
-                목록을 새로 불러오지 못했어요. {error.message}
-              </AppText>
-              <Button
-                title={isRefetching ? '다시 불러오는 중...' : '다시 불러오기'}
-                variant="secondary"
-                disabled={isRefetching}
-                onPress={() => void refetch()}
-              />
-            </View>
-          ) : null}
-          <AppText accessibilityRole="header" style={styles.greeting}>
-            {getGreeting(nickname, trips)}
-          </AppText>
-        </View>
-      }
-      renderItem={({ item }) => (
-        <UpcomingTripCard
-          tripId={String(item.trip_id)}
-          tripName={item.trip_name}
-          members={item.trip_members}
-          {...getTripSchedule(item.start_date, item.end_date)}
-        />
-      )}
-      ListFooterComponent={
-        <View style={styles.footer}>
-          {trips.length > 0 ? <NewTripCard /> : <EmptyTripCard />}
-          <JoinTripCard />
-        </View>
-      }
-    />
+    <>
+      <FlatList
+        data={trips}
+        keyExtractor={trip => String(trip.trip_id)}
+        contentContainerStyle={[
+          styles.content,
+          // 하단 탭 바에 마지막 요소가 가리지 않게 그만큼 더 스크롤합니다.
+          { paddingBottom: Spacing.md + insets.bottom },
+        ]}
+        refreshing={isRefetching}
+        onRefresh={() => void refetch()}
+        ListHeaderComponent={
+          <View style={styles.header}>
+            {isError ? (
+              <View style={styles.refreshError}>
+                <AppText accessibilityRole="alert" style={styles.error}>
+                  목록을 새로 불러오지 못했어요. {error.message}
+                </AppText>
+                <Button
+                  title={isRefetching ? '다시 불러오는 중...' : '다시 불러오기'}
+                  variant="secondary"
+                  disabled={isRefetching}
+                  onPress={() => void refetch()}
+                />
+              </View>
+            ) : null}
+            <AppText accessibilityRole="header" style={styles.greeting}>
+              {getGreeting(nickname, trips)}
+            </AppText>
+          </View>
+        }
+        renderItem={({ item }) => (
+          <UpcomingTripCard
+            tripId={String(item.trip_id)}
+            tripName={item.trip_name}
+            members={item.trip_members}
+            {...getTripSchedule(item.start_date, item.end_date)}
+          />
+        )}
+        ListFooterComponent={
+          <View style={styles.footer}>
+            <NoticeSection />
+            {trips.length > 0 ? <NewTripCard /> : <EmptyTripCard />}
+            <JoinTripCard onPress={() => setIsJoining(true)} />
+          </View>
+        }
+      />
+      {/* 창은 목록 밖에 둡니다. 안드로이드의 FlatList 는 화면 밖으로 밀린 항목을 떼어내므로,
+          목록 안에 두면 키보드가 올라올 때 창이 닫혔다 다시 떠 입력할 수 없습니다. */}
+      {isJoining && <JoinTripSheet onClose={() => setIsJoining(false)} />}
+    </>
   );
 }
 

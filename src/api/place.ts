@@ -11,7 +11,7 @@ import type {
   GetReviewsResponse,
   GetTripPlacesParams,
   GetTripPlacesResponse,
-  GetRegionResponse,
+  GetRegionsResponse,
   Review,
   UpdateReviewRequest,
 } from '@/types/place';
@@ -63,8 +63,9 @@ export function deleteReview(reviewId: number) {
   return request<null>(`/reviews/${reviewId}`, { method: 'DELETE' });
 }
 
+/** 큰 지역별 세부 지역 목록 전체를 한 번에 받습니다. */
 export function getRegions(signal?: AbortSignal) {
-  return request<GetRegionResponse[]>('/regions', { signal });
+  return request<GetRegionsResponse>('/regions', { signal });
 }
 
 /** 이름에 검색어가 들어가고 카테고리가 맞는 장소를 찾습니다. 둘 다 없으면 조건 없이 찾습니다. */
@@ -91,7 +92,7 @@ export function getPlace(placeId: number, signal?: AbortSignal) {
 /** 여행 안에서 장소를 찾습니다. 이 여행의 북마크 여부(is_bookmarked)가 함께 옵니다. */
 export function getTripPlaces(
   tripId: number,
-  { keyword, categoryId }: GetTripPlacesParams,
+  { keyword, categoryId, regionId }: GetTripPlacesParams,
   /** 0부터 세는 쪽 번호 */
   page: number,
   signal?: AbortSignal,
@@ -102,6 +103,7 @@ export function getTripPlaces(
   });
   if (keyword !== '') query.set('keyword', keyword);
   if (categoryId !== null) query.set('category_id', String(categoryId));
+  if (regionId !== null) query.set('region_id', String(regionId));
   return request<GetTripPlacesResponse>(
     `/places/trips/${tripId}?${query.toString()}`,
     { signal },

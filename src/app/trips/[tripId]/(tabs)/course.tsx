@@ -2,6 +2,7 @@ import {
   Link,
   router,
   useFocusEffect,
+  useIsFocused,
   useLocalSearchParams,
 } from 'expo-router';
 import { useCallback, useReducer, useRef, useState } from 'react';
@@ -18,6 +19,8 @@ import {
 } from '@/components/course/bookmark-panel';
 import { CoursePlaceItem } from '@/components/course/course-place-item';
 import { PanelHeader } from '@/components/course/panel-header';
+import { RegionButton } from '@/components/course/region-button';
+import { RegionModal } from '@/components/course/region-modal';
 import {
   CHIP_ROW_HEIGHT,
   type CourseTab,
@@ -50,8 +53,11 @@ import {
 } from '@/hooks/use-course';
 import { useCourseRealtime } from '@/hooks/use-course-realtime';
 import { useBookmarks, useToggleBookmark } from '@/hooks/use-place';
+import { useTrip } from '@/hooks/use-trip';
+import { useAuthStore } from '@/stores/auth-store';
 import type { Course, CoursePlace } from '@/types/course';
 import type { TripPlaceSummary } from '@/types/place';
+import type { GetTripResponse } from '@/types/trip';
 
 export default function CourseScreen() {
   const { tripId } = useLocalSearchParams<{ tripId: string }>();
@@ -108,6 +114,15 @@ export default function CourseScreen() {
     places: CoursePlace[];
   } | null>(null);
 
+  // 지역 창에서 [나중에 입력]을 누른 여행. 여행방에 새로 들어올 때마다 비어 있어, 지역이 없으면 창이 다시 뜹니다.
+  const [postponedTripId, setPostponedTripId] = useState<string | null>(null);
+  const { data: trip, refetch: refetchTrip } = useTrip(tripId);
+  const memberId = useAuthStore(state => state.memberId);
+  // 다른 탭이나 위에 열린 화면을 보는 동안에는 창을 띄우지 않습니다.
+  const isFocused = useIsFocused();
+  const isRegionNeeded = trip !== undefined && needsRegion(trip, memberId);
+  const isRegionPostponed = postponedTripId === tripId;
+
   // 코스 탭을 보는 동안 다른 멤버의 변경을 실시간으로 받습니다.
   useCourseRealtime(Number(tripId));
 
@@ -129,7 +144,14 @@ export default function CourseScreen() {
     return (
       <View style={styles.center}>
         <AppText style={styles.message}>코스를 불러오지 못했어요.</AppText>
-        <Button title="다시 시도" onPress={() => void refetch()} />
+        <Button
+          title="다시 시도"
+          onPress={() => {
+            void refetch();
+            // 함께 실패한 여행 정보도 다시 받습니다. 없으면 방장인지 몰라 지역 창을 띄우지 못합니다.
+            if (trip === undefined) void refetchTrip();
+          }}
+        />
       </View>
     );
   }
@@ -412,6 +434,11 @@ export default function CourseScreen() {
             onSelect={handleSelectTab}
           />
         </View>
+        {isRegionNeeded && isRegionPostponed && (
+          <View style={styles.regionOverlay}>
+            <RegionButton onPress={() => setPostponedTripId(null)} />
+          </View>
+        )}
       </View>
 
       {/* 아래쪽만 안전 영역을 피합니다. (안드로이드 하단 바, 아이폰 홈 인디케이터) */}
@@ -518,8 +545,23 @@ export default function CourseScreen() {
           onClose={() => setPickingPlace(null)}
         />
       )}
+
+      {isRegionNeeded && isFocused && !isRegionPostponed && (
+        <RegionModal
+          tripId={tripId}
+          onPostpone={() => setPostponedTripId(tripId)}
+        />
+      )}
     </View>
   );
+}
+
+/** 이 사람이 여행 지역을 정해야 하는지: 방장이고, 아직 지역이 없고, 끝나지 않은 여행일 때 */
+function needsRegion(trip: GetTripResponse, memberId: number | null) {
+  const isHost = trip.trip_members.some(
+    member => member.member_id === memberId && member.role === 'HOST',
+  );
+  return isHost && trip.region_id === null && trip.status !== 'COMPLETED';
 }
 
 const styles = StyleSheet.create({
@@ -543,6 +585,11 @@ const styles = StyleSheet.create({
     top: Spacing.md,
     left: 0,
     right: 0,
+  },
+  regionOverlay: {
+    position: 'absolute',
+    right: Spacing.md,
+    bottom: Spacing.md,
   },
   panel: { flex: 1, backgroundColor: Colors.surface },
   panelBody: { paddingHorizontal: Spacing.md, gap: Spacing.md },

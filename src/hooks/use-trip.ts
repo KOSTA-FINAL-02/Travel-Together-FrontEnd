@@ -6,6 +6,7 @@ import {
 } from '@tanstack/react-query';
 import { useFocusEffect, usePathname } from 'expo-router';
 import { useCallback, useEffect } from 'react';
+import { Alert } from 'react-native';
 
 import { ApiError } from '@/api/client';
 import { ErrorCode } from '@/api/error-code';
@@ -21,14 +22,18 @@ import {
   kickTripMember,
   leaveTrip,
   updateAvailableDates,
+  updateChatNotification,
   updateTrip,
+  updateTripRegion,
 } from '@/api/trip';
 import { clearAssistantCache } from '@/hooks/use-assistant';
 import { clearExpenseCache, getExpenseQueryKeys } from '@/hooks/use-expense';
 import { useAuthStore } from '@/stores/auth-store';
 import type {
   GetAvailableDatesResponse,
+  GetTripResponse,
   UpdateAvailableDatesRequest,
+  UpdateChatNotificationRequest,
   UpdateTripRequest,
 } from '@/types/trip';
 
@@ -158,6 +163,49 @@ export function useUpdateTrip(tripId: string) {
         queryClient.invalidateQueries({ queryKey: ['trip', tripId] }),
         queryClient.invalidateQueries({ queryKey: TRIP_LIST_KEY }),
       ]);
+    },
+  });
+}
+
+/**
+ * 방장이 여행 지역을 정합니다. 이미 정해져 있으면 바꾸지 않습니다(updateTripRegion).
+ * 성공하면 정해진 지역을 이 여행 캐시에 바로 넣습니다. 지역 창이 다시 받기를 기다리지 않고 닫히고,
+ * 다시 받기에 실패해도 일정 추가 화면이 정한 지역으로 장소를 찾습니다.
+ * 실패하면 서버에는 저장됐는데 응답만 잃은 것일 수 있어, 여행 정보를 다시 받아 맞춥니다.
+ */
+export function useSetTripRegion(tripId: string) {
+  const queryClient = useQueryClient();
+  const queryKey = ['trip', tripId];
+
+  return useMutation({
+    // 오프라인이어도 대기하지 않고 실패로 끝냅니다. 대기하면 요청의 시간 제한도 시작되지 않습니다.
+    networkMode: 'always',
+    mutationFn: (regionId: number) => updateTripRegion(tripId, regionId),
+    onSuccess: (trip, regionId) => {
+      queryClient.setQueryData<GetTripResponse>(
+        queryKey,
+        current =>
+          current && {
+            ...current,
+            region_id: trip.region_id,
+            region_name: trip.region_name,
+          },
+        // 지역만 바꿨으므로 받은 시각은 그대로 둡니다. (날짜 화면이 이 시각으로 옛 값인지 판단합니다)
+        { updatedAt: queryClient.getQueryState(queryKey)?.dataUpdatedAt },
+      );
+      void queryClient.invalidateQueries({ queryKey });
+      void queryClient.invalidateQueries({ queryKey: TRIP_LIST_KEY });
+      // 지역이 정해지면 고르는 창이 닫히므로, 다른 지역으로 정해져 있었다는 안내는 여기서 띄웁니다.
+      if (trip.region_id !== regionId) {
+        Alert.alert(
+          '이미 지역이 정해져 있어요',
+          `'${trip.region_name}' 지역으로 정해져 있어요.`,
+        );
+      }
+    },
+    onError: () => {
+      void queryClient.invalidateQueries({ queryKey });
+      void queryClient.invalidateQueries({ queryKey: TRIP_LIST_KEY });
     },
   });
 }
@@ -360,5 +408,13 @@ export function useUpdateAvailableDates(tripId: string) {
     onError: () => {
       void refreshTrip(queryClient, tripId);
     },
+  });
+}
+
+/** 이 여행방의 내 채팅 알림 켜기·끄기. 현재 값을 조회하는 API 가 없어 아직 화면에서 쓰지 않습니다. */
+export function useUpdateChatNotification(tripId: string) {
+  return useMutation({
+    mutationFn: (body: UpdateChatNotificationRequest) =>
+      updateChatNotification(tripId, body),
   });
 }

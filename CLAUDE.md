@@ -35,7 +35,7 @@ src/
 | `expense`      | 예산, 지출, 정산                           | `expenses`, `expenses/new`, `expenses/settle`                                   |
 | `chat`         | 모임 채팅, AI 챗봇                         | `chat`, `chatbot`                                                               |
 | `vote`         | 투표                                       | `votes`                                                                         |
-| `notification` | 알림 (2차 기능)                            |                                                                                 |
+| `notification` | 푸시 알림, 홈 알림 목록                    | `(tabs)/index`                                                                  |
 
 ## 2. 도메인 간 규칙
 
@@ -184,6 +184,9 @@ src/
 - 토큰은 로그인 중에도 바뀐다. 요청 중에 계정이 바뀌었는지는 `accessToken`이 아니라 `memberId`로 비교한다.
 - 로그인 토큰은 자동 로그인을 켠 경우에만 `expo-secure-store`에 저장한다(`stores/auth-store.ts`). 웹은 안전한 저장소가 없어 토큰을 저장하지 않으므로 자동 로그인과 이메일 기억하기를 지원하지 않는다(`stores/secure-storage.ts`). 저장·삭제는 `auth-store`의 `setAuth()`/`clearAuth()`가 순서를 지켜 끝까지 처리하고 결과를 돌려준다. 앱을 열 때 저장된 값을 읽어 깨졌거나 리프레시 토큰이 없는 기록은 버리고, 다 읽은 뒤에 화면을 보여준다(`hooks/use-stores-hydrated.ts`).
 - 카카오 로그인은 `@react-native-kakao`로 받은 카카오 액세스 토큰을 `POST /members/login/kakao`에 보낸다. 항상 자동 로그인으로 저장하고, 로그아웃은 우리 토큰만 지운다. Expo Go에는 SDK가 없으므로 `api/kakao-sdk.ts`에서 버튼을 누를 때만 불러온다. 다른 파일에서 `@react-native-kakao/*`를 import하지 않는다.
+- 푸시는 `expo-notifications`를 쓰고, `api/push-sdk.ts`에서만 불러온다. 다른 파일에서 import하지 않는다. 웹과 Expo Go에서는 푸시를 받지 않는다.
+- 푸시 토큰은 로그인 후, 앱을 켤 때, 비밀번호 변경 후에 `registerPushToken()`으로 등록한다. 알림 권한도 이때 한 번만 묻는다. 로그아웃해도 토큰을 지우지 않으므로 푸시가 계속 오고, 로그아웃 상태에서 누르면 로그인 화면을 연다.
+- 알림이나 푸시를 눌러 여는 화면은 `hooks/use-notification.ts`의 `getNotificationHref()`에서 정한다. 알림 종류를 추가하면 `types/notification.ts`, `api/push-sdk.ts`와 함께 고친다.
 - 서버 에러 코드는 `api/error-code.ts`의 `ErrorCode`를 쓰고, 숫자를 화면에 직접 적지 않는다.
 
 ### 4.9 테스트

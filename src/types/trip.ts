@@ -1,21 +1,11 @@
 export type TripCompanion = '혼자' | '친구와 함께';
 
-export type Destination = {
-  regionId: number;
-  /** 시·도 */
-  groupName: string;
-  /** 시·군·구. 세종은 시·도 이름과 같습니다. */
-  regionName: string;
-};
-
 /** 모임 생성 채팅에서 모으는 값 */
 export type TripForm = {
   tripName: string;
   companion: TripCompanion;
   /** 여행 일수. 당일치기는 1 */
   duration: number;
-  /** 지금은 받지 않습니다. */
-  destination?: Destination;
 };
 
 export type CreateTripRequest = {
@@ -40,11 +30,18 @@ export type UpdateTripRequest = {
   /** YYYY-MM-DD */
   start_date?: string;
   end_date?: string;
+  /** 세부 지역 번호. 서버는 바꾸기를 막지 않지만, 앱에서는 한 번 정하면 바꾸지 않습니다. */
+  region_id?: number;
 };
 
 export type UpdateTripResponse = Pick<
   GetTripResponse,
-  'trip_id' | 'trip_name' | 'start_date' | 'end_date'
+  | 'trip_id'
+  | 'trip_name'
+  | 'start_date'
+  | 'end_date'
+  | 'region_id'
+  | 'region_name'
 >;
 
 export type TripStatus = 'UPCOMING' | 'COMPLETED';
@@ -92,6 +89,11 @@ export type GetInviteTripResponse = {
 export type UpdateAvailableDatesRequest = {
   /** YYYY-MM-DD */
   dates: string[];
+};
+
+/** 이 여행방의 채팅 푸시를 받을지 */
+export type UpdateChatNotificationRequest = {
+  enabled: boolean;
 };
 
 /** 구성원 한 명이 갈 수 있다고 고른 날짜 */

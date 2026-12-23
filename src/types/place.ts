@@ -1,8 +1,20 @@
-export type GetRegionResponse = {
+/** 세부 지역. 여행과 장소의 region_id 는 이 번호입니다. */
+export type Region = {
   region_id: number;
   region_name: string;
-  region_group_name: string;
 };
+
+/**
+ * 큰 지역과 그 안의 세부 지역들.
+ * region_group_id 는 region_id 와 번호가 겹치므로 서버에 region_id 로 보내지 않습니다.
+ */
+export type RegionGroup = {
+  region_group_id: number;
+  region_group_name: string;
+  regions: Region[];
+};
+
+export type GetRegionsResponse = RegionGroup[];
 
 /** 장소 대분류. 서버 Category.code 와 같은 값 */
 export type CategoryCode =
@@ -123,6 +135,8 @@ export type GetTripPlacesParams = {
   keyword: string;
   /** null 이면 모든 카테고리 */
   categoryId: number | null;
+  /** 이 세부 지역의 장소만 찾습니다. null 이면 모든 지역 */
+  regionId: number | null;
 };
 
 /** 이 여행에서 북마크한 장소 한 줄 */

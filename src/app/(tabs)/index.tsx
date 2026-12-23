@@ -9,11 +9,13 @@ import { EmptyTripCard } from '@/components/trip/empty-trip-card';
 import { JoinTripCard } from '@/components/trip/join-trip-card';
 import { HomeTripList } from '@/components/trip/home-trip-list';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
+import { useRequireLogin } from '@/hooks/use-login-guard';
 import { useAuthStore } from '@/stores/auth-store';
 
 export default function HomeScreen() {
   const isLoggedIn = useAuthStore(state => state.accessToken !== null);
   const insets = useSafeAreaInsets();
+  const requireLogin = useRequireLogin();
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
@@ -34,7 +36,8 @@ export default function HomeScreen() {
             새로운 여행을{'\n'}시작해보세요
           </AppText>
           <EmptyTripCard />
-          <JoinTripCard />
+          {/* 로그인 전이라 코드 입력 창 대신 로그인 안내만 띄웁니다. */}
+          <JoinTripCard onPress={() => requireLogin(() => {})} />
         </ScrollView>
       )}
     </SafeAreaView>

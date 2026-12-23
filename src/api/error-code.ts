@@ -4,6 +4,8 @@ export const ErrorCode = {
   INVALID_INPUT: 40000,
   /** 권한이 없음(여행 구성원이 아닌 경우 포함) */
   FORBIDDEN: 40300,
+  /** 지역이 없음 */
+  REGION_NOT_FOUND: 40402,
   /** 여행이 없음 */
   TRIP_NOT_FOUND: 40403,
   /** 하루 일정에 담을 수 있는 장소 수(20곳)를 넘음 */
@@ -56,6 +58,8 @@ export const ErrorCode = {
   EXPENSE_NOT_FOUND: 40410,
   /** 정산 내역이 없음 */
   SETTLEMENT_NOT_FOUND: 40412,
+  /** 알림이 없음(여행에서 나가 지워졌거나 다른 회원의 알림) */
+  NOTIFICATION_NOT_FOUND: 40413,
   /** 정산이 완료된 지출은 삭제할 수 없음 */
   SETTLED_EXPENSE: 40907,
 } as const;

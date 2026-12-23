@@ -1,11 +1,13 @@
 import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
 import { Image } from 'expo-image';
 import { Link, router, useLocalSearchParams } from 'expo-router';
-import { ChevronLeft, MessageCircle } from 'lucide-react-native';
-import { useState } from 'react';
+import { ChevronLeft } from 'lucide-react-native';
+import { useRef, useState } from 'react';
 import {
   Alert,
+  Keyboard,
   KeyboardAvoidingView,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -20,8 +22,11 @@ import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { Input } from '@/components/input';
 import { Checkbox } from '@/components/member/checkbox';
+import { KakaoConsentSheet } from '@/components/member/kakao-consent-sheet';
+import { KakaoLoginButton } from '@/components/member/kakao-login-button';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 import { useKakaoLogin, useLogin } from '@/hooks/use-member';
+import { useRevealFocusedInput } from '@/hooks/use-reveal-focused-input';
 import { isSecureStorageAvailable } from '@/stores/secure-storage';
 import { useLoginPreferenceStore } from '@/stores/login-preference-store';
 
@@ -41,13 +46,16 @@ export default function LoginScreen() {
   const email = typedEmail ?? savedEmail ?? '';
   const isEmailSaved = emailSavedChoice ?? savedEmail !== null;
   const [password, setPassword] = useState('');
-  const [isAutoLogin, setIsAutoLogin] = useState(false);
+  const [isAutoLogin, setIsAutoLogin] = useState(true);
   const [notice, setNotice] = useState('');
   const login = useLogin();
   const kakaoLogin = useKakaoLogin();
+  const [isConsentOpen, setIsConsentOpen] = useState(false);
+  const shouldStartKakaoLogin = useRef(false);
   const isPending = login.isPending || kakaoLogin.isPending;
   const loginError = login.error ?? kakaoLogin.error;
   const insets = useSafeAreaInsets();
+  const { scrollProps, contentRef, handleFocus } = useRevealFocusedInput();
 
   function handleBack() {
     // 주소로 바로 열어 돌아갈 화면이 없으면 홈으로 갑니다.
@@ -67,7 +75,26 @@ export default function LoginScreen() {
     }
   }
 
-  function handleKakaoLogin() {
+  function handleKakaoPress() {
+    if (isPending) return;
+    Keyboard.dismiss();
+    setIsConsentOpen(true);
+  }
+
+  function handleConsentAgree() {
+    setIsConsentOpen(false);
+    // iOS 는 창이 닫히는 중에 카카오 로그인 화면을 띄우지 못할 수 있어, 닫힌 뒤에 시작합니다.
+    if (Platform.OS === 'ios') shouldStartKakaoLogin.current = true;
+    else startKakaoLogin();
+  }
+
+  function handleConsentDismiss() {
+    if (!shouldStartKakaoLogin.current) return;
+    shouldStartKakaoLogin.current = false;
+    startKakaoLogin();
+  }
+
+  function startKakaoLogin() {
     if (isPending) return;
     login.reset();
     setNotice('');
@@ -103,115 +130,111 @@ export default function LoginScreen() {
   return (
     <KeyboardAvoidingView behavior="padding" style={styles.screen}>
       <ScrollView
+        {...scrollProps}
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
       >
-        <SafeAreaView edges={['top']} style={styles.hero}>
-          <Image source={HERO_ROUTE} contentFit="fill" style={styles.route} />
-          <View style={styles.titles}>
-            <AppText style={styles.appName}>Travel Together</AppText>
-            <AppText style={styles.slogan}>
-              {'친구들과 같이 짜고,\n같이 떠나고, 깔끔하게 정산해요'}
-            </AppText>
-          </View>
-        </SafeAreaView>
-
-        <SafeAreaView edges={{ bottom: 'maximum' }} style={styles.body}>
-          <View style={styles.form}>
-            {signedUp ? (
-              <AppText style={styles.notice}>
-                회원가입이 완료되었습니다. 로그인해 주세요.
+        <View ref={contentRef} style={styles.content}>
+          <SafeAreaView edges={['top']} style={styles.hero}>
+            <Image source={HERO_ROUTE} contentFit="fill" style={styles.route} />
+            <View style={styles.titles}>
+              <AppText style={styles.appName}>Travel Together</AppText>
+              <AppText style={styles.slogan}>
+                {'친구들과 같이 짜고,\n같이 떠나고, 깔끔하게 정산해요'}
               </AppText>
-            ) : null}
-            <Button
-              size="lg"
-              variant="kakao"
-              title={
-                kakaoLogin.isPending ? '카카오 로그인 중…' : '카카오로 시작하기'
-              }
-              disabled={isPending}
-              icon={
-                <MessageCircle
-                  color={Colors.kakaoText}
-                  fill={Colors.kakaoText}
-                  size={20}
-                />
-              }
-              onPress={handleKakaoLogin}
-            />
-
-            <View style={styles.divider}>
-              <View style={styles.dividerLine} />
-              <AppText style={styles.dividerText}>이메일로 로그인</AppText>
-              <View style={styles.dividerLine} />
             </View>
+          </SafeAreaView>
 
-            <View style={styles.credentials}>
-              <View style={styles.fields}>
-                <Input
-                  label="이메일"
-                  placeholder="name@example.com"
-                  value={email}
-                  onChangeText={setTypedEmail}
-                  autoCapitalize="none"
-                  autoComplete="email"
-                  keyboardType="email-address"
-                />
-                <Input
-                  label="비밀번호"
-                  placeholder="비밀번호를 입력해주세요."
-                  value={password}
-                  onChangeText={setPassword}
-                  onSubmitEditing={handleSubmit}
-                  autoCapitalize="none"
-                  autoComplete="current-password"
-                  secureTextEntry
-                />
-              </View>
-              {/* 웹에는 안전한 저장소가 없어 자동 로그인·이메일 저장을 지원하지 않습니다. */}
-              {isSecureStorageAvailable ? (
-                <View style={styles.options}>
-                  <Checkbox
-                    label="자동 로그인"
-                    isChecked={isAutoLogin}
-                    onChange={setIsAutoLogin}
+          <SafeAreaView edges={{ bottom: 'maximum' }} style={styles.body}>
+            <View style={styles.form}>
+              {signedUp ? (
+                <AppText style={styles.notice}>
+                  회원가입이 완료되었습니다. 로그인해 주세요.
+                </AppText>
+              ) : null}
+              <View style={styles.credentials}>
+                <View style={styles.fields}>
+                  <Input
+                    label="이메일"
+                    placeholder="name@example.com"
+                    value={email}
+                    onChangeText={setTypedEmail}
+                    onFocus={handleFocus}
+                    autoCapitalize="none"
+                    autoComplete="email"
+                    keyboardType="email-address"
                   />
-                  <Checkbox
-                    label="이메일 기억하기"
-                    isChecked={isEmailSaved}
-                    onChange={setEmailSavedChoice}
+                  <Input
+                    label="비밀번호"
+                    placeholder="비밀번호를 입력해주세요."
+                    value={password}
+                    onChangeText={setPassword}
+                    onFocus={handleFocus}
+                    onSubmitEditing={handleSubmit}
+                    autoCapitalize="none"
+                    autoComplete="current-password"
+                    secureTextEntry
                   />
                 </View>
+                {/* 웹에는 안전한 저장소가 없어 자동 로그인·이메일 저장을 지원하지 않습니다. */}
+                {isSecureStorageAvailable ? (
+                  <View style={styles.options}>
+                    <Checkbox
+                      label="자동 로그인"
+                      isChecked={isAutoLogin}
+                      onChange={setIsAutoLogin}
+                    />
+                    <Checkbox
+                      label="이메일 기억하기"
+                      isChecked={isEmailSaved}
+                      onChange={setEmailSavedChoice}
+                    />
+                  </View>
+                ) : null}
+              </View>
+
+              {notice ? (
+                <AppText style={styles.notice}>{notice}</AppText>
               ) : null}
+              {loginError ? (
+                <AppText accessibilityRole="alert" style={styles.error}>
+                  {loginError.message}
+                </AppText>
+              ) : null}
+              <Button
+                size="lg"
+                title={login.isPending ? '로그인 중…' : '로그인'}
+                disabled={isPending}
+                onPress={handleSubmit}
+              />
+
+              <View style={styles.divider}>
+                <View style={styles.dividerLine} />
+                <AppText style={styles.dividerText}>또는</AppText>
+                <View style={styles.dividerLine} />
+              </View>
+
+              <KakaoLoginButton
+                isPending={kakaoLogin.isPending}
+                disabled={isPending}
+                onPress={handleKakaoPress}
+              />
             </View>
 
-            {notice ? <AppText style={styles.notice}>{notice}</AppText> : null}
-            {loginError ? (
-              <AppText accessibilityRole="alert" style={styles.error}>
-                {loginError.message}
-              </AppText>
-            ) : null}
-            <Button
-              size="lg"
-              title={login.isPending ? '로그인 중…' : '로그인'}
-              disabled={isPending}
-              onPress={handleSubmit}
-            />
-          </View>
-
-          <View style={styles.footer}>
-            <AppText style={styles.footerText}>처음이신가요?</AppText>
-            {/* 로그인 요청 중에 가입 화면이 위에 쌓이면, 완료 뒤 그 화면만 닫힙니다. */}
-            <Link
-              href="/signup"
-              onPress={event => {
-                if (isPending) event.preventDefault();
-              }}
-            >
-              <AppText style={styles.footerLink}>이메일로 가입하기</AppText>
-            </Link>
-          </View>
-        </SafeAreaView>
+            <View style={styles.footer}>
+              <AppText style={styles.footerText}>처음이신가요?</AppText>
+              {/* 로그인 요청 중에 가입 화면이 위에 쌓이면, 완료 뒤 그 화면만 닫힙니다. */}
+              <Link
+                href="/signup"
+                onPress={event => {
+                  if (isPending) event.preventDefault();
+                }}
+              >
+                <AppText style={styles.footerLink}>이메일로 가입하기</AppText>
+              </Link>
+            </View>
+          </SafeAreaView>
+        </View>
       </ScrollView>
 
       {/* 헤더 없이 뒤로 가기 버튼만 색 영역 위에 띄웁니다. */}
@@ -239,6 +262,12 @@ export default function LoginScreen() {
           </View>
         )}
       </Pressable>
+      <KakaoConsentSheet
+        isVisible={isConsentOpen}
+        onAgree={handleConsentAgree}
+        onClose={() => setIsConsentOpen(false)}
+        onDismiss={handleConsentDismiss}
+      />
     </KeyboardAvoidingView>
   );
 }

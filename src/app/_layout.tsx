@@ -9,6 +9,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { queryClient } from '@/api/query-client';
 import { Colors, FontFamily } from '@/constants/theme';
 import { useAppStateFocus } from '@/hooks/use-app-state-focus';
+import { usePushNotification } from '@/hooks/use-push-notification';
 import { useStoresHydrated } from '@/hooks/use-stores-hydrated';
 import { useAuthStore } from '@/stores/auth-store';
 
@@ -35,6 +36,7 @@ export default function RootLayout() {
   // 저장된 로그인 정보를 읽은 뒤에 화면을 보여줍니다.
   const isHydrated = useStoresHydrated();
   const isReady = (isFontLoaded || fontError !== null) && isHydrated;
+  usePushNotification(isReady);
 
   useEffect(() => {
     if (isReady) SplashScreen.hide();

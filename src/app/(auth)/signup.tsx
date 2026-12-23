@@ -15,8 +15,14 @@ import { ErrorCode } from '@/api/error-code';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { Input } from '@/components/input';
+import {
+  type Agreements,
+  NO_AGREEMENTS,
+  TermsAgreementList,
+} from '@/components/member/terms-agreement-list';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 import { useCreateMember } from '@/hooks/use-member';
+import { useRevealFocusedInput } from '@/hooks/use-reveal-focused-input';
 
 // 백엔드 CreateMemberRequest 의 검증 규칙과 맞춥니다.
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -27,7 +33,9 @@ export default function SignupScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [passwordConfirm, setPasswordConfirm] = useState('');
+  const [agreements, setAgreements] = useState<Agreements>(NO_AGREEMENTS);
   const signup = useCreateMember();
+  const { scrollProps, contentRef, handleFocus } = useRevealFocusedInput();
 
   const [isSubmitted, setIsSubmitted] = useState(false);
   const nicknameError =
@@ -46,6 +54,7 @@ export default function SignupScreen() {
     (passwordConfirm || isSubmitted) && passwordConfirm !== password
       ? '비밀번호가 일치하지 않습니다.'
       : undefined;
+  const isAllAgreed = Object.values(agreements).every(Boolean);
   const isDuplicate =
     signup.error instanceof ApiError &&
     signup.error.code === ErrorCode.DUPLICATE_EMAIL;
@@ -56,7 +65,8 @@ export default function SignupScreen() {
   }
 
   function handleSubmit() {
-    if (signup.isPending) return;
+    // 버튼이 꺼져 있어도 키보드의 완료 키로 들어올 수 있습니다.
+    if (signup.isPending || !isAllAgreed) return;
     setIsSubmitted(true);
     const isValid =
       nickname.trim() !== '' &&
@@ -96,70 +106,83 @@ export default function SignupScreen() {
 
       <KeyboardAvoidingView behavior="padding" style={styles.screen}>
         <ScrollView
-          contentContainerStyle={styles.content}
+          {...scrollProps}
+          contentContainerStyle={styles.scrollContent}
+          alwaysBounceVertical={false}
           keyboardShouldPersistTaps="handled"
         >
-          <View>
-            <Input
-              required
-              label="닉네임"
-              placeholder="이름을 입력해주세요."
-              value={nickname}
-              onChangeText={setNickname}
-              error={nicknameError}
-              maxLength={20}
-            />
-            <View style={styles.fields}>
+          <View ref={contentRef} style={styles.body}>
+            <View style={styles.content}>
               <Input
                 required
-                label="이메일"
-                placeholder="name@example.com"
-                value={email}
-                onChangeText={handleChangeEmail}
-                error={isDuplicate ? signup.error?.message : emailError}
-                autoCapitalize="none"
-                autoComplete="email"
-                keyboardType="email-address"
-                maxLength={254}
+                label="닉네임"
+                placeholder="이름을 입력해주세요."
+                value={nickname}
+                onChangeText={setNickname}
+                onFocus={handleFocus}
+                error={nicknameError}
+                maxLength={20}
               />
-              <Input
-                required
-                label="비밀번호"
-                placeholder="비밀번호를 입력해주세요."
-                value={password}
-                onChangeText={setPassword}
-                error={passwordError}
-                autoCapitalize="none"
-                autoComplete="new-password"
-                secureTextEntry
+              <View style={styles.fields}>
+                <Input
+                  required
+                  label="이메일"
+                  placeholder="name@example.com"
+                  value={email}
+                  onChangeText={handleChangeEmail}
+                  onFocus={handleFocus}
+                  error={isDuplicate ? signup.error?.message : emailError}
+                  autoCapitalize="none"
+                  autoComplete="email"
+                  keyboardType="email-address"
+                  maxLength={254}
+                />
+                <Input
+                  required
+                  label="비밀번호"
+                  placeholder="비밀번호를 입력해주세요."
+                  value={password}
+                  onChangeText={setPassword}
+                  onFocus={handleFocus}
+                  error={passwordError}
+                  autoCapitalize="none"
+                  autoComplete="new-password"
+                  secureTextEntry
+                />
+                <Input
+                  required
+                  label="비밀번호 확인"
+                  placeholder="비밀번호를 다시 입력해주세요."
+                  value={passwordConfirm}
+                  onChangeText={setPasswordConfirm}
+                  onFocus={handleFocus}
+                  onSubmitEditing={handleSubmit}
+                  error={confirmError}
+                  autoCapitalize="none"
+                  autoComplete="new-password"
+                  secureTextEntry
+                />
+              </View>
+            </View>
+
+            {/* 화면이 넉넉하면 바닥에 붙고, 낮으면 입력 칸과 함께 스크롤됩니다. */}
+            <View style={styles.actions}>
+              <TermsAgreementList
+                agreements={agreements}
+                onChange={setAgreements}
               />
-              <Input
-                required
-                label="비밀번호 확인"
-                placeholder="비밀번호를 다시 입력해주세요."
-                value={passwordConfirm}
-                onChangeText={setPasswordConfirm}
-                onSubmitEditing={handleSubmit}
-                error={confirmError}
-                autoCapitalize="none"
-                autoComplete="new-password"
-                secureTextEntry
+              {signup.error && !isDuplicate ? (
+                <AppText accessibilityRole="alert" style={styles.error}>
+                  {signup.error.message}
+                </AppText>
+              ) : null}
+              <Button
+                size="lg"
+                title={signup.isPending ? '가입 중…' : '다음'}
+                disabled={signup.isPending || !isAllAgreed}
+                onPress={handleSubmit}
               />
             </View>
-          </View>
-
-          <View style={styles.actions}>
-            {signup.error && !isDuplicate ? (
-              <AppText accessibilityRole="alert" style={styles.error}>
-                {signup.error.message}
-              </AppText>
-            ) : null}
-            <Button
-              size="lg"
-              title={signup.isPending ? '가입 중…' : '다음'}
-              disabled={signup.isPending}
-              onPress={handleSubmit}
-            />
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -181,14 +204,13 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: Colors.textStrong,
   },
+  scrollContent: { flexGrow: 1 },
+  body: { flexGrow: 1, justifyContent: 'space-between' },
   content: {
-    flexGrow: 1,
-    justifyContent: 'space-between',
     padding: Spacing.md,
     paddingTop: Spacing.xl,
-    gap: Spacing.md,
   },
   fields: { marginTop: Spacing.xs, gap: Spacing.md },
-  actions: { gap: Spacing.sm },
+  actions: { gap: Spacing.md, padding: Spacing.md },
   error: { fontSize: FontSize.body, color: Colors.errorText },
 });
