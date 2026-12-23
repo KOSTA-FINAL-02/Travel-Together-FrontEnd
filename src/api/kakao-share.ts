@@ -10,7 +10,13 @@ let initialization: Promise<void> | null = null;
  * 카카오 SDK 를 쓸 수 없는 환경(웹, Expo Go, 앱 키 없음)에서는 기본 공유 창을 엽니다.
  */
 export async function shareInvite(tripName: string, inviteCode: string) {
-  const text = `'${tripName}'에 초대해요. 초대 코드: ${inviteCode}`;
+  const text = [
+    '[Travel Together]',
+    `'${tripName}' 여행에 초대받았어요 🧳`,
+    '',
+    '같이 만드는 여행, 지금 함께해 보세요.',
+    `초대 코드: ${inviteCode}`,
+  ].join('\n');
   if (Platform.OS === 'web' || isRunningInExpoGo() || !APP_KEY) {
     await Share.share({ message: text });
     return;
