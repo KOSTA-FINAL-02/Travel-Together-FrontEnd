@@ -167,7 +167,7 @@ export default function SettleScreen() {
         <View style={styles.card}>
           <AppText style={styles.cardTitle}>정산</AppText>
           {settlements.length === 0 ? (
-            <AppText style={styles.message}>보낼 내역이 없어요.</AppText>
+            <AppText style={styles.message}>정산할 내역이 없어요.</AppText>
           ) : (
             settlements.map(settlement => (
               <SettlementItem

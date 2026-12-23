@@ -32,20 +32,12 @@ export function SettlementItem({
   const accountNum = settlement.account_num;
   const [copyMessage, setCopyMessage] = useState<string | null>(null);
 
-  // 완료는 받는 사람만 할 수 있습니다. 보낼 쪽이 누르면 서버가 거절합니다.
-  const isSender = direction === 'SEND';
+  // 완료·되돌리기는 서버에서 받는 사람(또는 0원)에게 허용됩니다.
+  const canUndo = direction !== 'SEND';
   const sendTotal = sumItems(settlement, 'SEND');
   const receiveTotal = sumItems(settlement, 'RECEIVE');
-  const title = isSender
-    ? `${nickname}에게 보내기`
-    : direction === 'RECEIVE'
-      ? `${nickname}에게 받기`
-      : `${nickname} · 상계하면 0원`;
-  const total = isSender
-    ? sendTotal
-    : direction === 'RECEIVE'
-      ? receiveTotal
-      : amount;
+  const hasReceive = receiveTotal > 0;
+  const hasSend = sendTotal > 0;
 
   const handleCopy = async (text: string) => {
     // 웹에서는 실패해도 예외 없이 false 를 돌려줄 수 있습니다.
@@ -64,99 +56,154 @@ export function SettlementItem({
 
   return (
     <View style={styles.item}>
-      <View style={styles.header}>
-        <View style={styles.person}>
-          <Image
-            source={require('@/assets/images/home/member-avatar.png')}
-            style={styles.avatar}
-          />
-          <AppText style={styles.name}>{title}</AppText>
-        </View>
-        <AppText style={[styles.amount, completed && styles.doneAmount]}>
-          {formatWon(total)}
-        </AppText>
+      {/* 상대 멤버 헤더 */}
+      <View style={styles.person}>
+        <Image
+          source={require('@/assets/images/home/member-avatar.png')}
+          style={styles.avatar}
+        />
+        <AppText style={styles.nickname}>{nickname}</AppText>
       </View>
-      {sendTotal > 0 && receiveTotal > 0 && (
-        <AppText style={styles.sub}>
-          받을 금액 {formatWon(receiveTotal)} · 보낼 금액 {formatWon(sendTotal)}
-        </AppText>
-      )}
-      {completed ? (
-        <View style={styles.header}>
-          <View style={styles.doneRow}>
-            <Check color={Colors.blue} size={18} />
-            <AppText style={styles.done}>
-              {isSender
-                ? '보냈어요'
-                : direction === 'RECEIVE'
-                  ? '받았어요'
-                  : '완료했어요'}
+
+      {/* 받을 금액 섹션 */}
+      {hasReceive && (
+        <View style={styles.section}>
+          <View style={styles.header}>
+            <AppText style={styles.sectionLabel}>받기</AppText>
+            <AppText style={[styles.amount, completed && styles.doneAmount]}>
+              {formatWon(receiveTotal)}
             </AppText>
           </View>
-          {!isSender && (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ disabled: isDisabled }}
-              disabled={isDisabled}
-              hitSlop={Spacing.sm}
-              onPress={() => onToggleDone(false)}
-            >
-              <AppText style={styles.undo}>되돌리기</AppText>
-            </Pressable>
-          )}
-        </View>
-      ) : !isSender ? (
-        <Button
-          title="완료"
-          variant="outline"
-          size="lg"
-          disabled={isDisabled}
-          onPress={() => onToggleDone(true)}
-        />
-      ) : (
-        <View style={styles.actionGroup}>
-          <Button
-            title="카카오페이로 보내기"
-            variant="kakao"
-            size="lg"
-            onPress={() => undefined}
-          />
-          <AppText style={styles.sub}>
-            받는 사람이 완료하면 정산이 끝나요.
-          </AppText>
-          {isStale ? (
-            <AppText style={styles.sub}>
-              최신 내역을 불러온 뒤 계좌를 볼 수 있어요.
-            </AppText>
-          ) : bankCode === null || accountNum === null ? (
-            <AppText style={styles.sub}>
-              상대가 아직 계좌를 등록하지 않았어요.
-            </AppText>
-          ) : (
-            <View style={styles.account}>
-              <View style={styles.header}>
-                <View style={styles.accountText}>
-                  <AppText selectable style={styles.name}>
-                    {BANKS.find(bank => bank.code === bankCode)?.label ??
-                      bankCode}{' '}
-                    {accountNum}
-                  </AppText>
-                  {name !== null && (
-                    <AppText style={styles.sub}>예금주 {name}</AppText>
-                  )}
-                </View>
-                <Button
-                  title="복사"
-                  variant="secondary"
-                  onPress={() => handleCopy(accountNum)}
-                />
+          {completed ? (
+            <View style={styles.header}>
+              <View style={styles.doneRow}>
+                <Check color={Colors.blue} size={18} />
+                <AppText style={styles.done}>받았어요</AppText>
               </View>
-              {copyMessage !== null && (
-                <AppText accessibilityRole="alert" style={styles.sub}>
-                  {copyMessage}
-                </AppText>
+              {canUndo && (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ disabled: isDisabled }}
+                  disabled={isDisabled}
+                  hitSlop={Spacing.sm}
+                  onPress={() => onToggleDone(false)}
+                >
+                  <AppText style={styles.undo}>되돌리기</AppText>
+                </Pressable>
               )}
             </View>
+          ) : (
+            <Button
+              title="완료"
+              variant="outline"
+              size="lg"
+              disabled={isDisabled}
+              onPress={() => onToggleDone(true)}
+            />
+          )}
+        </View>
+      )}
+
+      {/* 받을 금액과 보낼 금액이 모두 있으면 구분선을 둡니다. */}
+      {hasReceive && hasSend && <View style={styles.sectionDivider} />}
+
+      {/* 보낼 금액 섹션 */}
+      {hasSend && (
+        <View style={styles.section}>
+          <View style={styles.header}>
+            <AppText style={styles.sectionLabel}>보내기</AppText>
+            <AppText style={[styles.amount, completed && styles.doneAmount]}>
+              {formatWon(sendTotal)}
+            </AppText>
+          </View>
+          {completed ? (
+            <View style={styles.doneRow}>
+              <Check color={Colors.blue} size={18} />
+              <AppText style={styles.done}>받았어요</AppText>
+            </View>
+          ) : (
+            <View style={styles.actionGroup}>
+              <Button
+                title="카카오페이로 보내기"
+                variant="kakao"
+                size="lg"
+                onPress={() => undefined}
+              />
+              <AppText style={styles.sub}>
+                받는 사람이 완료하면 정산이 끝나요.
+              </AppText>
+              {isStale ? (
+                <AppText style={styles.sub}>
+                  최신 내역을 불러온 뒤 계좌를 볼 수 있어요.
+                </AppText>
+              ) : bankCode === null || accountNum === null ? (
+                <AppText style={styles.sub}>
+                  상대가 아직 계좌를 등록하지 않았어요.
+                </AppText>
+              ) : (
+                <View style={styles.account}>
+                  <View style={styles.header}>
+                    <View style={styles.accountText}>
+                      <AppText selectable style={styles.name}>
+                        {BANKS.find(bank => bank.code === bankCode)?.label ??
+                          bankCode}{' '}
+                        {accountNum}
+                      </AppText>
+                      {name !== null && (
+                        <AppText style={styles.sub}>예금주 {name}</AppText>
+                      )}
+                    </View>
+                    <Button
+                      title="복사"
+                      variant="secondary"
+                      onPress={() => handleCopy(accountNum)}
+                    />
+                  </View>
+                  {copyMessage !== null && (
+                    <AppText accessibilityRole="alert" style={styles.sub}>
+                      {copyMessage}
+                    </AppText>
+                  )}
+                </View>
+              )}
+            </View>
+          )}
+        </View>
+      )}
+
+      {/* 주고받을 금액이 모두 0원인 경우 */}
+      {!hasReceive && !hasSend && (
+        <View style={styles.section}>
+          <View style={styles.header}>
+            <AppText style={styles.sub}>주고받을 금액 없음</AppText>
+            <AppText style={[styles.amount, completed && styles.doneAmount]}>
+              {formatWon(amount)}
+            </AppText>
+          </View>
+          {completed ? (
+            <View style={styles.header}>
+              <View style={styles.doneRow}>
+                <Check color={Colors.blue} size={18} />
+                <AppText style={styles.done}>받았어요</AppText>
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ disabled: isDisabled }}
+                disabled={isDisabled}
+                hitSlop={Spacing.sm}
+                onPress={() => onToggleDone(false)}
+              >
+                <AppText style={styles.undo}>되돌리기</AppText>
+              </Pressable>
+            </View>
+          ) : (
+            <Button
+              title="완료"
+              variant="outline"
+              size="lg"
+              disabled={isDisabled}
+              onPress={() => onToggleDone(true)}
+            />
           )}
         </View>
       )}
@@ -181,7 +228,23 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.md,
+    gap: Spacing.sm,
+  },
+  nickname: {
+    flexShrink: 1,
+    fontSize: FontSize.md,
+    fontWeight: '600',
+    color: Colors.black,
+  },
+  section: { gap: Spacing.sm },
+  sectionLabel: {
+    fontSize: FontSize.title,
+    fontWeight: '600',
+    color: Colors.black,
+  },
+  sectionDivider: {
+    height: 1,
+    backgroundColor: Colors.divider,
   },
   doneRow: {
     flexDirection: 'row',
