@@ -21,7 +21,7 @@ import { Button } from '@/components/button';
 import { RenameTripSheet } from '@/components/trip/rename-trip-sheet';
 import { getTripSchedule } from '@/components/trip/trip-schedule';
 import { InviteTripSheet } from '@/components/trip/invite-trip-sheet';
-import { MemberAvatar } from '@/components/member/member-avatar';
+import { MemberAvatar } from '@/components/member-avatar';
 import { TripSummaryCard } from '@/components/trip/trip-summary-card';
 import { Colors, FontSize, Radius, Shadow, Spacing } from '@/constants/theme';
 import { ErrorCode } from '@/api/error-code';

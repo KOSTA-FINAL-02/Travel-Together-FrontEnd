@@ -377,6 +377,7 @@ export default function NewExpenseScreen() {
             {shares.map(share => (
               <ShareRow
                 key={share.member_id}
+                memberId={share.member_id}
                 nickname={share.nickname}
                 amount={share.amount}
                 isChecked={!excludedIds.includes(share.member_id)}
