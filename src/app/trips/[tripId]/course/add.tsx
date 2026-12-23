@@ -22,10 +22,14 @@ import {
 } from '@/components/place-category-chips';
 import {
   type MapPlace,
+  type MapLocation,
   PlaceMap,
   type RoutePlace,
 } from '@/components/place-map';
-import { PlaceSearchSheet } from '@/components/place-search-sheet';
+import {
+  PEEK_HEIGHT_WITH_LINE,
+  PlaceSearchSheet,
+} from '@/components/place-search-sheet';
 import { PLACE_CATEGORIES } from '@/constants/place-category';
 import {
   Colors,
@@ -46,7 +50,11 @@ import {
   useIsUpdatingCourse,
 } from '@/hooks/use-course';
 import { MAX_PLACES_PER_ADD } from '@/constants/course';
-import { useToggleBookmark, useTripPlaces } from '@/hooks/use-place';
+import {
+  useBookmarks,
+  useToggleBookmark,
+  useTripPlaces,
+} from '@/hooks/use-place';
 import { useTrip } from '@/hooks/use-trip';
 import {
   createSelectionId,
@@ -79,11 +87,21 @@ export default function CourseAddScreen() {
   const { height: windowHeight } = useWindowDimensions();
   const sheetHeight =
     Math.round(windowHeight * SHEET_HEIGHT_RATIO) + insets.bottom;
-  const [isSheetExpanded, setIsSheetExpanded] = useState(true);
+  // 지도를 먼저 넓게 보여 주도록 접힌 채로 시작합니다.
+  const [isSheetExpanded, setIsSheetExpanded] = useState(false);
+  // 시트가 지도 아래쪽을 덮는 높이. 끄는 동안에는 그대로 있다가 손을 떼면 바뀝니다.
+  const coveredBottom = isSheetExpanded
+    ? sheetHeight
+    : PEEK_HEIGHT_WITH_LINE + insets.bottom;
   const { mutate: toggleBookmark } = useToggleBookmark(Number(tripId));
+  // 여행 지역이 없을 때 지도를 맞출 곳(담긴 장소)을 정하는 데 씁니다.
+  const { data: bookmarks, isLoading: isBookmarksLoading } = useBookmarks(
+    Number(tripId),
+  );
   // 담긴 일차 배지와 담을 일차(course_id)는 코스 데이터에서 가져옵니다.
   const {
     data: courses,
+    isLoading: isCoursesLoading,
     isError: hasCoursesError,
     isFetching: isFetchingCourses,
     refetch: refetchCourses,
@@ -196,12 +214,28 @@ export default function CourseAddScreen() {
   // 고른 목록은 지우지 않습니다(무엇을 뺄지는 사용자가 정함).
   const overCount = selectedPlaceIds.length - addableCount;
 
-  // 지금 지도에 그린 것이 어떤 조건의 결과인지. 받는 중(이전 목록을 보여 주는 동안 포함)은 따로 칩니다.
-  const searchKey =
-    isPlacesPending || isPlaceholderData
-      ? 'pending'
-      : `${trip?.region_id}|${searchedKeyword}|${filter}`;
-  const fitKey = `${searchKey}|${routePlaces.map(place => place.id).join()}`;
+  // 지도를 맞출 곳. 검색 중이거나 여행 지역이 있으면 받은 목록에, 지역이 없으면 이 여행에 담긴 장소
+  // (모든 일차와 북마크)에 맞춥니다. 담긴 장소도 없으면 받은 목록에 맞춥니다.
+  // 지역이 있으면 받은 목록이 곧 그 지역 장소입니다. (서버가 지역의 범위를 주면 그 값으로 바꿉니다)
+  // 빈 배열이면 지도를 그대로 둡니다: 아직 받는 중이거나 검색 결과가 없을 때
+  const isSearching = searchedKeyword !== '' || filter !== null;
+  const canFitToSaved = trip?.region_id === null && !isSearching;
+  const savedPlaces = canFitToSaved
+    ? [
+        ...(courses ?? []).flatMap(item => item.places.map(row => row.place)),
+        ...(bookmarks ?? []),
+      ].map(place => ({ latitude: place.y, longitude: place.x }))
+    : [];
+  const isFitPending =
+    (canFitToSaved && (isCoursesLoading || isBookmarksLoading)) ||
+    (savedPlaces.length === 0 && (isPlacesPending || isPlaceholderData));
+  const fitPlaces: MapLocation[] = isFitPending
+    ? []
+    : savedPlaces.length > 0
+      ? savedPlaces
+      : mapPlaces;
+  // 여행·검색 조건·지역이 바뀌었을 때만 다시 맞춥니다. 북마크를 켜고 끄거나 다음 쪽을 받아도 그대로 둡니다.
+  const fitKey = `${tripId}|${trip?.region_id}|${searchedKeyword}|${filter}`;
 
   /** 체크박스: 고를 수 있는 수를 넘으면 고르지 않고 안내합니다. */
   function handleToggleSelect(placeId: number) {
@@ -291,11 +325,12 @@ export default function CourseAddScreen() {
         <PlaceMap
           places={mapPlaces}
           routePlaces={routePlaces}
-          // 검색 조건이 바뀌면 지도를 맞추고, 같은 검색의 다음 쪽을 더 받을 때는 그대로 둡니다.
+          fitPlaces={fitPlaces}
           fitKey={fitKey}
-          // 위쪽은 검색창·칩이, 아래쪽은 펼친 바텀시트가 덮으므로 마커가 그 밑에 깔리지 않게 띄웁니다.
+          // 위쪽은 검색창·칩이, 아래쪽은 바텀시트가 덮으므로 그 사이의 보이는 지도에 맞춥니다.
           topInset={SEARCH_AREA_HEIGHT}
-          bottomInset={sheetHeight}
+          bottomInset={coveredBottom + Spacing.lg}
+          coveredBottom={coveredBottom}
           // 고른 장소의 마커는 노란색으로 보입니다.
           selectedIds={selectedPlaceIds.map(String)}
           onMarkerPress={handlePressMarker}
@@ -331,6 +366,7 @@ export default function CourseAddScreen() {
       <PlaceSearchSheet
         expandedHeight={sheetHeight}
         bottomInset={insets.bottom}
+        peekHeight={PEEK_HEIGHT_WITH_LINE}
         isExpanded={isSheetExpanded}
         onExpandedChange={setIsSheetExpanded}
         header={
