@@ -1,5 +1,4 @@
 import {
-  keepPreviousData,
   useInfiniteQuery,
   useMutation,
   useQuery,
@@ -53,23 +52,37 @@ export function useSearchPlaces({ keyword, categoryId }: GetPlacesParams) {
   });
 }
 
-/** 여행 안에서 장소를 찾습니다(일정 추가 화면). 검색어·카테고리는 서버가 거릅니다. */
+type TripPlacesFilter = Omit<GetTripPlacesParams, 'regionId'> & {
+  /** 여행 지역. null 이면 모든 지역, 여행 정보를 아직 몰라 정할 수 없으면 undefined(조회하지 않음) */
+  regionId: number | null | undefined;
+};
+
+/** 여행 안에서 장소를 찾습니다(일정 추가 화면). 검색어·카테고리·지역은 서버가 거릅니다. */
 export function useTripPlaces(
   tripId: number,
-  { keyword, categoryId }: GetTripPlacesParams,
+  { keyword, categoryId, regionId }: TripPlacesFilter,
 ) {
   const isLoggedIn = useAuthStore(state => state.accessToken !== null);
+  // 쿼리 키에서는 undefined 와 null 이 같은 값이 되므로, "모든 지역"을 글자로 구분합니다.
+  const regionKey = regionId === null ? 'ALL' : regionId;
   return useInfiniteQuery({
-    queryKey: ['place', 'trip', tripId, keyword, categoryId],
+    queryKey: ['place', 'trip', tripId, regionKey, keyword, categoryId],
     queryFn: ({ pageParam, signal }) =>
-      getTripPlaces(tripId, { keyword, categoryId }, pageParam, signal),
+      getTripPlaces(
+        tripId,
+        { keyword, categoryId, regionId: regionId ?? null },
+        pageParam,
+        signal,
+      ),
     initialPageParam: 0,
     getNextPageParam: (lastPage, _, lastPageParam) =>
       lastPage.length === TRIP_PLACE_COUNT ? lastPageParam + 1 : undefined,
     select: data => data.pages.flat(),
-    enabled: isLoggedIn && Number.isInteger(tripId),
+    enabled: isLoggedIn && Number.isInteger(tripId) && regionId !== undefined,
     // 검색어를 바꿔 다시 받는 동안 이전 목록을 그대로 보여 줍니다.
-    placeholderData: keepPreviousData,
+    // 지역이 바뀌었으면(방장이 막 정함) 다른 지역 장소를 고를 수 있으므로 보여 주지 않습니다.
+    placeholderData: (previousData, previousQuery) =>
+      previousQuery?.queryKey[3] === regionKey ? previousData : undefined,
   });
 }
 
@@ -166,12 +179,11 @@ export function usePlaceDetail(placeId: number) {
   });
 }
 
+/** 큰 지역별 세부 지역 목록. 여행 지역은 한 번 정하면 못 바꾸므로, 창을 열 때 옛 목록이면 다시 받습니다. */
 export function useRegions() {
   return useQuery({
     queryKey: ['place', 'regions'],
     queryFn: ({ signal }) => getRegions(signal),
-    // 지역 목록은 거의 바뀌지 않으므로 다시 받지 않습니다.
-    staleTime: Infinity,
   });
 }
 

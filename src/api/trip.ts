@@ -1,4 +1,5 @@
 import { request } from '@/api/client';
+import { withTimeout } from '@/api/with-timeout';
 import type {
   CreateTripRequest,
   CreateTripResponse,
@@ -26,11 +27,47 @@ export function getTrip(tripId: string, signal?: AbortSignal) {
   return request<GetTripResponse>(`/trips/${tripId}`, { signal });
 }
 
-export function updateTrip(tripId: string, body: UpdateTripRequest) {
+export function updateTrip(
+  tripId: string,
+  body: UpdateTripRequest,
+  signal?: AbortSignal,
+) {
   return request<UpdateTripResponse>(`/trips/${tripId}`, {
     method: 'PATCH',
     body,
+    signal,
   });
+}
+
+/**
+ * 지역 저장의 대기 상한(확인 조회와 저장을 합친 시간).
+ * 저장 중에는 지역 창을 닫을 수 없으므로 응답이 오지 않아도 갇히지 않게 합니다.
+ * (안드로이드는 요청에 기본 상한이 없습니다)
+ */
+const REGION_SAVE_TIMEOUT_MS = 15_000;
+
+/**
+ * 여행 지역을 정하고, 정해진 지역이 담긴 여행을 돌려줍니다. 앱에서는 한 번 정하면 바꾸지 않습니다.
+ * 서버는 바꾸기를 막지 않으므로, 먼저 조회해 이미 정해졌으면(방장의 다른 기기) 보내지 않고 그 지역을 돌려줍니다.
+ * 두 기기가 거의 동시에 정해 둘 다 "안 정함"을 읽은 경우까지는 앱에서 막을 수 없습니다. (나중 것이 남음)
+ * REGION_SAVE_TIMEOUT_MS 안에 끝나지 않으면 요청을 취소하고 ApiError(0)으로 실패합니다.
+ */
+export function updateTripRegion(tripId: string, regionId: number) {
+  const controller = new AbortController();
+  const { signal } = controller;
+
+  async function save(): Promise<UpdateTripResponse> {
+    const trip = await getTrip(tripId, signal);
+    if (trip.region_id !== null) return trip;
+    return updateTrip(tripId, { region_id: regionId }, signal);
+  }
+
+  return withTimeout(
+    save(),
+    REGION_SAVE_TIMEOUT_MS,
+    '응답이 늦어 지역을 저장하지 못했어요.',
+    () => controller.abort(),
+  );
 }
 
 /** 초대 코드로 참여 전에 여행을 미리 봅니다. */

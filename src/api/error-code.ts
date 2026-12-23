@@ -4,6 +4,8 @@ export const ErrorCode = {
   INVALID_INPUT: 40000,
   /** 권한이 없음(여행 구성원이 아닌 경우 포함) */
   FORBIDDEN: 40300,
+  /** 지역이 없음 */
+  REGION_NOT_FOUND: 40402,
   /** 여행이 없음 */
   TRIP_NOT_FOUND: 40403,
   /** 하루 일정에 담을 수 있는 장소 수(20곳)를 넘음 */
