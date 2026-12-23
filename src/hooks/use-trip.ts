@@ -6,6 +6,7 @@ import {
 } from '@tanstack/react-query';
 import { useFocusEffect, usePathname } from 'expo-router';
 import { useCallback, useEffect } from 'react';
+import { Alert } from 'react-native';
 
 import { ApiError } from '@/api/client';
 import { ErrorCode } from '@/api/error-code';
@@ -149,6 +150,42 @@ export function useUpdateTrip(tripId: string) {
         queryClient.invalidateQueries({ queryKey: ['trip', tripId] }),
         queryClient.invalidateQueries({ queryKey: TRIP_LIST_KEY }),
       ]);
+    },
+  });
+}
+
+/**
+ * 방장이 여행 지역을 정합니다. 앱에서는 한 번 정하면 바꾸지 않습니다.
+ * 서버는 바꾸기를 막지 않으므로, 보내기 직전에 조회해 이미 정해졌으면(방장의 다른 기기) 덮어쓰지 않습니다.
+ * 실패하면 서버에는 저장됐는데 응답만 잃은 것일 수 있어, 여행 정보를 다시 받아 맞춥니다.
+ */
+export function useSetTripRegion(tripId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    // 오프라인이어도 대기하지 않고 실패로 끝내, 저장을 기다리는 창이 닫히지 않는 채로 남지 않게 합니다.
+    networkMode: 'always',
+    mutationFn: async (regionId: number) => {
+      const trip = await getTrip(tripId);
+      if (trip.region_id !== null) return trip;
+      return updateTrip(tripId, { region_id: regionId });
+    },
+    onSuccess: async (trip, regionId) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['trip', tripId] }),
+        queryClient.invalidateQueries({ queryKey: TRIP_LIST_KEY }),
+      ]);
+      // 지역이 정해지면 고르는 창이 닫히므로, 다른 지역으로 정해져 있었다는 안내는 여기서 띄웁니다.
+      if (trip.region_id !== regionId) {
+        Alert.alert(
+          '이미 지역이 정해져 있어요',
+          `'${trip.region_name}' 지역으로 정해져 있어요.`,
+        );
+      }
+    },
+    onError: () => {
+      void queryClient.invalidateQueries({ queryKey: ['trip', tripId] });
+      void queryClient.invalidateQueries({ queryKey: TRIP_LIST_KEY });
     },
   });
 }

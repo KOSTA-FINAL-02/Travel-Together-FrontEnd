@@ -46,6 +46,7 @@ import {
 } from '@/hooks/use-course';
 import { MAX_PLACES_PER_ADD } from '@/constants/course';
 import { useToggleBookmark, useTripPlaces } from '@/hooks/use-place';
+import { useTrip } from '@/hooks/use-trip';
 import {
   createSelectionId,
   getSelection,
@@ -99,7 +100,14 @@ export default function CourseAddScreen() {
   const [keyword, setKeyword] = useState('');
   const [searchedKeyword, setSearchedKeyword] = useState('');
   const [filter, setFilter] = useState<PlaceCategoryFilter>(null);
-  // 검색어와 카테고리는 서버가 거릅니다.
+  // 여행 지역이 있으면 그 지역의 장소만, 없으면 모든 지역의 장소를 찾습니다.
+  const {
+    data: trip,
+    isError: hasTripError,
+    isFetching: isFetchingTrip,
+    refetch: refetchTrip,
+  } = useTrip(tripId);
+  // 검색어·카테고리·지역은 서버가 거릅니다.
   const {
     data: places = NO_PLACES,
     isPending: isPlacesPending,
@@ -115,7 +123,11 @@ export default function CourseAddScreen() {
   } = useTripPlaces(Number(tripId), {
     keyword: searchedKeyword,
     categoryId: getCategoryId(filter),
+    regionId: trip?.region_id,
   });
+  // 여행 정보를 못 받으면 지역을 몰라 장소도 조회하지 않으므로, 여행 정보부터 다시 받게 합니다.
+  const isTripMissing = trip === undefined && hasTripError;
+  const isRetrying = isTripMissing ? isFetchingTrip : isFetchingPlaces;
   // 고른 장소들(고른 순서대로 담깁니다). 검색어·필터를 바꿔도 유지합니다.
   // 이 화면에서 연 장소 상세의 [선택하기]도 같은 목록을 바꾸므로 store 의 이 화면 칸에 둡니다.
   const [selectionId] = useState(createSelectionId);
@@ -160,7 +172,7 @@ export default function CourseAddScreen() {
   const searchKey =
     isPlacesPending || isPlaceholderData
       ? 'pending'
-      : `${searchedKeyword}|${filter}`;
+      : `${trip?.region_id}|${searchedKeyword}|${filter}`;
   const fitKey = `${searchKey}|${routePlaces.map(place => place.id).join()}`;
 
   /** 체크박스: 고를 수 있는 수를 넘으면 고르지 않고 안내합니다. */
@@ -292,8 +304,12 @@ export default function CourseAddScreen() {
         onExpandedChange={setIsSheetExpanded}
         header={
           <View style={styles.sheetHeader}>
-            <AppText accessibilityRole="header" style={styles.panelTitle}>
-              장소
+            <AppText
+              accessibilityRole="header"
+              style={styles.panelTitle}
+              numberOfLines={1}
+            >
+              {trip?.region_name ? `${trip.region_name} 장소` : '장소'}
             </AppText>
           </View>
         }
@@ -349,18 +365,20 @@ export default function CourseAddScreen() {
             ) : undefined
           }
           ListEmptyComponent={
-            isPlacesPending && !hasPlacesError ? (
+            isPlacesPending && !hasPlacesError && !isTripMissing ? (
               <ActivityIndicator color={Colors.blue} />
-            ) : hasPlacesError ? (
+            ) : hasPlacesError || isTripMissing ? (
               <View style={styles.errorBox}>
                 <AppText style={styles.empty}>
                   장소를 불러오지 못했어요.
                 </AppText>
                 <Button
-                  title={isFetchingPlaces ? '다시 불러오는 중…' : '다시 시도'}
+                  title={isRetrying ? '다시 불러오는 중…' : '다시 시도'}
                   variant="secondary"
-                  disabled={isFetchingPlaces}
-                  onPress={() => void refetchPlaces()}
+                  disabled={isRetrying}
+                  onPress={() =>
+                    void (isTripMissing ? refetchTrip() : refetchPlaces())
+                  }
                 />
               </View>
             ) : (

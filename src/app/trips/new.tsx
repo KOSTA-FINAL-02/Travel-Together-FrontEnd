@@ -27,7 +27,7 @@ const DURATIONS = [1, 2, 3, 4, 5];
 
 /**
  * 질문 순서. 답하면 다음 질문이 나옵니다.
- * 여행지는 나중에 받습니다. 다시 받으려면 destination 질문과 RegionPicker 를 추가합니다.
+ * 여행 지역은 여기서 받지 않고, 만든 뒤 여행방에서 방장이 정합니다.
  */
 const STEPS = [
   { key: 'tripName', question: '여행 이름을 정해 주세요.' },
