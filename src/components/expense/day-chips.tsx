@@ -3,6 +3,11 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/app-text';
 import { Colors, FontSize, Radius, Shadow, Spacing } from '@/constants/theme';
 
+/** 코스 페이지(DayChipList)와 동일한 일차 칩 크기 */
+const CHIP_WIDTH = 72;
+const CHIP_HEIGHT = 48;
+const CHIP_MAX_FONT_SCALE = 1.2;
+
 export type DayChipOption = {
   key: string;
   label: string;
@@ -51,12 +56,14 @@ export function DayChips({
                 ]}
               >
                 <AppText
+                  maxFontSizeMultiplier={CHIP_MAX_FONT_SCALE}
                   style={[styles.label, isSelected && styles.selectedText]}
                 >
                   {option.label}
                 </AppText>
                 {option.subLabel !== undefined && (
                   <AppText
+                    maxFontSizeMultiplier={CHIP_MAX_FONT_SCALE}
                     style={[styles.subLabel, isSelected && styles.selectedText]}
                   >
                     {option.subLabel}
@@ -77,16 +84,13 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
     paddingHorizontal: Spacing.md,
     // 그림자가 잘리지 않게 위아래 여유를 둡니다.
-    paddingVertical: Spacing.sm,
+    paddingVertical: Spacing.xs,
   },
   chip: {
-    minWidth: 64,
-    // 날짜가 없는 칩(전체)도 옆 칩과 높이를 맞춥니다.
-    minHeight: 52,
+    width: CHIP_WIDTH,
+    height: CHIP_HEIGHT,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
     borderRadius: Radius.md,
     backgroundColor: Colors.surface,
     boxShadow: Shadow.card,
