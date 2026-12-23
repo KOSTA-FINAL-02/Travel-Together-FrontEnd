@@ -15,6 +15,7 @@ import { ApiError } from '@/api/client';
 import { ErrorCode } from '@/api/error-code';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
+import { AccountNoticeModal } from '@/components/expense/account-notice-modal';
 import { AmountInput } from '@/components/expense/amount-input';
 import { DayChips, type DayChipOption } from '@/components/expense/day-chips';
 import { ExpenseDatePicker } from '@/components/expense/expense-date-picker';
@@ -25,6 +26,7 @@ import { Input } from '@/components/input';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 import { isCoursePlaceNotFound, useCourses } from '@/hooks/use-course';
 import { useCreateExpense } from '@/hooks/use-expense';
+import { useMember } from '@/hooks/use-member';
 import { useTripAccess } from '@/hooks/use-trip';
 import type { CreateExpenseRequest } from '@/types/expense';
 
@@ -47,6 +49,12 @@ export default function NewExpenseScreen() {
   const hasFreshCourses = coursesQuery.dataUpdatedAt >= mountedAt;
   const hasFreshMembers = tripQuery.dataUpdatedAt >= mountedAt;
   const createExpense = useCreateExpense(id);
+  const { data: member } = useMember();
+  // 은행 코드나 계좌번호 중 하나라도 비어 있으면 계좌 미등록으로 봅니다.
+  const needsAccount =
+    member !== undefined &&
+    (!member.bank_code?.trim() || !member.account_num?.trim());
+  const [isNoticeDismissed, setIsNoticeDismissed] = useState(false);
   const headerHeight = useHeaderHeight();
   // 버튼이 비활성화되기 전의 연타와, 성공한 뒤 화면이 닫히는 동안의 누름을 막습니다.
   const isSubmitLockedRef = useRef(false);
@@ -227,12 +235,38 @@ export default function NewExpenseScreen() {
     // 직접 고친 금액은 체크를 해제했다 다시 체크해도 남겨 둡니다.
   };
 
+  const moveToExpenses = () => {
+    if (router.canGoBack()) {
+      router.back();
+      return;
+    }
+    router.replace({
+      pathname: '/trips/[tripId]/(tabs)/expenses',
+      params: { tripId },
+    });
+  };
+
+  const handleCloseAccountNotice = () => {
+    setIsNoticeDismissed(true);
+    moveToExpenses();
+  };
+
+  const handleConfirmAccountNotice = () => {
+    setIsNoticeDismissed(true);
+    // 계좌 등록 화면에서 돌아올 때 지출 등록 화면이 아니라 지출 페이지로 복귀하도록 교체 이동합니다.
+    // 직접 진입해 이전 스택이 없는 경우를 위해 복귀할 여행 id 도 함께 전달합니다.
+    router.replace({
+      pathname: '/profile/edit',
+      params: { returnTripId: tripId },
+    });
+  };
+
   const handleSubmit = () => {
     if (isSubmitLockedRef.current) return;
     isSubmitLockedRef.current = true;
     setFailure(null);
     createExpense.mutate(request, {
-      onSuccess: () => router.back(),
+      onSuccess: moveToExpenses,
       // 입력값은 그대로 두어 다시 시도할 수 있습니다. 웹에서도 보이도록 화면에 표시합니다.
       onError: error => {
         isSubmitLockedRef.current = false;
@@ -436,6 +470,12 @@ export default function NewExpenseScreen() {
           />
         </View>
       </KeyboardAvoidingView>
+      {needsAccount && !isNoticeDismissed && (
+        <AccountNoticeModal
+          onClose={handleCloseAccountNotice}
+          onConfirm={handleConfirmAccountNotice}
+        />
+      )}
     </SafeAreaView>
   );
 }

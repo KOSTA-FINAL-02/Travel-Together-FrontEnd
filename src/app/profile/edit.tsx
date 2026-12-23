@@ -1,3 +1,4 @@
+import { useLocalSearchParams } from 'expo-router';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
@@ -8,12 +9,13 @@ import { Colors, FontSize, Spacing } from '@/constants/theme';
 import { useMember } from '@/hooks/use-member';
 
 export default function ProfileEditScreen() {
+  const { returnTripId } = useLocalSearchParams<{ returnTripId?: string }>();
   const { data, error, isFetching, refetch } = useMember();
 
   return (
     <FormScreen>
       {data ? (
-        <ProfileForm member={data} />
+        <ProfileForm member={data} returnTripId={returnTripId} />
       ) : error && !isFetching ? (
         <View style={styles.center}>
           <AppText accessibilityRole="alert" style={styles.message}>

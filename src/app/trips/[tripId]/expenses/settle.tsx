@@ -1,16 +1,17 @@
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
-import { AccountNoticeModal } from '@/components/expense/account-notice-modal';
 import { formatWon } from '@/components/expense/format-won';
 import { InvalidTripNotice } from '@/components/expense/invalid-trip-notice';
 import { SettlementItem } from '@/components/expense/settlement-item';
 import { SpentSummaryCard } from '@/components/expense/spent-summary-card';
-import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
+import { sumItems } from '@/components/expense/sum-items';
+import { useCountUp } from '@/components/expense/use-count-up';
+import { Colors, FontSize, Spacing } from '@/constants/theme';
 import { useSettlements, useUpdateSettlement } from '@/hooks/use-expense';
 import { useMember } from '@/hooks/use-member';
 import {
@@ -35,10 +36,34 @@ export default function SettleScreen() {
   }, [isAccessRefused, clearTripCache]);
   // 웹에서는 Alert 가 보이지 않아 화면에 표시합니다.
   const [actionError, setActionError] = useState<string | null>(null);
+  // 구성원별로 요청 대기 상태를 추적해 다른 카드의 완료·되돌리기 요청을 막지 않습니다.
+  const [pendingMemberIds, setPendingMemberIds] = useState<number[]>([]);
+  const [focusCount, setFocusCount] = useState(0);
   // 내 정보를 받기 전이거나 받지 못하면 안내하지 않고 정산 내역은 그대로 보여 줍니다.
   const { data: member } = useMember();
   const needsAccount = member?.account_num === null;
-  const [isNoticeClosed, setIsNoticeClosed] = useState(false);
+
+  // 정산하기 페이지에 들어올 때마다 숫자와 막대 그래프 모션을 다시 재생합니다.
+  useFocusEffect(
+    useCallback(() => {
+      setFocusCount(count => count + 1);
+    }, []),
+  );
+
+  /** 아직 완료하지 않은 금액의 합. 받을 돈과 보낼 돈을 상계하지 않습니다. */
+  const sumOpen = (direction: SettlementDirection) =>
+    (data ?? [])
+      .filter(settlement => !settlement.completed)
+      .reduce((sum, settlement) => sum + sumItems(settlement, direction), 0);
+
+  // 완료 API 가 상대 한 명 단위라서 카드도 상대마다 하나만 둡니다.
+  const settlements = data ?? [];
+  const receiveAmount = sumOpen('RECEIVE');
+  const sendAmount = sumOpen('SEND');
+  const doneCount = settlements.filter(item => item.completed).length;
+
+  const animatedSendAmount = useCountUp(sendAmount, focusCount);
+  const animatedDoneCount = useCountUp(doneCount, focusCount);
 
   if (!Number.isInteger(id)) return <InvalidTripNotice />;
 
@@ -87,29 +112,21 @@ export default function SettleScreen() {
     );
   }
 
-  /** 아직 완료하지 않은 순액의 합 */
-  const sumOpen = (direction: SettlementDirection) =>
-    data
-      .filter(item => !item.completed && item.direction === direction)
-      .reduce((sum, item) => sum + item.amount, 0);
-  const doneCount = data.filter(item => item.completed).length;
-
-  const handleToggleDone = (memberId: number, completed: boolean) => {
+  const handleToggleDone = async (memberId: number, completed: boolean) => {
+    if (isFetching || isError || pendingMemberIds.includes(memberId)) return;
     setActionError(null);
-    updateSettlement.mutate(
-      { memberId, completed },
+    setPendingMemberIds(current => [...current, memberId]);
+    try {
+      // 연속 호출 시 mutate 의 호출별 콜백이 누락될 수 있어, mutateAsync 와 try/catch/finally 로
+      // 각 구성원의 재조회 완료까지 대기 상태를 보장합니다.
+      await updateSettlement.mutateAsync({ memberId, completed });
+    } catch (error) {
       // 나간 구성원과의 되돌리기처럼 서버가 거절한 이유를 그대로 보여 줍니다.
-      {
-        onError: error =>
-          setActionError(`정산 상태를 바꾸지 못했어요. ${error.message}`),
-      },
-    );
-  };
-
-  const handleRegisterAccount = () => {
-    // 창이 다음 화면 위에 남지 않게 먼저 닫습니다.
-    setIsNoticeClosed(true);
-    router.push('/profile/edit');
+      const message = error instanceof Error ? error.message : '';
+      setActionError(`정산 상태를 바꾸지 못했어요. ${message}`.trim());
+    } finally {
+      setPendingMemberIds(current => current.filter(item => item !== memberId));
+    }
   };
 
   return (
@@ -117,14 +134,15 @@ export default function SettleScreen() {
       <ScrollView contentContainerStyle={styles.content}>
         <SpentSummaryCard
           title="받을 금액"
-          amount={sumOpen('RECEIVE')}
-          progress={data.length > 0 ? doneCount / data.length : 0}
+          amount={receiveAmount}
+          progress={settlements.length > 0 ? doneCount / settlements.length : 0}
+          animationTrigger={focusCount}
         >
           <AppText style={styles.sendText}>
-            보낼 금액 {formatWon(sumOpen('SEND'))}
+            보낼 금액 {formatWon(animatedSendAmount)}
           </AppText>
           <AppText style={styles.progressText}>
-            {data.length}건 중 {doneCount}건 완료
+            {settlements.length}건 중 {animatedDoneCount}건 완료
           </AppText>
         </SpentSummaryCard>
         {isError && (
@@ -148,32 +166,27 @@ export default function SettleScreen() {
         {needsAccount && (
           <AppText style={styles.hint}>계좌번호를 등록해주세요</AppText>
         )}
-        <View style={styles.card}>
-          <AppText style={styles.cardTitle}>정산</AppText>
-          {data.length === 0 ? (
-            <AppText style={styles.message}>정산할 내역이 없어요.</AppText>
-          ) : (
-            data.map(settlement => (
-              <SettlementItem
-                key={settlement.member_id}
-                settlement={settlement}
-                // 옛 금액을 보고 누르거나 두 번 누르지 않게 막습니다.
-                isDisabled={isFetching || isError || updateSettlement.isPending}
-                isStale={isError}
-                onToggleDone={completed =>
-                  handleToggleDone(settlement.member_id, completed)
-                }
-              />
-            ))
-          )}
-        </View>
+        {settlements.length === 0 ? (
+          <AppText style={styles.message}>정산할 내역이 없어요.</AppText>
+        ) : (
+          settlements.map(settlement => (
+            <SettlementItem
+              key={settlement.member_id}
+              settlement={settlement}
+              // 재조회 중이거나 오류가 있을 때, 또는 해당 구성원의 요청이 진행 중일 때 조작을 막습니다.
+              isDisabled={
+                isFetching ||
+                isError ||
+                pendingMemberIds.includes(settlement.member_id)
+              }
+              isStale={isError}
+              onToggleDone={completed =>
+                handleToggleDone(settlement.member_id, completed)
+              }
+            />
+          ))
+        )}
       </ScrollView>
-      {needsAccount && !isNoticeClosed && (
-        <AccountNoticeModal
-          onClose={() => setIsNoticeClosed(true)}
-          onConfirm={handleRegisterAccount}
-        />
-      )}
     </SafeAreaView>
   );
 }
@@ -187,7 +200,7 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
     backgroundColor: Colors.background,
   },
-  content: { gap: Spacing.lg, padding: Spacing.md },
+  content: { gap: Spacing.md, padding: Spacing.md },
   progressText: {
     fontSize: FontSize.body,
     fontWeight: '700',
@@ -202,17 +215,6 @@ const styles = StyleSheet.create({
   notice: { gap: Spacing.sm },
   error: { fontSize: FontSize.body, color: Colors.errorText },
   hint: { fontSize: FontSize.body, fontWeight: '600', color: Colors.black },
-  card: {
-    gap: Spacing.md,
-    padding: Spacing.md,
-    borderRadius: Radius.md,
-    backgroundColor: Colors.surface,
-  },
-  cardTitle: {
-    fontSize: FontSize.title,
-    fontWeight: '700',
-    color: Colors.black,
-  },
   message: {
     fontSize: FontSize.body,
     color: Colors.textSecondary,

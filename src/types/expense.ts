@@ -67,7 +67,7 @@ export type Settlement = {
   /** 상계한 순액 */
   amount: number;
   completed: boolean;
-  /** 아래 셋은 direction 이 SEND 이고 미완료일 때만 값이 있습니다. */
+  /** 아래 셋은 아직 보내지 않은 SEND 항목이 있을 때만 값이 있습니다. */
   member_name: string | null;
   bank_code: string | null;
   account_num: string | null;
