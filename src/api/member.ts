@@ -47,6 +47,16 @@ export function updateMember(body: UpdateMemberRequest) {
   return request<number>('/members/me', { method: 'PATCH', body });
 }
 
+/** 정산 계좌(이름·은행·계좌번호)를 지웁니다. */
+export function deleteMemberAccount() {
+  return request<null>('/members/me/account', { method: 'DELETE' });
+}
+
+/** 회원 탈퇴. 서버가 개인정보와 리프레시 토큰을 지웁니다. */
+export function deleteMember() {
+  return request<null>('/members/me', { method: 'DELETE' });
+}
+
 /** 모든 기기의 리프레시 토큰이 무효가 되므로, 응답의 새 토큰으로 바꿔야 합니다. */
 export function updateMemberPassword(body: UpdateMemberPasswordRequest) {
   return request<ReissueTokenResponse>('/members/me/password', {
