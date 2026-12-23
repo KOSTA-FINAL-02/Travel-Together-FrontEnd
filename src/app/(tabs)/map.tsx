@@ -6,6 +6,7 @@ import {
   Alert,
   FlatList,
   Linking,
+  Platform,
   Pressable,
   StyleSheet,
   useWindowDimensions,
@@ -77,6 +78,13 @@ export default function MapScreen() {
       }))
     : [];
   const searchTop = insets.top + Spacing.md;
+  // 시트가 지도 아래쪽을 덮는 높이. 끄는 동안에는 그대로 있다가 손을 떼면 바뀝니다.
+  const openSheetHeight = isSheetExpanded
+    ? sheetHeight
+    : PEEK_HEIGHT + insets.bottom;
+  // 시트가 없으면 아이폰만 하단 탭 바가 지도 위에 겹칩니다. 안드로이드는 지도가 탭 바 위에서 끝납니다.
+  const tabBarOverlap = Platform.OS === 'ios' ? insets.bottom : 0;
+  const coveredBottom = isSheetOpen ? openSheetHeight : tabBarOverlap;
 
   function handleSearch() {
     const trimmed = keyword.trim();
@@ -95,9 +103,6 @@ export default function MapScreen() {
   function handleSelectPlace(placeId: string) {
     setHighlightedId(placeId);
     const coveredTop = searchTop + SEARCH_AREA_HEIGHT;
-    const coveredBottom = isSheetExpanded
-      ? sheetHeight
-      : PEEK_HEIGHT + insets.bottom;
     setFocus({ id: placeId, offsetY: (coveredBottom - coveredTop) / 2 });
     const index = mapPlaces.findIndex(place => place.id === placeId);
     if (index >= 0) {
@@ -130,8 +135,9 @@ export default function MapScreen() {
     <View style={styles.screen}>
       <PlaceMap
         places={mapPlaces}
-        // 검색해도 시트를 올려도 지도 위치와 확대는 그대로 둡니다.
+        // 검색해도 결과에 맞춰 옮기거나 확대하지 않습니다. 시트를 접고 펼 때는 보던 곳을 가운데에 둡니다.
         fitToPlaces={false}
+        coveredBottom={coveredBottom}
         myLocation={location}
         recenterKey={recenterKey}
         selectedIds={highlightedId === null ? undefined : [highlightedId]}
