@@ -22,7 +22,6 @@ import {
 } from '@/components/place-category-chips';
 import {
   type MapPlace,
-  type MapLocation,
   PlaceMap,
   type RoutePlace,
 } from '@/components/place-map';
@@ -52,6 +51,7 @@ import {
 import { MAX_PLACES_PER_ADD } from '@/constants/course';
 import {
   useBookmarks,
+  usePlaceDetail,
   useToggleBookmark,
   useTripPlaces,
 } from '@/hooks/use-place';
@@ -94,7 +94,7 @@ export default function CourseAddScreen() {
     ? sheetHeight
     : PEEK_HEIGHT_WITH_LINE + insets.bottom;
   const { mutate: toggleBookmark } = useToggleBookmark(Number(tripId));
-  // 여행 지역이 없을 때 지도를 맞출 곳(담긴 장소)을 정하는 데 씁니다.
+  // 여행 지역이 없을 때 지도에 보여 주고 맞출 곳(담긴 장소)을 정하는 데 씁니다.
   const { data: bookmarks, isLoading: isBookmarksLoading } = useBookmarks(
     Number(tripId),
   );
@@ -160,6 +160,22 @@ export default function CourseAddScreen() {
   const [knownPlaces, setKnownPlaces] = useState<
     Record<number, { name: string; regionId: number | null }>
   >({});
+  // 목록에 없는 담긴 장소는 코스 응답에 지역이 없으므로, 연 장소의 상세에서 이름과 지역을 알아냅니다.
+  // (장소 상세 화면과 같은 조회라 요청이 늘지 않습니다)
+  const [openedPlaceId, setOpenedPlaceId] = useState<number | null>(null);
+  const { data: openedPlace } = usePlaceDetail(openedPlaceId ?? NaN);
+  if (
+    openedPlace !== undefined &&
+    knownPlaces[openedPlace.place_id] === undefined
+  ) {
+    setKnownPlaces({
+      ...knownPlaces,
+      [openedPlace.place_id]: {
+        name: openedPlace.place_name,
+        regionId: openedPlace.region_id,
+      },
+    });
+  }
   const toggleSelected = useCourseAddStore(state => state.toggleSelected);
   const removeSelected = useCourseAddStore(state => state.removeSelected);
   const openSelection = useCourseAddStore(state => state.openSelection);
@@ -194,11 +210,24 @@ export default function CourseAddScreen() {
     );
   }, [outsidePlaceIds, tripRegionName, selectionId, removeSelected]);
 
-  const mapPlaces: MapPlace[] = places.map(place => ({
-    id: String(place.place_id),
-    latitude: place.y,
-    longitude: place.x,
-  }));
+  const listMapPlaces = places.map(toMapPlace);
+  // 여행 지역도 검색 조건도 없는 첫 화면에서는 이 여행에 담긴 장소(모든 일차와 북마크)를 지도에 함께
+  // 보여 주고 그곳에 맞춥니다. 이때 받은 목록은 전국 장소의 앞부분이라 여행과 관련이 없습니다.
+  const isSearching = searchedKeyword !== '' || filter !== null;
+  const canShowSaved = trip?.region_id === null && !isSearching;
+  const savedMapPlaces = canShowSaved
+    ? [
+        ...(courses ?? []).flatMap(item => item.places.map(row => row.place)),
+        ...(bookmarks ?? []),
+      ].map(toMapPlace)
+    : [];
+  // 담을 일차에 이미 있는 장소는 아래의 번호 마커로 보이므로, 담긴 장소로 한 번 더 그리지 않습니다.
+  const coursePlaceIds = course?.places.map(row => String(row.place.place_id));
+  // 목록과 담긴 장소에 같은 장소가 있으면 마커는 하나만 그립니다.
+  const mapPlaces = getUniquePlaces([
+    ...listMapPlaces,
+    ...savedMapPlaces.filter(place => !coursePlaceIds?.includes(place.id)),
+  ]);
 
   // 담을 일차에 이미 있는 코스는 번호·경로 선으로 고정해 보여 주고, 검색 결과는 선 없이 따로 띄웁니다.
   // 두 층의 마커 id 가 겹치지 않게 코스 쪽에는 접두어를 붙입니다.
@@ -214,26 +243,17 @@ export default function CourseAddScreen() {
   // 고른 목록은 지우지 않습니다(무엇을 뺄지는 사용자가 정함).
   const overCount = selectedPlaceIds.length - addableCount;
 
-  // 지도를 맞출 곳. 검색 중이거나 여행 지역이 있으면 받은 목록에, 지역이 없으면 이 여행에 담긴 장소
-  // (모든 일차와 북마크)에 맞춥니다. 담긴 장소도 없으면 받은 목록에 맞춥니다.
+  // 지도를 맞출 곳. 첫 화면에 보여 주는 담긴 장소가 있으면 그곳에, 없으면 받은 목록에 맞춥니다.
   // 지역이 있으면 받은 목록이 곧 그 지역 장소입니다. (서버가 지역의 범위를 주면 그 값으로 바꿉니다)
   // 빈 배열이면 지도를 그대로 둡니다: 아직 받는 중이거나 검색 결과가 없을 때
-  const isSearching = searchedKeyword !== '' || filter !== null;
-  const canFitToSaved = trip?.region_id === null && !isSearching;
-  const savedPlaces = canFitToSaved
-    ? [
-        ...(courses ?? []).flatMap(item => item.places.map(row => row.place)),
-        ...(bookmarks ?? []),
-      ].map(place => ({ latitude: place.y, longitude: place.x }))
-    : [];
   const isFitPending =
-    (canFitToSaved && (isCoursesLoading || isBookmarksLoading)) ||
-    (savedPlaces.length === 0 && (isPlacesPending || isPlaceholderData));
-  const fitPlaces: MapLocation[] = isFitPending
+    (canShowSaved && (isCoursesLoading || isBookmarksLoading)) ||
+    (savedMapPlaces.length === 0 && (isPlacesPending || isPlaceholderData));
+  const fitPlaces = isFitPending
     ? []
-    : savedPlaces.length > 0
-      ? savedPlaces
-      : mapPlaces;
+    : savedMapPlaces.length > 0
+      ? savedMapPlaces
+      : listMapPlaces;
   // 여행·검색 조건·지역이 바뀌었을 때만 다시 맞춥니다. 북마크를 켜고 끄거나 다음 쪽을 받아도 그대로 둡니다.
   const fitKey = `${tripId}|${trip?.region_id}|${searchedKeyword}|${filter}`;
 
@@ -294,7 +314,7 @@ export default function CourseAddScreen() {
   }
 
   function handlePressMarker(markerId: string) {
-    // 코스 마커는 보여 주기만 합니다. 검색 결과 마커만 장소 상세로 이동합니다.
+    // 코스 마커는 보여 주기만 합니다. 검색 결과와 담긴 장소의 마커만 장소 상세로 이동합니다.
     if (markerId.startsWith(COURSE_MARKER_PREFIX)) return;
     handlePressPlace(markerId);
   }
@@ -305,6 +325,7 @@ export default function CourseAddScreen() {
     if (isAdding) return;
     // 상세의 [선택하기]로 고른 장소도 이름과 지역을 알 수 있게, 열기 전에 보관합니다.
     rememberPlace(Number(placeId));
+    if (isSelectable) setOpenedPlaceId(Number(placeId));
     router.push({
       pathname: '/places/[placeId]',
       // 일차로 들어왔으면 장소 상세에 [선택하기]가, 아니면(북마크만 하는 화면) 추가 버튼이 없습니다.
@@ -539,6 +560,20 @@ export default function CourseAddScreen() {
       </PlaceSearchSheet>
     </View>
   );
+}
+
+/** 서버의 장소를 지도 마커로 바꿉니다. */
+function toMapPlace(place: {
+  place_id: number;
+  x: number;
+  y: number;
+}): MapPlace {
+  return { id: String(place.place_id), latitude: place.y, longitude: place.x };
+}
+
+/** 같은 장소가 여러 번 있으면 처음 것만 남깁니다. (지도의 마커 id 는 겹치면 안 됩니다) */
+function getUniquePlaces(places: MapPlace[]) {
+  return [...new Map(places.map(place => [place.id, place])).values()];
 }
 
 /** 아래 버튼 글자: 고른 수, 고를 수 있는 수, 담는 중인지에 따라 바뀝니다. */

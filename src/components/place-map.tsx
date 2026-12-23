@@ -132,20 +132,25 @@ export function PlaceMap({
     fitPlaces?.map(({ latitude, longitude }) => ({ latitude, longitude })),
   );
   const webViewRef = useRef<WebView<object>>(null);
-  // 마지막으로 지도를 맞춘 fitKey
-  const fittedKeyRef = useRef<string | null>(null);
+  // 마지막으로 본 fitKey 와, 그 값으로 지도를 맞췄는지
+  const fitStateRef = useRef<{ key: string | undefined; isFitted: boolean }>({
+    key: undefined,
+    isFitted: false,
+  });
   const [isReady, setIsReady] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   // 덮인 높이(topInset·bottomInset)는 그리는 순간의 값을 읽기만 합니다. 시트를 접고 펼 때 다시 그리지 않습니다.
   const drawPlaces = useEffectEvent(() => {
-    const shouldFit =
-      fitToPlaces && (fitKey === undefined || fittedKeyRef.current !== fitKey);
-    // 그릴 장소가 없을 때는 맞춘 것으로 치지 않아, 장소를 받은 뒤에 맞춥니다.
-    if (shouldFit && fitKey !== undefined) {
-      const fitCount = fitPlaces?.length ?? places.length + routePlaces.length;
-      if (fitCount > 0) fittedKeyRef.current = fitKey;
+    // 맞출 곳이 없는 값(결과 없는 검색)으로 바뀌어도 기록해, 전의 값으로 돌아오면 다시 맞춥니다.
+    if (fitStateRef.current.key !== fitKey) {
+      fitStateRef.current = { key: fitKey, isFitted: false };
     }
+    const shouldFit =
+      fitToPlaces && (fitKey === undefined || !fitStateRef.current.isFitted);
+    // 맞출 곳이 없을 때는 맞춘 것으로 치지 않아, 장소를 받은 뒤에 맞춥니다.
+    const fitCount = fitPlaces?.length ?? places.length + routePlaces.length;
+    if (shouldFit && fitCount > 0) fitStateRef.current.isFitted = true;
     const padding = {
       top: topInset,
       right: MAP_EDGE_PADDING,
