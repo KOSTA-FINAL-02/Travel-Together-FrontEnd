@@ -6,9 +6,14 @@ import {
   useLocalSearchParams,
 } from 'expo-router';
 import { useCallback, useReducer, useRef, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import {
+  ActivityIndicator,
+  type LayoutChangeEvent,
+  StyleSheet,
+  View,
+} from 'react-native';
 import ReorderableList from 'react-native-reorderable-list';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { AppText } from '@/components/app-text';
@@ -33,6 +38,10 @@ import {
   PlaceMap,
   type RoutePlace,
 } from '@/components/place-map';
+import {
+  PEEK_HEIGHT_WITH_LINE,
+  PlaceSearchSheet,
+} from '@/components/place-search-sheet';
 import { getCategoryLabel } from '@/constants/category';
 import { MAX_PLACES_PER_DAY } from '@/constants/course';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
@@ -59,8 +68,16 @@ import type { Course, CoursePlace } from '@/types/course';
 import type { TripPlaceSummary } from '@/types/place';
 import type { GetTripResponse } from '@/types/trip';
 
+/** 펼친 시트의 높이(위 탭을 뺀 이 화면의 높이 대비) */
+const SHEET_HEIGHT_RATIO = 0.6;
+
 export default function CourseScreen() {
   const { tripId } = useLocalSearchParams<{ tripId: string }>();
+  const insets = useSafeAreaInsets();
+  // 헤더와 위 탭을 뺀 이 화면의 높이. 그려진 뒤에 알 수 있어, 그 전에는 시트를 그리지 않습니다.
+  const [screenHeight, setScreenHeight] = useState(0);
+  // 지도를 먼저 넓게 보여 주도록 접힌 채로 시작합니다. 칩을 바꿔도 접거나 펼친 상태는 그대로 둡니다.
+  const [isSheetExpanded, setIsSheetExpanded] = useState(false);
   const {
     data: courses,
     isPending,
@@ -211,6 +228,18 @@ export default function CourseScreen() {
     // 북마크를 푼 장소는 줄처럼 마커도 남기되 회색으로 구분합니다.
     isMuted: !place.is_bookmarked,
   }));
+
+  const sheetHeight = Math.round(screenHeight * SHEET_HEIGHT_RATIO);
+  // 시트가 지도 아래쪽을 덮는 높이. 끄는 동안에는 그대로 있다가 손을 떼면 바뀝니다.
+  const coveredBottom = isSheetExpanded
+    ? sheetHeight
+    : PEEK_HEIGHT_WITH_LINE + insets.bottom;
+
+  function handleLayout(event: LayoutChangeEvent) {
+    const { height } = event.nativeEvent.layout;
+    // 다른 탭에 가려져 0으로 재어질 때는 무시합니다. 0이 되면 지도가 사라졌다가 처음부터 다시 열립니다.
+    if (height > 0) setScreenHeight(height);
+  }
 
   /** 고른 일차의 장소들. 그 일차에 보낸 삭제·옮기기를 기다리는 중이면 그 결과를 미리 반영합니다. */
   function getShownPlaces(course: Course): CoursePlace[] {
@@ -415,123 +444,154 @@ export default function CourseScreen() {
   }
 
   return (
-    <View style={styles.screen}>
-      <View style={styles.mapArea}>
+    <View
+      // 위의 불러오는 중 화면과 다른 요소로 구분합니다. key 가 없으면 React 가 그 View 를 그대로 이어 써서
+      // 크기가 바뀌지 않았다고 보고 onLayout 이 불리지 않아, 지도와 시트가 나타나지 않습니다.
+      key="course"
+      style={styles.screen}
+      onLayout={handleLayout}
+    >
+      {screenHeight > 0 && (
         <PlaceMap
           // 일차 탭은 번호·경로 선으로, 북마크 탭은 선 없이 마커만 그립니다.
           routePlaces={selectedTab === 'BOOKMARK' ? undefined : courseMapPlaces}
           places={selectedTab === 'BOOKMARK' ? bookmarkMapPlaces : undefined}
-          // 칩 줄이 지도 위쪽을 덮으므로, 마커가 그 밑에 깔려 눌리지 않는 일이 없게 띄웁니다.
+          // 위쪽은 칩 줄이, 아래쪽은 시트가 덮으므로 그 사이의 보이는 지도에 맞춥니다.
           topInset={CHIP_ROW_HEIGHT + Spacing.lg}
+          bottomInset={coveredBottom + Spacing.lg}
+          coveredBottom={coveredBottom}
           // 누른 마커는 노란색으로, 목록의 그 카드는 하늘색으로 강조합니다.
           selectedIds={pressedPlaceKey === null ? [] : [pressedPlaceKey]}
           onMarkerPress={handleMarkerPress}
         />
-        <View style={styles.chipOverlay}>
-          <DayChipList
-            courses={courses}
-            selectedTab={selectedCourse?.day ?? 'BOOKMARK'}
-            onSelect={handleSelectTab}
-          />
-        </View>
-        {isRegionNeeded && isRegionPostponed && (
-          <View style={styles.regionOverlay}>
-            <RegionButton onPress={() => setPostponedTripId(null)} />
-          </View>
-        )}
+      )}
+      <View style={styles.chipOverlay}>
+        <DayChipList
+          courses={courses}
+          selectedTab={selectedCourse?.day ?? 'BOOKMARK'}
+          onSelect={handleSelectTab}
+        />
       </View>
+      {isRegionNeeded && isRegionPostponed && (
+        <View
+          style={[styles.regionOverlay, { bottom: coveredBottom + Spacing.md }]}
+        >
+          <RegionButton onPress={() => setPostponedTripId(null)} />
+        </View>
+      )}
 
-      {/* 아래쪽만 안전 영역을 피합니다. (안드로이드 하단 바, 아이폰 홈 인디케이터) */}
-      <SafeAreaView style={styles.panel} edges={['bottom']}>
-        {selectedCourse === null ? (
-          <BookmarkPanel
-            rows={bookmarkRows}
-            isLoading={isBookmarksLoading}
-            hasError={hasBookmarksError}
-            onRetry={() => void refetchBookmarks()}
-            // 북마크 칩의 지도 마커 id 는 place_id 입니다.
-            highlightedPlaceId={
-              pressedPlaceKey === null ? null : Number(pressedPlaceKey)
-            }
-            isUpdatingCourse={isUpdating}
-            onPressPlace={placeId => openPlace(placeId, true)}
-            onAddPlace={handleOpenDayPicker}
-            onToggleBookmark={handleToggleBookmark}
-            onPressAddPlace={handlePressAddPlace}
-          />
-        ) : (
-          // 제목 줄은 고정, 구간 제목까지 한 줄로 펼친 드래그 목록만 스크롤
-          <>
-            <PanelHeader title={`${selectedCourse.day}일차`}>
-              {/* 꽉 찬 일차는 더 담을 수 없어 버튼을 막고, 아래에 이유를 적습니다. */}
-              {isCourseFull(selectedCourse) ? (
-                <Button title="일정 추가" size="sm" disabled />
-              ) : (
-                <Link
-                  href={{
-                    pathname: '/trips/[tripId]/course/add',
-                    params: { tripId, day: String(selectedCourse.day) },
-                  }}
-                  asChild
-                >
-                  <Button title="일정 추가" size="sm" />
-                </Link>
-              )}
-            </PanelHeader>
-            {isCourseFull(selectedCourse) && (
-              // 다른 멤버가 장소를 빼도 이 화면은 다시 받지 않으므로, 버튼이 막힌 동안 다시 받을 길을 둡니다.
-              <View style={styles.limitRow}>
-                <AppText style={styles.limitHint}>
-                  하루에 {MAX_PLACES_PER_DAY}곳까지 담을 수 있어요.
-                </AppText>
+      {screenHeight > 0 && (
+        <PlaceSearchSheet
+          expandedHeight={sheetHeight}
+          // 안드로이드 하단 바, 아이폰 홈 인디케이터
+          bottomInset={insets.bottom}
+          peekHeight={PEEK_HEIGHT_WITH_LINE}
+          isExpanded={isSheetExpanded}
+          onExpandedChange={setIsSheetExpanded}
+          header={
+            selectedCourse === null ? (
+              <PanelHeader title="북마크">
                 <Button
-                  title={isFetching ? '불러오는 중…' : '다시 불러오기'}
+                  title="장소 추가"
                   size="sm"
-                  variant="secondary"
-                  disabled={isFetching}
-                  onPress={() => void refetchCoursesOrAlert(refetch)}
+                  onPress={handlePressAddPlace}
                 />
-              </View>
-            )}
-            {places.length === 0 ? (
-              <View style={styles.panelBody}>
-                <AppText style={styles.message}>추가된 장소가 없어요.</AppText>
-              </View>
+              </PanelHeader>
             ) : (
-              <ReorderableList
-                style={styles.list}
-                data={rows}
-                keyExtractor={row => row.key}
-                // 바뀌면 줄을 다시 그립니다(보낼 것이 없는 드롭 뒤 원래 자리로 되돌리기).
-                extraData={dropResetCount}
-                onReorder={({ from, to }) => handleReorder(from, to)}
-                // 라이브러리가 끌기를 받아들였을 때만 불립니다(화면 스레드의 worklet).
-                // 직전 카드가 제자리로 돌아가는 동안 손잡이를 눌러도 불리지 않습니다.
-                onDragStart={() => {
-                  'worklet';
-                  scheduleOnRN(handleDragStart);
-                }}
-                onDragEnd={({ from, to }) => {
-                  'worklet';
-                  scheduleOnRN(handleDragEnd, from, to);
-                }}
-                dragEnabled={!isUpdating}
-                // 끌고 있는 카드를 알려 줘야 그 카드의 점선을 숨길 수 있습니다(useIsActive).
-                shouldUpdateActiveItem
-                // 스크롤하면 [삭제] 버튼을 접습니다.
-                onScrollBeginDrag={() => setDeleteReadyKey(null)}
-                contentContainerStyle={styles.listContent}
-                renderItem={({ item }) => renderRow(selectedCourse, item)}
-                ListFooterComponent={
-                  <AppText style={styles.hint}>
-                    장소를 길게 누르면 상세 정보를 볼 수 있어요.
+              <PanelHeader title={`${selectedCourse.day}일차`}>
+                {/* 꽉 찬 일차는 더 담을 수 없어 버튼을 막고, 아래에 이유를 적습니다. */}
+                {isCourseFull(selectedCourse) ? (
+                  <Button title="일정 추가" size="sm" disabled />
+                ) : (
+                  <Link
+                    href={{
+                      pathname: '/trips/[tripId]/course/add',
+                      params: { tripId, day: String(selectedCourse.day) },
+                    }}
+                    asChild
+                  >
+                    <Button title="일정 추가" size="sm" />
+                  </Link>
+                )}
+              </PanelHeader>
+            )
+          }
+        >
+          {selectedCourse === null ? (
+            <BookmarkPanel
+              rows={bookmarkRows}
+              isLoading={isBookmarksLoading}
+              hasError={hasBookmarksError}
+              onRetry={() => void refetchBookmarks()}
+              // 북마크 칩의 지도 마커 id 는 place_id 입니다.
+              highlightedPlaceId={
+                pressedPlaceKey === null ? null : Number(pressedPlaceKey)
+              }
+              isUpdatingCourse={isUpdating}
+              onPressPlace={placeId => openPlace(placeId, true)}
+              onAddPlace={handleOpenDayPicker}
+              onToggleBookmark={handleToggleBookmark}
+            />
+          ) : (
+            // 구간 제목까지 한 줄로 펼친 드래그 목록만 스크롤됩니다.
+            <>
+              {isCourseFull(selectedCourse) && (
+                // 다른 멤버가 장소를 빼도 이 화면은 다시 받지 않으므로, 버튼이 막힌 동안 다시 받을 길을 둡니다.
+                <View style={styles.limitRow}>
+                  <AppText style={styles.limitHint}>
+                    하루에 {MAX_PLACES_PER_DAY}곳까지 담을 수 있어요.
                   </AppText>
-                }
-              />
-            )}
-          </>
-        )}
-      </SafeAreaView>
+                  <Button
+                    title={isFetching ? '불러오는 중…' : '다시 불러오기'}
+                    size="sm"
+                    variant="secondary"
+                    disabled={isFetching}
+                    onPress={() => void refetchCoursesOrAlert(refetch)}
+                  />
+                </View>
+              )}
+              {places.length === 0 ? (
+                <View style={styles.panelBody}>
+                  <AppText style={styles.message}>
+                    추가된 장소가 없어요.
+                  </AppText>
+                </View>
+              ) : (
+                <ReorderableList
+                  style={styles.list}
+                  data={rows}
+                  keyExtractor={row => row.key}
+                  // 바뀌면 줄을 다시 그립니다(보낼 것이 없는 드롭 뒤 원래 자리로 되돌리기).
+                  extraData={dropResetCount}
+                  onReorder={({ from, to }) => handleReorder(from, to)}
+                  // 라이브러리가 끌기를 받아들였을 때만 불립니다(화면 스레드의 worklet).
+                  // 직전 카드가 제자리로 돌아가는 동안 손잡이를 눌러도 불리지 않습니다.
+                  onDragStart={() => {
+                    'worklet';
+                    scheduleOnRN(handleDragStart);
+                  }}
+                  onDragEnd={({ from, to }) => {
+                    'worklet';
+                    scheduleOnRN(handleDragEnd, from, to);
+                  }}
+                  dragEnabled={!isUpdating}
+                  // 끌고 있는 카드를 알려 줘야 그 카드의 점선을 숨길 수 있습니다(useIsActive).
+                  shouldUpdateActiveItem
+                  // 스크롤하면 [삭제] 버튼을 접습니다.
+                  onScrollBeginDrag={() => setDeleteReadyKey(null)}
+                  contentContainerStyle={styles.listContent}
+                  renderItem={({ item }) => renderRow(selectedCourse, item)}
+                  ListFooterComponent={
+                    <AppText style={styles.hint}>
+                      장소를 길게 누르면 상세 정보를 볼 수 있어요.
+                    </AppText>
+                  }
+                />
+              )}
+            </>
+          )}
+        </PlaceSearchSheet>
+      )}
 
       {/* 같은 날 같은 장소를 여러 번 담을 수 있으므로 이미 담긴 일차도 고를 수 있습니다.
           북마크 줄에는 몇 일차인지 보이지 않으므로 이 창에서 "담김"으로 알려 줍니다. */}
@@ -579,19 +639,13 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
     textAlign: 'center',
   },
-  mapArea: { height: '40%' },
   chipOverlay: {
     position: 'absolute',
     top: Spacing.md,
     left: 0,
     right: 0,
   },
-  regionOverlay: {
-    position: 'absolute',
-    right: Spacing.md,
-    bottom: Spacing.md,
-  },
-  panel: { flex: 1, backgroundColor: Colors.surface },
+  regionOverlay: { position: 'absolute', right: Spacing.md },
   panelBody: { paddingHorizontal: Spacing.md, gap: Spacing.md },
   // 제목 줄(PanelHeader) 아래 남은 공간만 스크롤됩니다.
   list: { flex: 1 },
