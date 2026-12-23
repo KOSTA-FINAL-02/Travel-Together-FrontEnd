@@ -11,7 +11,7 @@ import { SettlementItem } from '@/components/expense/settlement-item';
 import { SpentSummaryCard } from '@/components/expense/spent-summary-card';
 import { sumItems } from '@/components/expense/sum-items';
 import { useCountUp } from '@/components/expense/use-count-up';
-import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
+import { Colors, FontSize, Spacing } from '@/constants/theme';
 import { useSettlements, useUpdateSettlement } from '@/hooks/use-expense';
 import { useMember } from '@/hooks/use-member';
 import {
@@ -164,25 +164,22 @@ export default function SettleScreen() {
         {needsAccount && (
           <AppText style={styles.hint}>계좌번호를 등록해주세요</AppText>
         )}
-        <View style={styles.card}>
-          <AppText style={styles.cardTitle}>정산</AppText>
-          {settlements.length === 0 ? (
-            <AppText style={styles.message}>정산할 내역이 없어요.</AppText>
-          ) : (
-            settlements.map(settlement => (
-              <SettlementItem
-                key={settlement.member_id}
-                settlement={settlement}
-                // 누른 카드의 버튼만 비활성화하고, 재조회 오류 시에는 잘못된 조작을 막습니다.
-                isDisabled={isError || pendingMemberId === settlement.member_id}
-                isStale={isError}
-                onToggleDone={completed =>
-                  handleToggleDone(settlement.member_id, completed)
-                }
-              />
-            ))
-          )}
-        </View>
+        {settlements.length === 0 ? (
+          <AppText style={styles.message}>정산할 내역이 없어요.</AppText>
+        ) : (
+          settlements.map(settlement => (
+            <SettlementItem
+              key={settlement.member_id}
+              settlement={settlement}
+              // 누른 카드의 버튼만 비활성화하고, 재조회 오류 시에는 잘못된 조작을 막습니다.
+              isDisabled={isError || pendingMemberId === settlement.member_id}
+              isStale={isError}
+              onToggleDone={completed =>
+                handleToggleDone(settlement.member_id, completed)
+              }
+            />
+          ))
+        )}
       </ScrollView>
     </SafeAreaView>
   );
@@ -197,7 +194,7 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
     backgroundColor: Colors.background,
   },
-  content: { gap: Spacing.lg, padding: Spacing.md },
+  content: { gap: Spacing.md, padding: Spacing.md },
   progressText: {
     fontSize: FontSize.body,
     fontWeight: '700',
@@ -212,17 +209,6 @@ const styles = StyleSheet.create({
   notice: { gap: Spacing.sm },
   error: { fontSize: FontSize.body, color: Colors.errorText },
   hint: { fontSize: FontSize.body, fontWeight: '600', color: Colors.black },
-  card: {
-    gap: Spacing.md,
-    padding: Spacing.md,
-    borderRadius: Radius.md,
-    backgroundColor: Colors.surface,
-  },
-  cardTitle: {
-    fontSize: FontSize.title,
-    fontWeight: '700',
-    color: Colors.black,
-  },
   message: {
     fontSize: FontSize.body,
     color: Colors.textSecondary,
