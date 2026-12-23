@@ -121,6 +121,5 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     fontSize: FontSize.xl,
     fontWeight: '700',
-    letterSpacing: 6,
   },
 });
