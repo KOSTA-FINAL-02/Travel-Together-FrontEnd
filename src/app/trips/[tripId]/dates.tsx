@@ -245,6 +245,7 @@ export default function DatesScreen() {
             tripMembers={trip.trip_members}
             availableDates={data}
             confirmedStart={trip.start_date}
+            confirmedEnd={trip.end_date}
             isOutdated={isOutdated}
           />
         ) : null}
@@ -267,7 +268,7 @@ export default function DatesScreen() {
       ) : null}
       <View style={styles.actions}>
         <Button
-          title={update.isPending ? '저장하는 중...' : '날짜 선택'}
+          title={update.isPending ? '저장하는 중...' : '가능한 날짜 선택'}
           disabled={!canSubmit}
           onPress={handleSubmit}
         />
