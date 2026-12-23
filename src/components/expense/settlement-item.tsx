@@ -11,12 +11,6 @@ import { BANKS } from '@/constants/bank';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 import type { Settlement } from '@/types/expense';
 
-const DONE_LABELS = {
-  RECEIVE: '받았어요',
-  SEND: '보냈어요',
-  NONE: '완료했어요',
-} as const;
-
 type SettlementItemProps = {
   settlement: Settlement;
   isDisabled: boolean;
@@ -25,7 +19,7 @@ type SettlementItemProps = {
   onToggleDone: (completed: boolean) => void;
 };
 
-/** 상대 한 명과의 정산: 금액, 보낼 계좌, 받는 사람의 완료·되돌리기 */
+/** 상대 한 명과의 정산: 금액, 보낼 계좌, 카카오페이 버튼 및 완료·되돌리기 */
 export function SettlementItem({
   settlement,
   isDisabled,
@@ -36,15 +30,11 @@ export function SettlementItem({
   const { member_name: name, bank_code: bankCode } = settlement;
   const accountNum = settlement.account_num;
   const [copyMessage, setCopyMessage] = useState<string | null>(null);
-  // 완료·되돌리기는 받는 사람만 할 수 있습니다. (0원은 양쪽 모두)
-  const canToggle = direction !== 'SEND';
 
   const title =
-    direction === 'RECEIVE'
-      ? `${nickname}에게 받기`
-      : direction === 'SEND'
-        ? `${nickname}에게 보내기`
-        : `${nickname} · 주고받을 금액 없음`;
+    direction === 'NONE'
+      ? `${nickname} · 주고받을 금액 없음`
+      : `${nickname}에게`;
 
   const handleCopy = async (text: string) => {
     // 웹에서는 실패해도 예외 없이 false 를 돌려줄 수 있습니다.
@@ -77,61 +67,76 @@ export function SettlementItem({
       </View>
       {completed ? (
         <View style={styles.header}>
-          <View style={styles.person}>
+          <View style={styles.doneRow}>
             <Check color={Colors.blue} size={18} />
-            <AppText style={styles.done}>{DONE_LABELS[direction]}</AppText>
+            <AppText style={styles.done}>보냈어요</AppText>
           </View>
-          {canToggle && (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ disabled: isDisabled }}
-              disabled={isDisabled}
-              hitSlop={Spacing.sm}
-              onPress={() => onToggleDone(false)}
-            >
-              <AppText style={styles.undo}>되돌리기</AppText>
-            </Pressable>
-          )}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ disabled: isDisabled }}
+            disabled={isDisabled}
+            hitSlop={Spacing.sm}
+            onPress={() => onToggleDone(false)}
+          >
+            <AppText style={styles.undo}>되돌리기</AppText>
+          </Pressable>
         </View>
-      ) : canToggle ? (
-        <Button
-          title="완료"
-          variant="outline"
-          size="lg"
-          disabled={isDisabled}
-          onPress={() => onToggleDone(true)}
-        />
-      ) : isStale ? (
-        <AppText style={styles.sub}>
-          최신 내역을 불러온 뒤 계좌를 볼 수 있어요.
-        </AppText>
-      ) : bankCode === null || accountNum === null ? (
-        <AppText style={styles.sub}>
-          상대가 아직 계좌를 등록하지 않았어요.
-        </AppText>
       ) : (
-        <View style={styles.account}>
-          <View style={styles.header}>
-            <View style={styles.accountText}>
-              <AppText selectable style={styles.name}>
-                {BANKS.find(bank => bank.code === bankCode)?.label ?? bankCode}{' '}
-                {accountNum}
+        <View style={styles.actionGroup}>
+          {direction === 'SEND' &&
+            (isStale ? (
+              <AppText style={styles.sub}>
+                최신 내역을 불러온 뒤 계좌를 볼 수 있어요.
               </AppText>
-              {name !== null && (
-                <AppText style={styles.sub}>예금주 {name}</AppText>
-              )}
+            ) : bankCode === null || accountNum === null ? (
+              <AppText style={styles.sub}>
+                상대가 아직 계좌를 등록하지 않았어요.
+              </AppText>
+            ) : (
+              <View style={styles.account}>
+                <View style={styles.header}>
+                  <View style={styles.accountText}>
+                    <AppText selectable style={styles.name}>
+                      {BANKS.find(bank => bank.code === bankCode)?.label ??
+                        bankCode}{' '}
+                      {accountNum}
+                    </AppText>
+                    {name !== null && (
+                      <AppText style={styles.sub}>예금주 {name}</AppText>
+                    )}
+                  </View>
+                  <Button
+                    title="복사"
+                    variant="secondary"
+                    onPress={() => handleCopy(accountNum)}
+                  />
+                </View>
+                {copyMessage !== null && (
+                  <AppText accessibilityRole="alert" style={styles.sub}>
+                    {copyMessage}
+                  </AppText>
+                )}
+              </View>
+            ))}
+          <View style={styles.buttons}>
+            <View style={styles.kakaoButton}>
+              <Button
+                title="카카오페이로 보내기"
+                variant="kakao"
+                size="lg"
+                onPress={() => undefined}
+              />
             </View>
-            <Button
-              title="복사"
-              variant="secondary"
-              onPress={() => handleCopy(accountNum)}
-            />
+            <View style={styles.doneButton}>
+              <Button
+                title="완료"
+                variant="outline"
+                size="lg"
+                disabled={isDisabled}
+                onPress={() => onToggleDone(true)}
+              />
+            </View>
           </View>
-          {copyMessage !== null && (
-            <AppText accessibilityRole="alert" style={styles.sub}>
-              {copyMessage}
-            </AppText>
-          )}
         </View>
       )}
     </View>
@@ -157,6 +162,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Spacing.md,
   },
+  doneRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xs,
+  },
   avatar: { width: 35, height: 35, borderRadius: Radius.pill },
   name: {
     flexShrink: 1,
@@ -166,6 +176,14 @@ const styles = StyleSheet.create({
   },
   amount: { fontSize: FontSize.title, fontWeight: '700', color: Colors.black },
   doneAmount: { color: Colors.textSecondary },
+  actionGroup: { gap: Spacing.sm },
+  buttons: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+  },
+  kakaoButton: { flex: 2 },
+  doneButton: { flex: 1 },
   account: {
     gap: Spacing.sm,
     padding: Spacing.md,

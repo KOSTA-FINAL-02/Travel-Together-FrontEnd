@@ -1,6 +1,6 @@
 import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
@@ -9,6 +9,7 @@ import { formatWon } from '@/components/expense/format-won';
 import { InvalidTripNotice } from '@/components/expense/invalid-trip-notice';
 import { SettlementItem } from '@/components/expense/settlement-item';
 import { SpentSummaryCard } from '@/components/expense/spent-summary-card';
+import { useCountUp } from '@/components/expense/use-count-up';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 import { useSettlements, useUpdateSettlement } from '@/hooks/use-expense';
 import { useMember } from '@/hooks/use-member';
@@ -34,9 +35,29 @@ export default function SettleScreen() {
   }, [isAccessRefused, clearTripCache]);
   // 웹에서는 Alert 가 보이지 않아 화면에 표시합니다.
   const [actionError, setActionError] = useState<string | null>(null);
+  const [focusCount, setFocusCount] = useState(0);
   // 내 정보를 받기 전이거나 받지 못하면 안내하지 않고 정산 내역은 그대로 보여 줍니다.
   const { data: member } = useMember();
   const needsAccount = member?.account_num === null;
+
+  // 정산하기 페이지에 들어올 때마다 숫자와 막대 그래프 모션을 다시 재생합니다.
+  useFocusEffect(
+    useCallback(() => {
+      setFocusCount(count => count + 1);
+    }, []),
+  );
+
+  /** 아직 완료하지 않은 순액의 합 */
+  const sumOpen = (direction: SettlementDirection) =>
+    (data ?? [])
+      .filter(item => !item.completed && item.direction === direction)
+      .reduce((sum, item) => sum + item.amount, 0);
+  const receiveAmount = sumOpen('RECEIVE');
+  const sendAmount = sumOpen('SEND');
+  const doneCount = (data ?? []).filter(item => item.completed).length;
+
+  const animatedSendAmount = useCountUp(sendAmount, focusCount);
+  const animatedDoneCount = useCountUp(doneCount, focusCount);
 
   if (!Number.isInteger(id)) return <InvalidTripNotice />;
 
@@ -85,13 +106,6 @@ export default function SettleScreen() {
     );
   }
 
-  /** 아직 완료하지 않은 순액의 합 */
-  const sumOpen = (direction: SettlementDirection) =>
-    data
-      .filter(item => !item.completed && item.direction === direction)
-      .reduce((sum, item) => sum + item.amount, 0);
-  const doneCount = data.filter(item => item.completed).length;
-
   const handleToggleDone = (memberId: number, completed: boolean) => {
     setActionError(null);
     updateSettlement.mutate(
@@ -109,14 +123,15 @@ export default function SettleScreen() {
       <ScrollView contentContainerStyle={styles.content}>
         <SpentSummaryCard
           title="받을 금액"
-          amount={sumOpen('RECEIVE')}
+          amount={receiveAmount}
           progress={data.length > 0 ? doneCount / data.length : 0}
+          animationTrigger={focusCount}
         >
           <AppText style={styles.sendText}>
-            보낼 금액 {formatWon(sumOpen('SEND'))}
+            보낼 금액 {formatWon(animatedSendAmount)}
           </AppText>
           <AppText style={styles.progressText}>
-            {data.length}건 중 {doneCount}건 완료
+            {data.length}건 중 {animatedDoneCount}건 완료
           </AppText>
         </SpentSummaryCard>
         {isError && (
