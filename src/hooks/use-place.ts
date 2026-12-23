@@ -40,8 +40,7 @@ const PLACES_QUERY_KEY = ['place', 'list'];
 
 /** 검색어·카테고리로 장소를 한 쪽씩 찾습니다. 둘 다 비어 있으면 조회하지 않습니다. */
 export function useSearchPlaces({ keyword, categoryId }: GetPlacesParams) {
-  // 장소 조회는 로그인이 필요하므로, 로그아웃되면 다시 조회하지 않습니다.
-  const isLoggedIn = useAuthStore(state => state.accessToken !== null);
+  // 장소 목록은 로그인하지 않아도 조회할 수 있습니다.
   return useInfiniteQuery({
     queryKey: ['place', 'search', keyword, categoryId],
     queryFn: ({ pageParam, signal }) =>
@@ -50,7 +49,7 @@ export function useSearchPlaces({ keyword, categoryId }: GetPlacesParams) {
     // 서버가 다음 쪽이 있는지 알려 주지 않아, 꽉 채워 왔으면 더 있다고 봅니다.
     getNextPageParam: (lastPage, _, lastPageParam) =>
       lastPage.length === SEARCH_PLACE_COUNT ? lastPageParam + 1 : undefined,
-    enabled: isLoggedIn && (keyword !== '' || categoryId !== null),
+    enabled: keyword !== '' || categoryId !== null,
   });
 }
 
@@ -88,11 +87,11 @@ const REVIEW_QUERY_KEY = ['place', 'review'];
 
 /** 장소의 리뷰 목록 */
 export function useReviews(placeId: number) {
-  const isLoggedIn = useAuthStore(state => state.accessToken !== null);
+  // 리뷰는 로그인하지 않아도 볼 수 있습니다. 쓰기는 로그인이 필요합니다.
   return useQuery({
     queryKey: ['place', 'review', 'list', placeId],
     queryFn: ({ signal }) => getReviews(placeId, signal),
-    enabled: isLoggedIn && Number.isInteger(placeId),
+    enabled: Number.isInteger(placeId),
   });
 }
 
@@ -158,11 +157,10 @@ export function useDeleteReview() {
 
 /** 장소 상세. 소개·운영 시간 같은 실시간 정보는 서버가 TourAPI 에서 받아 place_detail 로 줍니다. */
 export function usePlaceDetail(placeId: number) {
-  const isLoggedIn = useAuthStore(state => state.accessToken !== null);
   return useQuery({
     queryKey: ['place', 'detail', placeId],
     queryFn: ({ signal }) => getPlace(placeId, signal),
-    enabled: isLoggedIn && Number.isInteger(placeId),
+    enabled: Number.isInteger(placeId),
     // 서버가 하루 동안 같은 값을 쓰므로 자주 다시 받지 않습니다.
     staleTime: 5 * 60 * 1000,
   });

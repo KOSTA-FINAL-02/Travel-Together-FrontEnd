@@ -25,10 +25,8 @@ import { PlaceSearchItem } from '@/components/place/place-search-item';
 import { PEEK_HEIGHT, PlaceSearchSheet } from '@/components/place-search-sheet';
 import { PLACE_CATEGORIES } from '@/constants/place-category';
 import { Colors, FontSize, Radius, Shadow, Spacing } from '@/constants/theme';
-import { useRequireLogin } from '@/hooks/use-login-guard';
 import { useMyLocation } from '@/hooks/use-my-location';
 import { useSearchPlaces } from '@/hooks/use-place';
-import { useAuthStore } from '@/stores/auth-store';
 
 /** 펼친 바텀시트의 높이(화면 높이 대비) */
 const SHEET_HEIGHT_RATIO = 0.35;
@@ -41,8 +39,6 @@ export default function MapScreen() {
   const sheetHeight =
     Math.round(windowHeight * SHEET_HEIGHT_RATIO) + insets.bottom;
   const [isSheetExpanded, setIsSheetExpanded] = useState(true);
-  const runWithLogin = useRequireLogin();
-  const isLoggedIn = useAuthStore(state => state.accessToken !== null);
   const { location, status, refresh } = useMyLocation();
   const [keyword, setKeyword] = useState('');
   const [searchedKeyword, setSearchedKeyword] = useState('');
@@ -71,16 +67,8 @@ export default function MapScreen() {
   } = useSearchPlaces({ keyword: searchedKeyword, categoryId });
   const places = data?.pages.flat() ?? [];
 
-  // 로그아웃되면 남은 검색 조건을 지웁니다. (조건이 남으면 로그인 없이 다시 조회하려 합니다)
-  if (!isLoggedIn && (searchedKeyword !== '' || category !== null)) {
-    setSearchedKeyword('');
-    setCategory(null);
-    setHighlightedId(null);
-  }
-
-  // 로그인한 상태에서 검색어를 넣었거나 카테고리를 골랐을 때만 목록을 보여줍니다.
-  const isSheetOpen =
-    isLoggedIn && (searchedKeyword !== '' || category !== null);
+  // 검색어를 넣었거나 카테고리를 골랐을 때만 목록을 보여줍니다.
+  const isSheetOpen = searchedKeyword !== '' || category !== null;
   const mapPlaces: MapPlace[] = isSheetOpen
     ? places.map(place => ({
         id: String(place.place_id),
@@ -92,21 +80,15 @@ export default function MapScreen() {
 
   function handleSearch() {
     const trimmed = keyword.trim();
-    // 검색은 서버에 요청하므로 로그인이 필요합니다.
-    runWithLogin(() => {
-      setHighlightedId(null);
-      setSearchedKeyword(trimmed);
-      setIsSheetExpanded(true);
-    });
+    setHighlightedId(null);
+    setSearchedKeyword(trimmed);
+    setIsSheetExpanded(true);
   }
 
   function handleSelectCategory(next: PlaceCategoryFilter) {
-    // 카테고리 조회도 서버에 요청하므로 로그인이 필요합니다.
-    runWithLogin(() => {
-      setHighlightedId(null);
-      setCategory(next);
-      setIsSheetExpanded(true);
-    });
+    setHighlightedId(null);
+    setCategory(next);
+    setIsSheetExpanded(true);
   }
 
   /** 장소를 고르면 검색창과 시트 사이의 보이는 영역 가운데로 지도를 옮깁니다. */
