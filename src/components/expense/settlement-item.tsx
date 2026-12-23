@@ -83,6 +83,28 @@ export function SettlementItem({
         </View>
       ) : (
         <View style={styles.actionGroup}>
+          <View style={styles.buttons}>
+            {/* 보낼 입장일 때만 카카오페이 버튼을 노출합니다. */}
+            {direction === 'SEND' && (
+              <View style={styles.kakaoButton}>
+                <Button
+                  title="카카오페이로 보내기"
+                  variant="kakao"
+                  size="lg"
+                  onPress={() => undefined}
+                />
+              </View>
+            )}
+            <View style={styles.doneButton}>
+              <Button
+                title="완료"
+                variant="outline"
+                size="lg"
+                disabled={isDisabled}
+                onPress={() => onToggleDone(true)}
+              />
+            </View>
+          </View>
           {direction === 'SEND' &&
             (isStale ? (
               <AppText style={styles.sub}>
@@ -118,25 +140,6 @@ export function SettlementItem({
                 )}
               </View>
             ))}
-          <View style={styles.buttons}>
-            <View style={styles.kakaoButton}>
-              <Button
-                title="카카오페이로 보내기"
-                variant="kakao"
-                size="lg"
-                onPress={() => undefined}
-              />
-            </View>
-            <View style={styles.doneButton}>
-              <Button
-                title="완료"
-                variant="outline"
-                size="lg"
-                disabled={isDisabled}
-                onPress={() => onToggleDone(true)}
-              />
-            </View>
-          </View>
         </View>
       )}
     </View>

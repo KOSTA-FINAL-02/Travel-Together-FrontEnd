@@ -47,14 +47,33 @@ export default function SettleScreen() {
     }, []),
   );
 
-  /** 아직 완료하지 않은 순액의 합 */
+  /**
+   * 상계된 순액(settlement.amount)이 아니라 각 정산 항목(items)을 기준으로
+   * 아직 완료하지 않은 받을 금액과 보낼 금액을 따로 합산합니다.
+   */
   const sumOpen = (direction: SettlementDirection) =>
-    (data ?? [])
-      .filter(item => !item.completed && item.direction === direction)
-      .reduce((sum, item) => sum + item.amount, 0);
+    (data ?? []).reduce((total, settlement) => {
+      if (settlement.items.length > 0) {
+        return (
+          total +
+          settlement.items
+            .filter(
+              item => item.ended_at === null && item.direction === direction,
+            )
+            .reduce((sum, item) => sum + item.amount, 0)
+        );
+      }
+      if (!settlement.completed && settlement.direction === direction) {
+        return total + settlement.amount;
+      }
+      return total;
+    }, 0);
+  const sendSettlements = (data ?? []).filter(
+    item => item.direction === 'SEND',
+  );
   const receiveAmount = sumOpen('RECEIVE');
   const sendAmount = sumOpen('SEND');
-  const doneCount = (data ?? []).filter(item => item.completed).length;
+  const doneCount = sendSettlements.filter(item => item.completed).length;
 
   const animatedSendAmount = useCountUp(sendAmount, focusCount);
   const animatedDoneCount = useCountUp(doneCount, focusCount);
@@ -124,14 +143,16 @@ export default function SettleScreen() {
         <SpentSummaryCard
           title="받을 금액"
           amount={receiveAmount}
-          progress={data.length > 0 ? doneCount / data.length : 0}
+          progress={
+            sendSettlements.length > 0 ? doneCount / sendSettlements.length : 0
+          }
           animationTrigger={focusCount}
         >
           <AppText style={styles.sendText}>
             보낼 금액 {formatWon(animatedSendAmount)}
           </AppText>
           <AppText style={styles.progressText}>
-            {data.length}건 중 {animatedDoneCount}건 완료
+            {sendSettlements.length}건 중 {animatedDoneCount}건 완료
           </AppText>
         </SpentSummaryCard>
         {isError && (
@@ -157,10 +178,10 @@ export default function SettleScreen() {
         )}
         <View style={styles.card}>
           <AppText style={styles.cardTitle}>정산</AppText>
-          {data.length === 0 ? (
+          {sendSettlements.length === 0 ? (
             <AppText style={styles.message}>정산할 내역이 없어요.</AppText>
           ) : (
-            data.map(settlement => (
+            sendSettlements.map(settlement => (
               <SettlementItem
                 key={settlement.member_id}
                 settlement={settlement}
