@@ -1,4 +1,4 @@
-import { StyleSheet, TextInput, View } from 'react-native';
+import { StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { formatNumber } from '@/components/expense/format-won';
@@ -20,6 +20,7 @@ type AmountInputProps = {
   /** large: 밑줄이 있는 큰 입력, small: 정산 인원별 작은 입력 */
   variant?: 'large' | 'small';
   isDisabled?: boolean;
+  onFocus?: TextInputProps['onFocus'];
 };
 
 /** 숫자만 받는 금액 입력창. 오른쪽에 '원'을 붙입니다. 0 이면 비어 보입니다. */
@@ -29,6 +30,7 @@ export function AmountInput({
   accessibilityLabel,
   variant = 'large',
   isDisabled = false,
+  onFocus,
 }: AmountInputProps) {
   const isLarge = variant === 'large';
 
@@ -37,6 +39,7 @@ export function AmountInput({
       <TextInput
         accessibilityLabel={accessibilityLabel}
         editable={!isDisabled}
+        onFocus={onFocus}
         keyboardType="number-pad"
         placeholder="0"
         placeholderTextColor={Colors.textHint}

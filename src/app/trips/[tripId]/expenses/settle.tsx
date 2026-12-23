@@ -1,5 +1,5 @@
-import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { Link, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -7,18 +7,16 @@ import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { formatWon } from '@/components/expense/format-won';
 import { InvalidTripNotice } from '@/components/expense/invalid-trip-notice';
+import { isAccountMissing } from '@/components/expense/is-account-missing';
 import { SettlementItem } from '@/components/expense/settlement-item';
 import { SpentSummaryCard } from '@/components/expense/spent-summary-card';
 import { sumItems } from '@/components/expense/sum-items';
+import { TripAccessRefusedNotice } from '@/components/expense/trip-access-refused-notice';
 import { useCountUp } from '@/components/expense/use-count-up';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 import { useSettlements, useUpdateSettlement } from '@/hooks/use-expense';
 import { useMember } from '@/hooks/use-member';
-import {
-  isTripAccessRefused,
-  isTripNotFound,
-  useClearTripCache,
-} from '@/hooks/use-trip';
+import { isTripAccessRefused, isTripNotFound } from '@/hooks/use-trip';
 import type { SettlementDirection } from '@/types/expense';
 
 export default function SettleScreen() {
@@ -27,13 +25,7 @@ export default function SettleScreen() {
   const { data, isPending, isError, error, isFetching, refetch } =
     useSettlements(id);
   const updateSettlement = useUpdateSettlement(id);
-  const clearTripCache = useClearTripCache(tripId);
   const isAccessRefused = isTripAccessRefused(error);
-
-  // 접근이 거절된 여행은 화면을 벗어나는 즉시 지출·정산·여행 캐시를 폐기합니다.
-  useEffect(() => {
-    if (isAccessRefused) clearTripCache();
-  }, [isAccessRefused, clearTripCache]);
   // 웹에서는 Alert 가 보이지 않아 화면에 표시합니다.
   const [actionError, setActionError] = useState<string | null>(null);
   // 구성원별로 요청 대기 상태를 추적해 다른 카드의 완료·되돌리기 요청을 막지 않습니다.
@@ -41,7 +33,7 @@ export default function SettleScreen() {
   const [focusCount, setFocusCount] = useState(0);
   // 내 정보를 받기 전이거나 받지 못하면 안내하지 않고 정산 내역은 그대로 보여 줍니다.
   const { data: member } = useMember();
-  const needsAccount = member?.account_num === null;
+  const needsAccount = member !== undefined && isAccountMissing(member);
 
   // 정산하기 페이지에 들어올 때마다 숫자와 막대 그래프 모션을 다시 재생합니다.
   useFocusEffect(
@@ -65,7 +57,7 @@ export default function SettleScreen() {
   const animatedSendAmount = useCountUp(sendAmount, focusCount);
   const animatedDoneCount = useCountUp(doneCount, focusCount);
 
-  if (!Number.isInteger(id)) return <InvalidTripNotice />;
+  if (!Number.isInteger(id) || id <= 0) return <InvalidTripNotice />;
 
   if (isPending) {
     return (
@@ -79,21 +71,10 @@ export default function SettleScreen() {
   // 받아 둔 구성원 이름과 금액을 숨기고 접근 거절 안내를 보여 줍니다.
   if (isAccessRefused) {
     return (
-      <View style={styles.center}>
-        <AppText style={styles.message}>
-          {isTripNotFound(error)
-            ? '삭제된 여행이에요.'
-            : '여행에서 나갔거나 강퇴되었어요.'}
-        </AppText>
-        <Button
-          title="홈으로"
-          variant="secondary"
-          onPress={() => {
-            router.dismissTo('/');
-            clearTripCache();
-          }}
-        />
-      </View>
+      <TripAccessRefusedNotice
+        tripId={tripId}
+        isDeleted={isTripNotFound(error)}
+      />
     );
   }
 
@@ -164,7 +145,18 @@ export default function SettleScreen() {
           </AppText>
         )}
         {needsAccount && (
-          <AppText style={styles.hint}>계좌번호를 등록해주세요</AppText>
+          <View style={styles.notice}>
+            <AppText style={styles.hint}>계좌번호를 등록해주세요</AppText>
+            <Link
+              href={{
+                pathname: '/profile/edit',
+                params: { returnTripId: tripId },
+              }}
+              asChild
+            >
+              <Button title="계좌 등록하기" variant="secondary" />
+            </Link>
+          </View>
         )}
         {settlements.length === 0 ? (
           <AppText style={styles.message}>정산할 내역이 없어요.</AppText>
