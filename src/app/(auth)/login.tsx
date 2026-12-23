@@ -2,10 +2,12 @@ import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
 import { Image } from 'expo-image';
 import { Link, router, useLocalSearchParams } from 'expo-router';
 import { ChevronLeft } from 'lucide-react-native';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   Alert,
+  Keyboard,
   KeyboardAvoidingView,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -20,8 +22,8 @@ import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { Input } from '@/components/input';
 import { Checkbox } from '@/components/member/checkbox';
+import { KakaoConsentSheet } from '@/components/member/kakao-consent-sheet';
 import { KakaoLoginButton } from '@/components/member/kakao-login-button';
-import { KakaoTermsNotice } from '@/components/member/kakao-terms-notice';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 import { useKakaoLogin, useLogin } from '@/hooks/use-member';
 import { useRevealFocusedInput } from '@/hooks/use-reveal-focused-input';
@@ -48,6 +50,8 @@ export default function LoginScreen() {
   const [notice, setNotice] = useState('');
   const login = useLogin();
   const kakaoLogin = useKakaoLogin();
+  const [isConsentOpen, setIsConsentOpen] = useState(false);
+  const shouldStartKakaoLogin = useRef(false);
   const isPending = login.isPending || kakaoLogin.isPending;
   const loginError = login.error ?? kakaoLogin.error;
   const insets = useSafeAreaInsets();
@@ -71,7 +75,26 @@ export default function LoginScreen() {
     }
   }
 
-  function handleKakaoLogin() {
+  function handleKakaoPress() {
+    if (isPending) return;
+    Keyboard.dismiss();
+    setIsConsentOpen(true);
+  }
+
+  function handleConsentAgree() {
+    setIsConsentOpen(false);
+    // iOS 는 창이 닫히는 중에 카카오 로그인 화면을 띄우지 못할 수 있어, 닫힌 뒤에 시작합니다.
+    if (Platform.OS === 'ios') shouldStartKakaoLogin.current = true;
+    else startKakaoLogin();
+  }
+
+  function handleConsentDismiss() {
+    if (!shouldStartKakaoLogin.current) return;
+    shouldStartKakaoLogin.current = false;
+    startKakaoLogin();
+  }
+
+  function startKakaoLogin() {
     if (isPending) return;
     login.reset();
     setNotice('');
@@ -191,14 +214,11 @@ export default function LoginScreen() {
                 <View style={styles.dividerLine} />
               </View>
 
-              <View style={styles.kakao}>
-                <KakaoLoginButton
-                  isPending={kakaoLogin.isPending}
-                  disabled={isPending}
-                  onPress={handleKakaoLogin}
-                />
-                <KakaoTermsNotice />
-              </View>
+              <KakaoLoginButton
+                isPending={kakaoLogin.isPending}
+                disabled={isPending}
+                onPress={handleKakaoPress}
+              />
             </View>
 
             <View style={styles.footer}>
@@ -242,6 +262,12 @@ export default function LoginScreen() {
           </View>
         )}
       </Pressable>
+      <KakaoConsentSheet
+        isVisible={isConsentOpen}
+        onAgree={handleConsentAgree}
+        onClose={() => setIsConsentOpen(false)}
+        onDismiss={handleConsentDismiss}
+      />
     </KeyboardAvoidingView>
   );
 }
@@ -290,7 +316,6 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
   },
   form: { gap: Spacing.lg },
-  kakao: { gap: Spacing.sm },
   divider: {
     flexDirection: 'row',
     alignItems: 'center',
