@@ -15,6 +15,7 @@ import {
 import { registerPushToken } from '@/api/notification';
 import { useAuthStore } from '@/stores/auth-store';
 import type {
+  GetMemberResponse,
   LoginMemberRequest,
   LoginMemberResponse,
   UpdateMemberPasswordRequest,
@@ -131,8 +132,26 @@ export function useDeleteMemberAccount() {
 
   return useMutation({
     mutationFn: deleteMemberAccount,
-    // 내 정보와 정산 내역에 계좌가 실려 있어 다시 받습니다.
-    onSuccess: () => queryClient.invalidateQueries(),
+    onMutate: () => useAuthStore.getState().memberId,
+    onSuccess: async (_data, _variables, memberId) => {
+      // 다시 받기에 실패해도 지운 계좌가 남지 않게, 내 정보의 계좌를 바로 비웁니다.
+      if (useAuthStore.getState().memberId === memberId) {
+        // 먼저 시작한 조회를 취소해야, 비운 값이 되돌려지지 않습니다.
+        await queryClient.cancelQueries({ queryKey: ['member', 'me'] });
+        queryClient.setQueryData<GetMemberResponse>(
+          ['member', 'me'],
+          member =>
+            member && {
+              ...member,
+              member_name: null,
+              bank_code: null,
+              account_num: null,
+            },
+        );
+      }
+      // 내 정보와 정산 내역에 계좌가 실려 있어 다시 받습니다.
+      await queryClient.invalidateQueries();
+    },
   });
 }
 
