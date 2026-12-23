@@ -56,8 +56,9 @@ export default function LoginScreen() {
   }
 
   function finishLogin(isSaved: boolean) {
-    // 로그인 화면을 닫고 홈으로 돌아갑니다. (replace 는 홈이 두 번 쌓입니다)
-    router.dismissTo('/');
+    // 로그인 화면만 닫아 보던 화면(초대·장소 상세 등)으로 돌아갑니다.
+    if (router.canGoBack()) router.back();
+    else router.replace('/');
     if (!isSaved) {
       Alert.alert(
         '자동 로그인을 저장하지 못했어요',
