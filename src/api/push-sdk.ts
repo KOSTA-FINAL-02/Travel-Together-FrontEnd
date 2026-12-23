@@ -52,9 +52,13 @@ function parsePushData(data: unknown): PushData | null {
  */
 async function checkFirstAsk(isUndetermined: boolean) {
   if (Platform.OS !== 'android') return isUndetermined;
-  if ((await secureStorage.getItem(ASKED_STORAGE_KEY)) !== null) return false;
-  await secureStorage.setItem(ASKED_STORAGE_KEY, 'true');
-  return true;
+  return (await secureStorage.getItem(ASKED_STORAGE_KEY)) === null;
+}
+
+/** 알림 권한을 물었다고 기록합니다. 저장하지 못하면 다음에 앱을 켤 때 다시 물을 뿐입니다. */
+async function saveAsked() {
+  if (Platform.OS !== 'android') return;
+  await secureStorage.setItem(ASKED_STORAGE_KEY, 'true').catch(() => undefined);
 }
 
 /**
@@ -78,6 +82,8 @@ export async function getPushToken(): Promise<string | null> {
     permission.status === Notifications.PermissionStatus.UNDETERMINED;
   if (!permission.granted && (await checkFirstAsk(isUndetermined))) {
     permission = await Notifications.requestPermissionsAsync();
+    // 먼저 기록하면 창을 보지 못했는데도 다시 묻지 않을 수 있어, 물은 뒤에 기록합니다.
+    await saveAsked();
   }
   if (!permission.granted) return null;
 
