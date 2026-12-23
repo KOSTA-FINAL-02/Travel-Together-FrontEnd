@@ -112,22 +112,21 @@ export default function SettleScreen() {
     );
   }
 
-  const handleToggleDone = (memberId: number, completed: boolean) => {
+  const handleToggleDone = async (memberId: number, completed: boolean) => {
     if (isFetching || isError || pendingMemberIds.includes(memberId)) return;
     setActionError(null);
     setPendingMemberIds(current => [...current, memberId]);
-    updateSettlement.mutate(
-      { memberId, completed },
+    try {
+      // 연속 호출 시 mutate 의 호출별 콜백이 누락될 수 있어, mutateAsync 와 try/catch/finally 로
+      // 각 구성원의 재조회 완료까지 대기 상태를 보장합니다.
+      await updateSettlement.mutateAsync({ memberId, completed });
+    } catch (error) {
       // 나간 구성원과의 되돌리기처럼 서버가 거절한 이유를 그대로 보여 줍니다.
-      {
-        onError: error =>
-          setActionError(`정산 상태를 바꾸지 못했어요. ${error.message}`),
-        onSettled: () =>
-          setPendingMemberIds(current =>
-            current.filter(item => item !== memberId),
-          ),
-      },
-    );
+      const message = error instanceof Error ? error.message : '';
+      setActionError(`정산 상태를 바꾸지 못했어요. ${message}`.trim());
+    } finally {
+      setPendingMemberIds(current => current.filter(item => item !== memberId));
+    }
   };
 
   return (
