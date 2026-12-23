@@ -1,7 +1,7 @@
 import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
 import { Image } from 'expo-image';
 import { Link, router, useLocalSearchParams } from 'expo-router';
-import { ChevronLeft, MessageCircle } from 'lucide-react-native';
+import { ChevronLeft } from 'lucide-react-native';
 import { useState } from 'react';
 import {
   Alert,
@@ -20,6 +20,8 @@ import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { Input } from '@/components/input';
 import { Checkbox } from '@/components/member/checkbox';
+import { KakaoLoginButton } from '@/components/member/kakao-login-button';
+import { KakaoTermsNotice } from '@/components/member/kakao-terms-notice';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 import { useKakaoLogin, useLogin } from '@/hooks/use-member';
 import { useRevealFocusedInput } from '@/hooks/use-reveal-focused-input';
@@ -127,31 +129,6 @@ export default function LoginScreen() {
                   회원가입이 완료되었습니다. 로그인해 주세요.
                 </AppText>
               ) : null}
-              <Button
-                size="lg"
-                variant="kakao"
-                title={
-                  kakaoLogin.isPending
-                    ? '카카오 로그인 중…'
-                    : '카카오로 시작하기'
-                }
-                disabled={isPending}
-                icon={
-                  <MessageCircle
-                    color={Colors.kakaoText}
-                    fill={Colors.kakaoText}
-                    size={20}
-                  />
-                }
-                onPress={handleKakaoLogin}
-              />
-
-              <View style={styles.divider}>
-                <View style={styles.dividerLine} />
-                <AppText style={styles.dividerText}>이메일로 로그인</AppText>
-                <View style={styles.dividerLine} />
-              </View>
-
               <View style={styles.credentials}>
                 <View style={styles.fields}>
                   <Input
@@ -207,6 +184,21 @@ export default function LoginScreen() {
                 disabled={isPending}
                 onPress={handleSubmit}
               />
+
+              <View style={styles.divider}>
+                <View style={styles.dividerLine} />
+                <AppText style={styles.dividerText}>또는</AppText>
+                <View style={styles.dividerLine} />
+              </View>
+
+              <View style={styles.kakao}>
+                <KakaoLoginButton
+                  isPending={kakaoLogin.isPending}
+                  disabled={isPending}
+                  onPress={handleKakaoLogin}
+                />
+                <KakaoTermsNotice />
+              </View>
             </View>
 
             <View style={styles.footer}>
@@ -298,6 +290,7 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
   },
   form: { gap: Spacing.lg },
+  kakao: { gap: Spacing.sm },
   divider: {
     flexDirection: 'row',
     alignItems: 'center',
