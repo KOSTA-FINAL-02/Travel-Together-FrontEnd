@@ -49,6 +49,7 @@ import {
   useToggleBookmark,
   useUpdateReview,
 } from '@/hooks/use-place';
+import { useRequireLogin } from '@/hooks/use-login-guard';
 import { useCreateVote } from '@/hooks/use-vote';
 import { useAuthStore } from '@/stores/auth-store';
 import { getSelection, useCourseAddStore } from '@/stores/course-add-store';
@@ -146,6 +147,8 @@ export default function PlaceScreen() {
   const storedPlace = places.find(item => item.place_id === Number(placeId));
   const place = mergePlace(storedPlace, fetchedPlace);
   const memberId = useAuthStore(state => state.memberId);
+  const isLoggedIn = useAuthStore(state => state.accessToken !== null);
+  const runWithLogin = useRequireLogin();
   const {
     data: reviews,
     isError: hasReviewsError,
@@ -378,7 +381,7 @@ export default function PlaceScreen() {
               {categoryId !== undefined && (
                 <Pressable
                   accessibilityRole="button"
-                  onPress={() => openReviewSheet(null)}
+                  onPress={() => runWithLogin(() => openReviewSheet(null))}
                 >
                   <View style={styles.writeButton}>
                     <AppText style={styles.writeLabel}>리뷰 쓰기</AppText>
@@ -428,7 +431,7 @@ export default function PlaceScreen() {
       </ScrollView>
 
       <SafeAreaView style={styles.footer} edges={['bottom']}>
-        {tripId !== undefined && (
+        {tripId !== undefined && isLoggedIn && (
           <View style={styles.footerRow}>
             <Pressable
               accessibilityRole="button"
