@@ -28,6 +28,17 @@ export default function MyScreen() {
     }
   }
 
+  function confirmLogout() {
+    Alert.alert('로그아웃', '로그아웃할까요?', [
+      { text: '취소', style: 'cancel' },
+      {
+        text: '로그아웃',
+        style: 'destructive',
+        onPress: () => void handleLogout(),
+      },
+    ]);
+  }
+
   // 로그인이 끊기면(재발급 실패 등) 이 화면이 보입니다. 로그아웃 상태에서 탭을 누르는 것은 탭 바에서 막습니다.
   if (!isLoggedIn) {
     return (
@@ -51,7 +62,7 @@ export default function MyScreen() {
         <MyPageContent
           memberId={memberId}
           nickname={nickname}
-          onLogout={() => void handleLogout()}
+          onLogout={confirmLogout}
         />
       ) : null}
     </SafeAreaView>
