@@ -246,9 +246,9 @@ export default function NewExpenseScreen() {
     });
   };
 
+  // 안내만 닫고 입력 화면에 남습니다.
   const handleCloseAccountNotice = () => {
     setIsNoticeDismissed(true);
-    moveToExpenses();
   };
 
   const handleConfirmAccountNotice = () => {
@@ -470,7 +470,8 @@ export default function NewExpenseScreen() {
           />
         </View>
       </KeyboardAvoidingView>
-      {needsAccount && !isNoticeDismissed && (
+      {/* 등록을 한 번이라도 시도한 뒤에는 안내가 결과를 덮지 않게 띄우지 않습니다. */}
+      {needsAccount && !isNoticeDismissed && createExpense.isIdle && (
         <AccountNoticeModal
           onClose={handleCloseAccountNotice}
           onConfirm={handleConfirmAccountNotice}
