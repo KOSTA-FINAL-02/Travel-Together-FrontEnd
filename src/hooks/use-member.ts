@@ -10,6 +10,7 @@ import {
   updateMember,
   updateMemberPassword,
 } from '@/api/member';
+import { registerPushToken } from '@/api/notification';
 import { useAuthStore } from '@/stores/auth-store';
 import type {
   LoginMemberRequest,
@@ -117,10 +118,12 @@ export function useUpdateMemberPassword() {
       const { memberId, updateTokens } = useAuthStore.getState();
       const tokens = await updateMemberPassword(body);
       if (memberId === null) return;
-      updateTokens(memberId, {
+      const isUpdated = updateTokens(memberId, {
         accessToken: tokens.access_token,
         refreshToken: tokens.refresh_token,
       });
+      // 서버가 이 회원의 푸시 토큰을 모두 지우므로, 이 기기만 다시 등록합니다.
+      if (isUpdated) void registerPushToken();
     },
   });
 }

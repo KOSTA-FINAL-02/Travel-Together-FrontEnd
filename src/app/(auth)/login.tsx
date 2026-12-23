@@ -41,7 +41,7 @@ export default function LoginScreen() {
   const email = typedEmail ?? savedEmail ?? '';
   const isEmailSaved = emailSavedChoice ?? savedEmail !== null;
   const [password, setPassword] = useState('');
-  const [isAutoLogin, setIsAutoLogin] = useState(false);
+  const [isAutoLogin, setIsAutoLogin] = useState(true);
   const [notice, setNotice] = useState('');
   const login = useLogin();
   const kakaoLogin = useKakaoLogin();

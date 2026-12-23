@@ -9,6 +9,7 @@ import type {
   JoinTripRequest,
   JoinTripResponse,
   UpdateAvailableDatesRequest,
+  UpdateChatNotificationRequest,
   UpdateTripRequest,
   UpdateTripResponse,
 } from '@/types/trip';
@@ -75,6 +76,17 @@ export function updateAvailableDates(
 ) {
   return request<null>(`/trips/${tripId}/available-dates`, {
     method: 'PUT',
+    body,
+  });
+}
+
+/** 이 여행방의 내 채팅 알림을 켜거나 끕니다. */
+export function updateChatNotification(
+  tripId: string,
+  body: UpdateChatNotificationRequest,
+) {
+  return request<null>(`/trips/${tripId}/chat-notification`, {
+    method: 'PATCH',
     body,
   });
 }

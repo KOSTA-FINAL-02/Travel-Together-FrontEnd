@@ -23,6 +23,7 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.kostatraveltogether",
+      "googleServicesFile": "./google-services.json",
       "permissions": [
         "android.permission.ACCESS_COARSE_LOCATION",
         "android.permission.ACCESS_FINE_LOCATION"
@@ -47,6 +48,14 @@
         "expo-location",
         {
           "locationWhenInUsePermission": "내 주변 지도를 보여주기 위해 현재 위치를 사용합니다."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/android-icon-monochrome.png",
+          "color": "#6BA8FF",
+          "defaultChannel": "default"
         }
       ],
       ["expo-build-properties", { "android": { "usesCleartextTraffic": true } }]
