@@ -42,6 +42,13 @@ export function formatDateLabel(value: string) {
   return `${date.getMonth() + 1}.${date.getDate()}(${WEEKDAYS[date.getDay()]})`;
 }
 
+/** 5.3(토) ~ 5.5(월) 형태의 구간. 당일이면 하루만 적습니다. */
+export function formatDateRange(start: string, end: string) {
+  return start === end
+    ? formatDateLabel(start)
+    : `${formatDateLabel(start)} ~ ${formatDateLabel(end)}`;
+}
+
 /**
  * 모든 구성원이 갈 수 있는 날의 교집합에서, duration 일 연속인 구간을 모두 찾습니다.
  * '전원'은 가능한 날짜 응답이 아니라 여행의 현재 구성원(tripMembers)입니다.

@@ -15,7 +15,7 @@ type MyProfileCardProps = {
   completedCount: number | null;
 };
 
-/** 마이페이지 맨 위의 내 프로필(닉네임 오른쪽 끝에 프로필 편집 버튼)과 여행 수 */
+/** 마이페이지 맨 위의 내 프로필(닉네임 오른쪽 끝에 회원정보 수정 버튼)과 여행 수 */
 export function MyProfileCard({
   memberId,
   nickname,
@@ -30,7 +30,7 @@ export function MyProfileCard({
           {nickname}
         </AppText>
         <Button
-          title="프로필 편집"
+          title="회원정보 수정"
           variant="outline"
           size="sm"
           onPress={() => router.push('/profile/edit')}
