@@ -88,6 +88,9 @@ export type Place = {
   place_detail: PlaceDetail | null;
 };
 
+/** 장소 데이터를 받아 온 곳. TOUR: 한국관광공사 TourAPI, VWORLD: 국토교통부 브이월드 */
+export type PlaceSource = 'TOUR' | 'VWORLD';
+
 /** 장소 검색 결과 한 줄. 북마크 여부·리뷰 같은 여행별 값은 없습니다. */
 export type PlaceSummary = {
   place_id: number;
@@ -105,7 +108,7 @@ export type PlaceSummary = {
   detail: string | null;
   image_url: string | null;
   thumbnail_url: string | null;
-  source: string;
+  source: PlaceSource;
   source_id: string;
 };
 

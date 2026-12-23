@@ -4,7 +4,6 @@ import { useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
-  Image,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -16,6 +15,8 @@ import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { DayPickerSheet } from '@/components/day-picker-sheet';
 import { CategoryTag } from '@/components/place/category-tag';
+import { PlacePhoto } from '@/components/place/place-photo';
+import { PlaceSourceCredit } from '@/components/place/place-source-credit';
 import {
   PlaceVoteSheet,
   type PlaceVoteInput,
@@ -372,14 +373,20 @@ export default function PlaceScreen() {
             {placeDetail?.overview != null && (
               <AppText style={styles.overview}>{placeDetail.overview}</AppText>
             )}
+            {fetchedPlace !== undefined && (
+              <PlaceSourceCredit
+                source={fetchedPlace.source}
+                hasPhoto={Boolean(fetchedPlace.image_url)}
+              />
+            )}
           </View>
 
           {/* 사진이 없으면(빈 문자열 포함) 영역을 아예 두지 않습니다. */}
           {place.image_url ? (
-            <Image
-              accessibilityLabel={`${place.place_name} 사진`}
-              source={{ uri: place.image_url }}
-              style={styles.photo}
+            <PlacePhoto
+              key={place.image_url}
+              uri={place.image_url}
+              placeName={place.place_name}
             />
           ) : null}
 
@@ -638,11 +645,6 @@ const styles = StyleSheet.create({
     fontSize: FontSize.sm,
     lineHeight: FontSize.sm * 1.5,
     color: Colors.black,
-  },
-  photo: {
-    aspectRatio: 16 / 9,
-    borderRadius: Radius.card,
-    backgroundColor: Colors.imagePlaceholder,
   },
   reviewHeader: {
     flexDirection: 'row',
