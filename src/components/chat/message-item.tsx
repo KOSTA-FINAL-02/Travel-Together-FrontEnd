@@ -1,12 +1,11 @@
-import { Image } from 'expo-image';
 import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { ChatBubble } from '@/components/chat-bubble';
-import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
+import { MemberAvatar } from '@/components/member-avatar';
+import { Colors, FontSize, Spacing } from '@/constants/theme';
 import type { ChatMessage } from '@/types/chat';
 
-const AVATAR = require('@/assets/images/home/member-avatar.png');
 const AVATAR_SIZE = 35;
 
 type MessageItemProps = {
@@ -35,9 +34,11 @@ export function MessageItem({
       {!isMine && (
         <View style={styles.avatarColumn}>
           {isFirst && (
-            <View style={styles.avatar}>
-              <Image source={AVATAR} style={styles.avatarImage} />
-            </View>
+            <MemberAvatar
+              memberId={message.member_id ?? 0}
+              nickname={message.nickname ?? ''}
+              size={AVATAR_SIZE}
+            />
           )}
         </View>
       )}
@@ -65,14 +66,6 @@ const styles = StyleSheet.create({
   groupStart: { marginTop: Spacing.md + Spacing.xs },
   grouped: { marginTop: Spacing.xs },
   avatarColumn: { width: AVATAR_SIZE },
-  avatar: {
-    width: AVATAR_SIZE,
-    height: AVATAR_SIZE,
-    borderRadius: Radius.pill,
-    overflow: 'hidden',
-    backgroundColor: Colors.surface,
-  },
-  avatarImage: { width: AVATAR_SIZE, height: AVATAR_SIZE },
   body: { flex: 1, alignItems: 'flex-start' },
   mineBody: { alignItems: 'flex-end' },
   name: { fontSize: FontSize.xs, lineHeight: 22, color: Colors.black },

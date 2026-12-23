@@ -1,12 +1,13 @@
 import { Square, SquareCheck } from 'lucide-react-native';
-import { Image } from 'expo-image';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { AmountInput } from '@/components/expense/amount-input';
-import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
+import { MemberAvatar } from '@/components/member-avatar';
+import { Colors, FontSize, Spacing } from '@/constants/theme';
 
 type ShareRowProps = {
+  memberId: number;
   nickname: string;
   amount: number;
   isChecked: boolean;
@@ -16,6 +17,7 @@ type ShareRowProps = {
 
 /** 정산 한 줄: 체크, 아바타, 이름, 부담 금액 */
 export function ShareRow({
+  memberId,
   nickname,
   amount,
   isChecked,
@@ -35,10 +37,7 @@ export function ShareRow({
       >
         <Icon color={Colors.main} size={20} />
       </Pressable>
-      <Image
-        source={require('@/assets/images/home/member-avatar.png')}
-        style={styles.avatar}
-      />
+      <MemberAvatar memberId={memberId} nickname={nickname} size={28} />
       <AppText style={styles.name}>{nickname}</AppText>
       <AmountInput
         variant="small"
@@ -53,7 +52,6 @@ export function ShareRow({
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
-  avatar: { width: 28, height: 28, borderRadius: Radius.pill },
   name: {
     flex: 1,
     fontSize: FontSize.title,

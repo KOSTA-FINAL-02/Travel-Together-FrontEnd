@@ -1,5 +1,4 @@
 import * as Clipboard from 'expo-clipboard';
-import { Image } from 'expo-image';
 import { Check } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -8,6 +7,7 @@ import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { formatWon } from '@/components/expense/format-won';
 import { sumItems } from '@/components/expense/sum-items';
+import { MemberAvatar } from '@/components/member-avatar';
 import { BANKS } from '@/constants/bank';
 import { Colors, FontSize, Radius, Shadow, Spacing } from '@/constants/theme';
 import type { Settlement } from '@/types/expense';
@@ -60,9 +60,10 @@ export function SettlementItem({
   return (
     <View style={styles.card}>
       <View style={styles.person}>
-        <Image
-          source={require('@/assets/images/home/member-avatar.png')}
-          style={styles.avatar}
+        <MemberAvatar
+          memberId={settlement.member_id}
+          nickname={nickname}
+          size={35}
         />
         <AppText style={styles.nickname}>{nickname}</AppText>
       </View>

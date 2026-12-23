@@ -3,7 +3,6 @@ import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { BookmarkPlaceItem } from '@/components/course/bookmark-place-item';
-import { PanelHeader } from '@/components/course/panel-header';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 import type { TripPlaceSummary } from '@/types/place';
 
@@ -29,13 +28,11 @@ type BookmarkPanelProps = {
   /** 줄의 [일정 추가]: 담을 일차를 고르는 창을 엽니다. */
   onAddPlace: (place: TripPlaceSummary) => void;
   onToggleBookmark: (placeId: number) => void;
-  /** 제목 줄의 [장소 추가] 버튼 */
-  onPressAddPlace: () => void;
 };
 
 /**
- * 코스 탭에서 북마크 칩을 골랐을 때의 아래 패널.
- * 제목 줄은 고정되고, 그 아래 북마크한 장소 목록만 스크롤됩니다.
+ * 코스 탭에서 북마크 칩을 골랐을 때 시트 안에 보이는 북마크 목록.
+ * 제목 줄은 시트를 끄는 자리라 화면(course.tsx)이 시트에 따로 넘깁니다.
  */
 export function BookmarkPanel({
   rows,
@@ -47,13 +44,9 @@ export function BookmarkPanel({
   onPressPlace,
   onAddPlace,
   onToggleBookmark,
-  onPressAddPlace,
 }: BookmarkPanelProps) {
   return (
     <View style={styles.panel}>
-      <PanelHeader title="북마크">
-        <Button title="장소 추가" size="sm" onPress={onPressAddPlace} />
-      </PanelHeader>
       <FlatList
         style={styles.list}
         data={rows}

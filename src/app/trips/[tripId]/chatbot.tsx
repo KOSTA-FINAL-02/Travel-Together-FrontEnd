@@ -20,6 +20,7 @@ import { AssistantMessage } from '@/components/assistant/assistant-message';
 import { CoursePlanCard } from '@/components/assistant/course-plan-card';
 import { QuestionInput } from '@/components/assistant/question-input';
 import { Button } from '@/components/button';
+import { ASSISTANT_TITLE } from '@/constants/assistant';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 import { clearAssistantCache, useAssistantChat } from '@/hooks/use-assistant';
 import { useTripAccess } from '@/hooks/use-trip';
@@ -148,6 +149,9 @@ function AssistantChat({ tripId }: AssistantChatProps) {
         ) : messages.length === 0 ? (
           <View style={styles.empty}>
             {hasHistoryError && renderHistoryError()}
+            <AppText style={styles.guide}>
+              안녕하세요, {ASSISTANT_TITLE}예요.
+            </AppText>
             <AppText style={styles.guide}>
               여행 코스나 가고 싶은 곳을 물어보세요.
             </AppText>

@@ -7,6 +7,7 @@ import { StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { queryClient } from '@/api/query-client';
+import { ASSISTANT_TITLE } from '@/constants/assistant';
 import { Colors, FontFamily } from '@/constants/theme';
 import { useAppStateFocus } from '@/hooks/use-app-state-focus';
 import { usePushNotification } from '@/hooks/use-push-notification';
@@ -93,7 +94,7 @@ export default function RootLayout() {
               />
               <Stack.Screen
                 name="trips/[tripId]/chatbot"
-                options={{ title: 'AI 비서' }}
+                options={{ title: ASSISTANT_TITLE }}
               />
               <Stack.Screen
                 name="trips/[tripId]/course/add"

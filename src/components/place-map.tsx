@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 
@@ -21,11 +21,11 @@ const MapWebView = WebView<object>;
 const MAP_EDGE_PADDING = 40;
 /** 고른 장소가 없을 때의 기본값 */
 const NO_SELECTED_IDS: string[] = [];
-/** 마커가 없을 때의 기본값. 매번 새 배열을 만들면 지도를 다시 그리게 됩니다. */
+/** 마커가 없을 때의 기본값 */
 const NO_PLACES: MapPlace[] = [];
 const NO_ROUTE_PLACES: RoutePlace[] = [];
 
-/** 내 위치(위도·경도) */
+/** 지도 위의 한 위치(위도·경도) */
 export type MapLocation = {
   latitude: number;
   longitude: number;
@@ -36,6 +36,8 @@ export type MapFocus = {
   id: string;
   /** 마커가 지도 가운데보다 위에 오게 할 거리(px). 아래를 덮는 요소가 있을 때 씁니다. */
   offsetY: number;
+  /** true 면 지금 확대 단계를 그대로 두고 옮기기만 합니다. 기본은 멀리서 보고 있으면 확대합니다. */
+  isZoomKept?: boolean;
 };
 
 /** 지도에 그릴 장소 하나(일반 마커) */
@@ -73,12 +75,25 @@ type PlaceMapProps = {
   /** false 면 장소가 바뀌어도 지도 위치와 확대를 그대로 둡니다. 기본은 모두 보이게 맞춥니다. */
   fitToPlaces?: boolean;
   /**
+   * 주면 그린 마커 대신 이 위치들이 모두 보이게 맞춥니다. (예: 검색 결과를 그리되 담긴 장소에 맞추기)
+   * 빈 배열이면 지도를 그대로 두고, 위치가 생겼을 때 맞춥니다.
+   */
+  fitPlaces?: MapLocation[];
+  /**
    * 주면 이 값이 바뀐 뒤 처음 마커를 그릴 때만 지도를 맞춥니다.
    * 같은 값인 동안 장소가 더해지면(다음 쪽) 지도를 그대로 둡니다.
    */
   fitKey?: string;
-  /** 지도 아래쪽을 바텀시트 같은 요소가 덮을 때, 그 높이만큼 띄웁니다. */
+  /**
+   * 지도 아래쪽을 바텀시트 같은 요소가 덮을 때, 그 높이만큼 띄웁니다.
+   * topInset·bottomInset 은 장소에 맞추는 순간에만 쓰고, 값만 바뀌면(시트를 접고 펼 때) 다시 맞추지 않습니다.
+   */
   bottomInset?: number;
+  /**
+   * 지도 아래쪽을 덮는 요소의 높이. 네이버 로고가 가려지지 않게 그만큼 띄우고,
+   * 값이 바뀌면(시트를 접고 펼 때) 보이는 지도의 한가운데에 있던 곳을 새로 보이는 지도의 한가운데로 옮깁니다.
+   */
+  coveredBottom?: number;
   /** 있으면 내 위치를 파란 점으로 그립니다. 마커가 없으면 처음 한 번 그 위치로 엽니다. */
   myLocation?: MapLocation | null;
   /** 값이 바뀔 때마다 지도를 내 위치로 옮깁니다. (내 위치 버튼) */
@@ -100,8 +115,10 @@ export function PlaceMap({
   routePlaces = NO_ROUTE_PLACES,
   topInset = MAP_EDGE_PADDING,
   fitToPlaces = true,
+  fitPlaces,
   fitKey,
   bottomInset = MAP_EDGE_PADDING,
+  coveredBottom = 0,
   myLocation = null,
   recenterKey = 0,
   focus = null,
@@ -109,42 +126,63 @@ export function PlaceMap({
   onMarkerPress,
 }: PlaceMapProps) {
   // 배열은 그릴 때마다 새로 만들어지므로, 내용이 바뀔 때만 지도에 알리도록 글자로 비교합니다.
+  // (배열 그대로 비교하면 시트를 접거나 카드를 누르기만 해도 지도를 다시 맞춰, 옮겨 둔 위치를 잃습니다)
   const selectedIdsJson = JSON.stringify(selectedIds);
+  const placesJson = JSON.stringify(places.map(pickMarkerFields));
+  const routePlacesJson = JSON.stringify(routePlaces.map(pickMarkerFields));
+  const fitPointsJson = JSON.stringify(
+    fitPlaces?.map(({ latitude, longitude }) => ({ latitude, longitude })),
+  );
   const webViewRef = useRef<WebView<object>>(null);
-  // 마지막으로 지도를 맞춘 fitKey
-  const fittedKeyRef = useRef<string | null>(null);
+  // 마지막으로 본 fitKey 와, 그 값으로 지도를 맞췄는지
+  const fitStateRef = useRef<{ key: string | undefined; isFitted: boolean }>({
+    key: undefined,
+    isFitted: false,
+  });
   const [isReady, setIsReady] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  // 지도가 준비됐거나 places가 바뀌면 지도에 다시 그리라고 명령합니다. (RN → 지도)
-  useEffect(() => {
-    if (!isReady) return;
-    const shouldFit =
-      fitToPlaces && (fitKey === undefined || fittedKeyRef.current !== fitKey);
-    // 그릴 장소가 없을 때는 맞춘 것으로 치지 않아, 장소를 받은 뒤에 맞춥니다.
-    if (shouldFit && fitKey !== undefined) {
-      if (places.length + routePlaces.length > 0) fittedKeyRef.current = fitKey;
+  // 덮인 높이(topInset·bottomInset)는 그리는 순간의 값을 읽기만 합니다. 시트를 접고 펼 때 다시 그리지 않습니다.
+  const drawPlaces = useEffectEvent(() => {
+    // 맞출 곳이 없는 값(결과 없는 검색)으로 바뀌어도 기록해, 전의 값으로 돌아오면 다시 맞춥니다.
+    if (fitStateRef.current.key !== fitKey) {
+      fitStateRef.current = { key: fitKey, isFitted: false };
     }
-    const options = {
-      fit: shouldFit,
-      padding: {
-        top: topInset,
-        right: MAP_EDGE_PADDING,
-        bottom: bottomInset,
-        left: MAP_EDGE_PADDING,
-      },
+    const shouldFit =
+      fitToPlaces && (fitKey === undefined || !fitStateRef.current.isFitted);
+    // 맞출 곳이 없을 때는 맞춘 것으로 치지 않아, 장소를 받은 뒤에 맞춥니다.
+    const fitCount = fitPlaces?.length ?? places.length + routePlaces.length;
+    if (shouldFit && fitCount > 0) fitStateRef.current.isFitted = true;
+    const padding = {
+      top: topInset,
+      right: MAP_EDGE_PADDING,
+      bottom: bottomInset,
+      left: MAP_EDGE_PADDING,
     };
     webViewRef.current?.injectJavaScript(
-      `window.drawPlaces(${JSON.stringify(places.map(pickMarkerFields))}, ${JSON.stringify(routePlaces.map(pickMarkerFields))}, ${JSON.stringify(options)}); true;`,
+      `window.drawPlaces(${placesJson}, ${routePlacesJson}, { fit: ${shouldFit}, fitPoints: ${fitPointsJson}, padding: ${JSON.stringify(padding)} }); true;`,
     );
+  });
+
+  // 아래쪽을 덮는 높이가 바뀌면(시트를 접고 펼 때) 로고를 옮기고 보던 곳을 가운데에 둡니다.
+  // 장소도 함께 바뀌면 장소에 맞추는 것이 마지막이 되도록, 아래의 다시 그리기보다 먼저 둡니다.
+  useEffect(() => {
+    if (!isReady) return;
+    webViewRef.current?.injectJavaScript(
+      `window.setCoveredBottom(${coveredBottom}); true;`,
+    );
+  }, [isReady, coveredBottom]);
+
+  // 지도가 준비됐거나 장소의 내용이 바뀌면 지도에 다시 그리라고 명령합니다. (RN → 지도)
+  useEffect(() => {
+    if (isReady) drawPlaces();
   }, [
     isReady,
-    places,
-    routePlaces,
+    placesJson,
+    routePlacesJson,
     fitToPlaces,
+    fitPointsJson,
     fitKey,
-    topInset,
-    bottomInset,
   ]);
 
   // 내 위치가 바뀌면 점만 옮깁니다.
@@ -169,7 +207,7 @@ export function PlaceMap({
   useEffect(() => {
     if (!isReady || focus === null) return;
     webViewRef.current?.injectJavaScript(
-      `window.focusPlace(${JSON.stringify(focus.id)}, ${focus.offsetY}); true;`,
+      `window.focusPlace(${JSON.stringify(focus.id)}, ${focus.offsetY}, ${focus.isZoomKept === true}); true;`,
     );
   }, [isReady, focus]);
 

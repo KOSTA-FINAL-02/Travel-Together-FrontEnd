@@ -1,14 +1,12 @@
-import { Image } from 'expo-image';
 import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
+import { AssistantAvatar } from '@/components/assistant-avatar';
 import { RecommendedPlaces } from '@/components/assistant/recommended-places';
 import { ChatBubble } from '@/components/chat-bubble';
-import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
+import { ASSISTANT_NAME } from '@/constants/assistant';
+import { Colors, FontSize, Spacing } from '@/constants/theme';
 import type { AssistantMessage as Message } from '@/types/assistant';
-
-const AVATAR = require('@/assets/images/home/member-avatar.png');
-const AVATAR_SIZE = 35;
 
 type AssistantMessageProps = {
   message: Message;
@@ -22,13 +20,9 @@ export function AssistantMessage({ message, tripId }: AssistantMessageProps) {
 
   return (
     <View style={styles.row}>
-      {!isMine && (
-        <View style={styles.avatar}>
-          <Image source={AVATAR} style={styles.avatarImage} />
-        </View>
-      )}
+      {!isMine && <AssistantAvatar />}
       <View style={[styles.body, isMine && styles.mineBody]}>
-        {!isMine && <AppText style={styles.name}>챗봇</AppText>}
+        {!isMine && <AppText style={styles.name}>{ASSISTANT_NAME}</AppText>}
         <View style={styles.content}>
           {isMine && time}
           <ChatBubble
@@ -53,14 +47,6 @@ const styles = StyleSheet.create({
     gap: Spacing.xs + 2,
     marginTop: Spacing.md + Spacing.xs,
   },
-  avatar: {
-    width: AVATAR_SIZE,
-    height: AVATAR_SIZE,
-    borderRadius: Radius.pill,
-    overflow: 'hidden',
-    backgroundColor: Colors.surface,
-  },
-  avatarImage: { width: AVATAR_SIZE, height: AVATAR_SIZE },
   body: { flex: 1, alignItems: 'flex-start' },
   mineBody: { alignItems: 'flex-end' },
   name: { fontSize: FontSize.xs, lineHeight: 22, color: Colors.black },

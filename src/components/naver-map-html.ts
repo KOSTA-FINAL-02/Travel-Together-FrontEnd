@@ -4,8 +4,8 @@ import { Colors, FontSize } from '@/constants/theme';
 const MARKER_SIZE = 28;
 /** 번호 없는 일반 마커의 지름(px). 테두리 2px 포함 */
 const PIN_SIZE = 18;
-/** 장소가 하나일 때 지도를 여는 확대 정도 (fitBounds 의 maxZoom 과 같습니다) */
-const SINGLE_PLACE_ZOOM = 16;
+/** 장소에 맞출 때 가장 가깝게 확대하는 단계. 장소가 하나이거나 서로 가까우면 이 단계로 엽니다. */
+const MAX_FIT_ZOOM = 16;
 /** 내 위치 점의 지름(px). 테두리 3px 포함 */
 const MY_LOCATION_SIZE = 18;
 /** 내 위치로 옮길 때의 지도 확대 단계 */
@@ -20,12 +20,15 @@ const FOCUS_MIN_ZOOM = 16;
  * - RN → 지도: injectJavaScript 로 `window.drawPlaces(places, routePlaces, options)` 를 호출합니다.
  *   routePlaces 는 번호 마커와 순서대로 잇는 경로 선으로, places 는 잇지 않는 일반 마커로 그립니다.
  *   options.fit 이 false 면 장소를 모두 보이게 맞추지 않고 지도 위치·확대를 그대로 둡니다.
+ *   options.fitPoints 가 있으면 그린 마커 대신 그 위치들에 맞춥니다. (빈 배열이면 그대로 둡니다)
  *   options.padding 은 장소를 모두 보이게 맞출 때 가장자리에서 띄우는 거리입니다.
  * - RN → 지도: `window.selectPlaces(placeId 배열)` 로 고른 마커들만 노란색으로 바꿉니다.
  *   다시 그리지 않으므로 지도 위치는 그대로입니다. 고른 값은 기억해 두고 다시 그릴 때도 씁니다.
  * - RN → 지도: `window.setMyLocation(위도, 경도)` 로 내 위치 점을 그립니다. 마커가 없을 때 처음 한 번은 그 위치로 옮깁니다.
  *   `window.recenter()` 는 내 위치로, `window.focusPlace(placeId, offsetY)` 는 그 장소 마커로 지도를 옮깁니다.
  *   마커는 화면 가운데보다 offsetY(px)만큼 위에 옵니다. (아래를 시트가 덮을 때)
+ * - RN → 지도: `window.setCoveredBottom(px)` 로 지도 아래쪽이 시트에 덮인 높이를 알립니다. 네이버 로고를 그만큼 띄우고,
+ *   높이가 바뀌면 보이는 지도의 한가운데에 있던 곳이 새로 보이는 지도의 한가운데로 오게 옮깁니다. (확대는 그대로)
  * - 지도 → RN: `window.ReactNativeWebView.postMessage(JSON 문자열)` 로 알립니다.
  *   { type: 'READY' } | { type: 'MARKER_PRESS', placeId } | { type: 'ERROR', message }
  */
@@ -132,9 +135,43 @@ export function createNaverMapHtml(clientId: string): string {
     map = new naver.maps.Map('map', {
       center: new naver.maps.LatLng(37.5665, 126.978),
       zoom: 13,
+      // 축척 막대와 저작권 글자는 끄고, 끌 수 없는 네이버 로고만 왼쪽 아래에 둡니다.
+      scaleControl: false,
+      mapDataControl: false,
+      logoControlOptions: { position: naver.maps.Position.BOTTOM_LEFT },
+    });
+    naver.maps.Event.once(map, 'init', function () {
+      logoAnchor = document.createElement('div');
+      map.controls[naver.maps.Position.BOTTOM_LEFT].push(logoAnchor);
+      applyLogoBottom();
     });
     send({ type: 'READY' });
   }
+
+  // 로고와 같은 모서리에 넣은 빈 요소. 네이버에는 로고를 띄우는 옵션이 없어,
+  // 이 요소로 모서리 칸(로고를 담은 요소)을 찾아 칸을 통째로 올립니다.
+  var logoAnchor = null;
+  // 지도 아래쪽이 덮인 높이. 처음 값을 받기 전에는 null 입니다.
+  var coveredBottom = null;
+
+  function applyLogoBottom() {
+    var corner = logoAnchor;
+    while (corner && getComputedStyle(corner).position !== 'absolute') {
+      corner = corner.parentElement;
+    }
+    // 지도 자체를 옮기지 않게, 지도 안쪽의 칸일 때만 올립니다.
+    if (!corner || corner.contains(document.getElementById('map'))) return;
+    corner.style.bottom = (coveredBottom || 0) + 'px';
+  }
+
+  // RN 이 injectJavaScript 로 호출합니다. 지도가 아직 준비 중이면 값만 기억했다가 준비된 뒤 적용합니다.
+  window.setCoveredBottom = function (bottom) {
+    var change = coveredBottom === null ? 0 : bottom - coveredBottom;
+    coveredBottom = bottom;
+    applyLogoBottom();
+    // 덮인 높이가 바뀐 만큼의 절반이 보이는 지도의 한가운데가 움직인 거리입니다.
+    if (map && change !== 0) map.panBy(new naver.maps.Point(0, change / 2));
+  };
 
   // RN 이 injectJavaScript 로 호출합니다. 이전 마커와 선을 지우고 다시 그립니다.
   window.drawPlaces = function (places, routePlaces, options) {
@@ -169,8 +206,6 @@ export function createNaverMapHtml(clientId: string): string {
     var pinPath = places.map(function (place) {
       return addMarker(place, false);
     });
-    var path = routePath.concat(pinPath);
-    if (path.length === 0) return;
 
     // 경로 층만 순서대로 잇는 선(직선). 일반 마커는 잇지 않습니다.
     if (routePath.length > 1) {
@@ -183,32 +218,58 @@ export function createNaverMapHtml(clientId: string): string {
       });
     }
 
-    // 지도 위치를 그대로 두라고 했으면 맞추지 않습니다.
-    if (!options.fit) return;
+    // 맞출 위치를 따로 받았으면 그 위치들에, 아니면 그린 마커 모두에 맞춥니다.
+    var path = options.fitPoints
+      ? options.fitPoints.map(function (point) {
+          return new naver.maps.LatLng(point.latitude, point.longitude);
+        })
+      : routePath.concat(pinPath);
+    // 지도 위치를 그대로 두라고 했거나 맞출 곳이 없으면 움직이지 않습니다.
+    if (!options.fit || path.length === 0) return;
 
-    // 장소가 하나면 영역이 점이라 fitBounds 가 지도를 옮기지 못합니다. 그 위치를 가운데로 엽니다.
-    if (path.length === 1) {
-      map.setCenter(path[0]);
-      map.setZoom(${SINGLE_PLACE_ZOOM});
-      // 위·아래를 다른 요소가 덮고 있으면 남은 영역의 가운데로 옮깁니다.
-      map.panBy(
-        new naver.maps.Point(
-          (options.padding.right - options.padding.left) / 2,
-          (options.padding.bottom - options.padding.top) / 2
-        )
-      );
-      return;
+    fitTo(path, options.padding);
+  };
+
+  // 위치들이 모두 보이는 가장 가까운 확대 단계를 고르고, 그 가운데를 padding 을 뺀 영역의 가운데에 둡니다.
+  // (네이버의 fitBounds 는 여백을 확대 단계가 바뀌기 전의 거리로 계산해, 시트처럼 큰 여백을 주면
+  // 덜 띄워져 마커가 시트 뒤로 내려갑니다)
+  function fitTo(path, padding) {
+    var projection = map.getProjection();
+    var points = path.map(function (position) {
+      return projection.fromCoordToOffset(position);
+    });
+    var xs = points.map(function (point) { return point.x; });
+    var ys = points.map(function (point) { return point.y; });
+    var left = Math.min.apply(null, xs);
+    var right = Math.max.apply(null, xs);
+    var top = Math.min.apply(null, ys);
+    var bottom = Math.max.apply(null, ys);
+
+    var size = map.getSize();
+    var visibleWidth = size.width - padding.left - padding.right;
+    var visibleHeight = size.height - padding.top - padding.bottom;
+    // 한 단계 확대할 때마다 거리가 두 배가 됩니다. 장소가 하나면 거리가 0이라 가장 가까운 단계가 됩니다.
+    var zoom = ${MAX_FIT_ZOOM};
+    var scale = Math.pow(2, zoom - map.getZoom());
+    while (
+      zoom > map.getMinZoom() &&
+      ((right - left) * scale > visibleWidth ||
+        (bottom - top) * scale > visibleHeight)
+    ) {
+      zoom -= 1;
+      scale /= 2;
     }
 
-    // 모든 장소가 보이게 맞춥니다. 장소가 하나일 때 너무 확대되지 않게 maxZoom 을 둡니다.
-    map.fitBounds(path, {
-      top: options.padding.top,
-      right: options.padding.right,
-      bottom: options.padding.bottom,
-      left: options.padding.left,
-      maxZoom: 16,
-    });
-  };
+    map.setCenter(
+      projection.fromOffsetToCoord(
+        new naver.maps.Point(
+          (left + right) / 2 + (padding.right - padding.left) / 2 / scale,
+          (top + bottom) / 2 + (padding.bottom - padding.top) / 2 / scale
+        )
+      )
+    );
+    map.setZoom(zoom);
+  }
 
   var myMarker = null;
   var myPosition = null;
@@ -246,15 +307,15 @@ export function createNaverMapHtml(clientId: string): string {
     map.setZoom(${MY_LOCATION_ZOOM});
   };
 
-  window.focusPlace = function (placeId, offsetY) {
+  window.focusPlace = function (placeId, offsetY, isZoomKept) {
     if (!map) return;
     var item = markers.find(function (entry) {
       return entry.place.id === placeId;
     });
     if (!item) return;
     var position = item.marker.getPosition();
-    if (map.getZoom() >= ${FOCUS_MIN_ZOOM}) {
-      // 이미 가까우면 확대 없이 옮기기만 합니다. 같은 마커를 또 눌러도 움직이지 않습니다.
+    if (isZoomKept || map.getZoom() >= ${FOCUS_MIN_ZOOM}) {
+      // 확대를 그대로 두라고 했거나 이미 가까우면 확대 없이 옮기기만 합니다. 같은 마커를 또 눌러도 움직이지 않습니다.
       var projection = map.getProjection();
       var point = projection.fromCoordToOffset(position);
       point.y += offsetY;

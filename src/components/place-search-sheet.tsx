@@ -5,6 +5,8 @@ import { Colors, Radius, Shadow, Spacing } from '@/constants/theme';
 
 /** 접었을 때 보이는 높이 (손잡이 + 제목 줄) */
 export const PEEK_HEIGHT = 64;
+/** 접었을 때 제목 줄 아래의 한 줄(예: "추가된 장소가 없어요.")까지 보이는 높이 */
+export const PEEK_HEIGHT_WITH_LINE = PEEK_HEIGHT + 40;
 /** 이 속도(px/ms)보다 빠르게 밀면 거리와 상관없이 그 방향으로 갑니다. */
 const FLING_VELOCITY = 0.5;
 /** 손가락이 이만큼 움직여야 끌기로 봅니다. 탭과 구분합니다. */
@@ -13,9 +15,13 @@ const DRAG_THRESHOLD = 4;
 /** 끌기 중에 필요한 최신 값(현재 위치, 접힌 위치, 알림 함수)을 들고 있습니다. */
 class SheetTracker {
   collapsedOffset = 0;
-  private y = 0;
+  private y: number;
   private startY = 0;
   private onExpandedChange: (isExpanded: boolean) => void = () => {};
+
+  constructor(y: number) {
+    this.y = y;
+  }
 
   update(
     collapsedOffset: number,
@@ -54,6 +60,9 @@ type PlaceSearchSheetProps = {
   expandedHeight: number;
   /** 아래쪽을 하단 탭 바 같은 것이 가리는 높이. 접어도 그만큼은 더 올라와 있습니다. */
   bottomInset: number;
+  /** 접었을 때 보이는 높이 (아래 가림 영역 제외). 기본은 제목 줄까지입니다. */
+  peekHeight?: number;
+  /** 처음 그릴 때 false 면 접힌 채로 나타납니다. */
   isExpanded: boolean;
   onExpandedChange: (isExpanded: boolean) => void;
   /** 손잡이 아래의 제목 줄. 이 줄을 끌어서 올리고 내립니다. */
@@ -63,22 +72,24 @@ type PlaceSearchSheetProps = {
 };
 
 /**
- * 지도 위에 올라오는 바텀시트. 제목 줄을 아래로 끌면 접히고(제목 줄만 보임),
+ * 지도 위에 올라오는 바텀시트(지도 탭의 검색 결과, 일정 추가의 장소 목록, 코스 탭의 일정). 제목 줄을 아래로 끌면 접히고(제목 줄만 보임),
  * 위로 끌면 펼쳐집니다. 놓은 위치와 속도로 가까운 쪽에 붙습니다.
  */
 export function PlaceSearchSheet({
   expandedHeight,
   bottomInset,
+  peekHeight = PEEK_HEIGHT,
   isExpanded,
   onExpandedChange,
   header,
   children,
 }: PlaceSearchSheetProps) {
-  const collapsedOffset = expandedHeight - PEEK_HEIGHT - bottomInset;
-  // 0 이면 펼침, collapsedOffset 이면 접힘
-  const [translateY] = useState(() => new Animated.Value(0));
+  const collapsedOffset = expandedHeight - peekHeight - bottomInset;
+  // 0 이면 펼침, collapsedOffset 이면 접힘. 접힌 채로 시작하면 내려가는 모습 없이 처음부터 그 위치에 그립니다.
+  const [initialY] = useState(isExpanded ? 0 : collapsedOffset);
+  const [translateY] = useState(() => new Animated.Value(initialY));
   // 끌기 처리기는 한 번만 만들므로, 바뀌는 값은 이 객체에 넣어 최신을 읽습니다.
-  const [tracker] = useState(() => new SheetTracker());
+  const [tracker] = useState(() => new SheetTracker(initialY));
 
   useEffect(() => {
     tracker.update(collapsedOffset, onExpandedChange);
