@@ -201,7 +201,13 @@ export default function LoginScreen() {
 
           <View style={styles.footer}>
             <AppText style={styles.footerText}>처음이신가요?</AppText>
-            <Link href="/signup">
+            {/* 로그인 요청 중에 가입 화면이 위에 쌓이면, 완료 뒤 그 화면만 닫힙니다. */}
+            <Link
+              href="/signup"
+              onPress={event => {
+                if (isPending) event.preventDefault();
+              }}
+            >
               <AppText style={styles.footerLink}>이메일로 가입하기</AppText>
             </Link>
           </View>
