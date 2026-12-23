@@ -17,8 +17,10 @@ export default function MyScreen() {
   const logout = useLogout();
 
   async function handleLogout() {
-    const isErased = await logout();
-    if (!isErased) {
+    const erasing = logout();
+    // 비어 있는 마이페이지가 남지 않게, 기기의 기록을 지우는 것을 기다리지 않고 홈으로 갑니다.
+    router.navigate('/');
+    if (!(await erasing)) {
       Alert.alert(
         '로그아웃했어요',
         '기기에 저장된 로그인 정보를 지우지 못했어요. 앱을 다시 열면 로그인이 유지될 수 있어요.',
@@ -26,7 +28,7 @@ export default function MyScreen() {
     }
   }
 
-  // 로그아웃하면 이 화면에 남습니다. 로그아웃 상태에서 탭을 누르는 것은 탭 바에서 막습니다.
+  // 로그인이 끊기면(재발급 실패 등) 이 화면이 보입니다. 로그아웃 상태에서 탭을 누르는 것은 탭 바에서 막습니다.
   if (!isLoggedIn) {
     return (
       <SafeAreaView style={styles.safeArea} edges={['top']}>
