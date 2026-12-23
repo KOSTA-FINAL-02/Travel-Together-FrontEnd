@@ -15,6 +15,8 @@ type DateCandidateSheetProps = DateCandidates & {
   duration: number;
   /** 이미 정한 여행 날짜. 정하지 않았으면 null */
   confirmedStart: string | null;
+  /** 저장 중에 창을 닫았다 다시 열었을 때, 저장 중인 구간의 시작일. 저장 중이 아니면 null */
+  submittingStart: string | null;
   /** 구성원 날짜나 여행 정보가 옛 값일 수 있으면 true. 이때는 여행 날짜를 정하지 않습니다. */
   isOutdated: boolean;
   isPending: boolean;
@@ -29,15 +31,17 @@ export function DateCandidateSheet({
   candidates,
   duration,
   confirmedStart,
+  submittingStart,
   isOutdated,
   isPending,
   errorMessage,
   onSubmit,
   onClose,
 }: DateCandidateSheetProps) {
-  // 방장이 이 창에서 직접 고른 시작일. 확정일로 초기화하면 안 됩니다.
+  // 방장이 직접 고른 시작일. 저장 중에 다시 열었으면 그때 고른 값에서 이어 갑니다.
+  // 확정일로 초기화하면 안 됩니다.
   // 창을 연 사이 다른 기기에서 확정일이 바뀌면, 고르지도 않은 옛 확정일을 보내 되돌리게 됩니다.
-  const [pickedStart, setPickedStart] = useState<string | null>(null);
+  const [pickedStart, setPickedStart] = useState(submittingStart);
   // 표시용. 아직 고르지 않았으면 지금의 확정일을 고른 것처럼 보여 줍니다.
   const highlightedStart = pickedStart ?? confirmedStart;
   // 창을 연 사이 후보에서 빠진 구간은 고른 것으로 보지 않습니다.

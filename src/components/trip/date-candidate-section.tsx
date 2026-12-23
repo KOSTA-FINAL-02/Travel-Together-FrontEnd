@@ -45,7 +45,7 @@ export function DateCandidateSection({
 }: DateCandidateSectionProps) {
   const [isSheetOpen, setIsSheetOpen] = useState(false);
   // 창을 닫아도 저장 중 상태와 실패 안내가 남도록 창이 아니라 여기에 둡니다.
-  const { mutate, isPending, error, reset } = useUpdateTrip(tripId);
+  const { mutate, isPending, variables, error, reset } = useUpdateTrip(tripId);
   const { pendingNicknames, candidates } = getDateCandidates(
     tripMembers,
     availableDates,
@@ -102,6 +102,7 @@ export function DateCandidateSection({
           candidates={candidates}
           duration={duration}
           confirmedStart={confirmedStart}
+          submittingStart={isPending ? (variables.start_date ?? null) : null}
           isOutdated={isOutdated}
           isPending={isPending}
           errorMessage={error?.message ?? null}
