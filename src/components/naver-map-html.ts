@@ -307,15 +307,15 @@ export function createNaverMapHtml(clientId: string): string {
     map.setZoom(${MY_LOCATION_ZOOM});
   };
 
-  window.focusPlace = function (placeId, offsetY) {
+  window.focusPlace = function (placeId, offsetY, isZoomKept) {
     if (!map) return;
     var item = markers.find(function (entry) {
       return entry.place.id === placeId;
     });
     if (!item) return;
     var position = item.marker.getPosition();
-    if (map.getZoom() >= ${FOCUS_MIN_ZOOM}) {
-      // 이미 가까우면 확대 없이 옮기기만 합니다. 같은 마커를 또 눌러도 움직이지 않습니다.
+    if (isZoomKept || map.getZoom() >= ${FOCUS_MIN_ZOOM}) {
+      // 확대를 그대로 두라고 했거나 이미 가까우면 확대 없이 옮기기만 합니다. 같은 마커를 또 눌러도 움직이지 않습니다.
       var projection = map.getProjection();
       var point = projection.fromCoordToOffset(position);
       point.y += offsetY;

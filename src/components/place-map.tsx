@@ -36,6 +36,8 @@ export type MapFocus = {
   id: string;
   /** 마커가 지도 가운데보다 위에 오게 할 거리(px). 아래를 덮는 요소가 있을 때 씁니다. */
   offsetY: number;
+  /** true 면 지금 확대 단계를 그대로 두고 옮기기만 합니다. 기본은 멀리서 보고 있으면 확대합니다. */
+  isZoomKept?: boolean;
 };
 
 /** 지도에 그릴 장소 하나(일반 마커) */
@@ -205,7 +207,7 @@ export function PlaceMap({
   useEffect(() => {
     if (!isReady || focus === null) return;
     webViewRef.current?.injectJavaScript(
-      `window.focusPlace(${JSON.stringify(focus.id)}, ${focus.offsetY}); true;`,
+      `window.focusPlace(${JSON.stringify(focus.id)}, ${focus.offsetY}, ${focus.isZoomKept === true}); true;`,
     );
   }, [isReady, focus]);
 
