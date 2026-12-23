@@ -50,7 +50,11 @@ export default function NewExpenseScreen() {
   const hasFreshMembers = tripQuery.dataUpdatedAt >= mountedAt;
   const createExpense = useCreateExpense(id);
   const { data: member } = useMember();
-  const [isAccountNoticeOpen, setIsAccountNoticeOpen] = useState(false);
+  // 은행 코드나 계좌번호 중 하나라도 비어 있으면 계좌 미등록으로 봅니다.
+  const needsAccount =
+    member !== undefined &&
+    (!member.bank_code?.trim() || !member.account_num?.trim());
+  const [isNoticeDismissed, setIsNoticeDismissed] = useState(false);
   const headerHeight = useHeaderHeight();
   // 버튼이 비활성화되기 전의 연타와, 성공한 뒤 화면이 닫히는 동안의 누름을 막습니다.
   const isSubmitLockedRef = useRef(false);
@@ -243,13 +247,13 @@ export default function NewExpenseScreen() {
   };
 
   const handleCloseAccountNotice = () => {
-    setIsAccountNoticeOpen(false);
+    setIsNoticeDismissed(true);
     moveToExpenses();
   };
 
   const handleConfirmAccountNotice = () => {
-    setIsAccountNoticeOpen(false);
-    // 계좌 등록 화면에서 돌아올 때 이미 등록 완료된 폼이 다시 보이지 않게 교체 이동합니다.
+    setIsNoticeDismissed(true);
+    // 계좌 등록 화면에서 뒤로 갈 때 지출 등록 화면이 아니라 지출 페이지로 돌아가게 교체 이동합니다.
     router.replace('/profile/edit');
   };
 
@@ -258,13 +262,7 @@ export default function NewExpenseScreen() {
     isSubmitLockedRef.current = true;
     setFailure(null);
     createExpense.mutate(request, {
-      onSuccess: () => {
-        if (member?.account_num === null) {
-          setIsAccountNoticeOpen(true);
-          return;
-        }
-        moveToExpenses();
-      },
+      onSuccess: moveToExpenses,
       // 입력값은 그대로 두어 다시 시도할 수 있습니다. 웹에서도 보이도록 화면에 표시합니다.
       onError: error => {
         isSubmitLockedRef.current = false;
@@ -467,7 +465,7 @@ export default function NewExpenseScreen() {
           />
         </View>
       </KeyboardAvoidingView>
-      {isAccountNoticeOpen && (
+      {needsAccount && !isNoticeDismissed && (
         <AccountNoticeModal
           onClose={handleCloseAccountNotice}
           onConfirm={handleConfirmAccountNotice}

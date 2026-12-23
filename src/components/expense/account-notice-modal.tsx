@@ -15,7 +15,7 @@ export function AccountNoticeModal({
   onConfirm,
 }: AccountNoticeModalProps) {
   return (
-    <Modal transparent animationType="fade" onRequestClose={onClose}>
+    <Modal visible transparent animationType="fade" onRequestClose={onClose}>
       <View style={styles.container}>
         <View style={styles.backdrop} />
         <View accessibilityViewIsModal style={styles.card}>
