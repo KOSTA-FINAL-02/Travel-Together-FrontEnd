@@ -18,12 +18,19 @@ import { Colors, FontSize, Radius, Shadow, Spacing } from '@/constants/theme';
 type BankSelectProps = {
   bankCode: string | null;
   onSelect: (bankCode: string) => void;
+  /** 켜면 목록을 열 수 없습니다. */
+  disabled?: boolean;
   /** 선택 상자 오른쪽에 놓는 계좌번호 입력칸 */
   children: ReactNode;
 };
 
 /** 은행 선택 상자. 누르면 상자 아래(좁으면 위)에 목록이 다른 내용 위로 뜹니다. */
-export function BankSelect({ bankCode, onSelect, children }: BankSelectProps) {
+export function BankSelect({
+  bankCode,
+  onSelect,
+  disabled,
+  children,
+}: BankSelectProps) {
   // 목록이 뜬 위치. 닫혀 있으면 null 입니다.
   const [position, setPosition] = useState<{
     left: number;
@@ -78,7 +85,8 @@ export function BankSelect({ bankCode, onSelect, children }: BankSelectProps) {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`은행 선택, ${bankLabel ?? '선택 안 함'}`}
-          accessibilityState={{ expanded: isOpen }}
+          accessibilityState={{ expanded: isOpen, disabled }}
+          disabled={disabled}
           onPress={handleOpen}
         >
           <View style={styles.box}>

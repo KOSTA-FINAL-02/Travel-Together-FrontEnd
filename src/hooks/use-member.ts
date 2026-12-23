@@ -6,6 +6,8 @@ import {
   createLogin,
   createLogout,
   createMember,
+  deleteMember,
+  deleteMemberAccount,
   getMember,
   updateMember,
   updateMemberPassword,
@@ -13,6 +15,7 @@ import {
 import { registerPushToken } from '@/api/notification';
 import { useAuthStore } from '@/stores/auth-store';
 import type {
+  GetMemberResponse,
   LoginMemberRequest,
   LoginMemberResponse,
   UpdateMemberPasswordRequest,
@@ -87,6 +90,19 @@ export function useLogout() {
   };
 }
 
+/** 회원 탈퇴. 성공하면 이 기기도 로그아웃합니다. */
+export function useDeleteMember() {
+  return useMutation({
+    mutationFn: async () => {
+      const { memberId } = useAuthStore.getState();
+      await deleteMember();
+      const state = useAuthStore.getState();
+      // 요청하는 동안 다른 계정으로 바뀌었다면 그 로그인은 두어야 합니다.
+      if (state.memberId === memberId) await state.clearAuth();
+    },
+  });
+}
+
 export function useMember() {
   return useQuery({
     queryKey: ['member', 'me'],
@@ -107,6 +123,34 @@ export function useUpdateMember() {
       void updateNickname(memberId, nickname);
       // 닉네임은 여행 구성원·채팅·지출 등 여러 조회에 실려 있어 모두 다시 받습니다.
       void queryClient.invalidateQueries();
+    },
+  });
+}
+
+export function useDeleteMemberAccount() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: deleteMemberAccount,
+    onMutate: () => useAuthStore.getState().memberId,
+    onSuccess: async (_data, _variables, memberId) => {
+      // 다시 받기에 실패해도 지운 계좌가 남지 않게, 내 정보의 계좌를 바로 비웁니다.
+      if (useAuthStore.getState().memberId === memberId) {
+        // 먼저 시작한 조회를 취소해야, 비운 값이 되돌려지지 않습니다.
+        await queryClient.cancelQueries({ queryKey: ['member', 'me'] });
+        queryClient.setQueryData<GetMemberResponse>(
+          ['member', 'me'],
+          member =>
+            member && {
+              ...member,
+              member_name: null,
+              bank_code: null,
+              account_num: null,
+            },
+        );
+      }
+      // 내 정보와 정산 내역에 계좌가 실려 있어 다시 받습니다.
+      await queryClient.invalidateQueries();
     },
   });
 }
