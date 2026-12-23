@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
-import { MemberAvatar } from '@/components/member/member-avatar';
+import { MemberAvatar } from '@/components/member-avatar';
 import { Colors, FontSize, Radius, Shadow, Spacing } from '@/constants/theme';
 
 type MyProfileCardProps = {

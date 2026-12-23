@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
-import { MemberAvatar } from '@/components/member/member-avatar';
+import { MemberAvatar } from '@/components/member-avatar';
 import { TripSummaryCard } from '@/components/trip/trip-summary-card';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 import { useLoginGuard } from '@/hooks/use-login-guard';

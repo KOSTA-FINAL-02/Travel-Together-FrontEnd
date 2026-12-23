@@ -1,10 +1,11 @@
 import { Link, Stack, useLocalSearchParams } from 'expo-router';
 import { TabList, Tabs, TabSlot, TabTrigger } from 'expo-router/ui';
-import { Pressable, StyleSheet } from 'react-native';
+import { Platform, Pressable, StyleSheet } from 'react-native';
 
-import { AppText } from '@/components/app-text';
+import { AssistantAvatar } from '@/components/assistant-avatar';
 import { TopTabButton } from '@/components/top-tab-button';
-import { Colors, FontSize } from '@/constants/theme';
+import { ASSISTANT_TITLE } from '@/constants/assistant';
+import { Colors, Spacing } from '@/constants/theme';
 import { useRemovedFromTrip, useSocketConnection } from '@/hooks/use-socket';
 import { useRefreshTripOnScreenChange, useTrip } from '@/hooks/use-trip';
 
@@ -38,8 +39,13 @@ export default function TripTabsLayout() {
               }}
               asChild
             >
-              <Pressable accessibilityRole="button" hitSlop={8}>
-                <AppText style={styles.chatbot}>AI 비서</AppText>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={ASSISTANT_TITLE}
+                hitSlop={8}
+                style={styles.assistant}
+              >
+                <AssistantAvatar />
               </Pressable>
             </Link>
           ),
@@ -69,5 +75,6 @@ const styles = StyleSheet.create({
   // TabSlot 은 기본으로 내용만큼 늘어납니다. 남은 높이 안에 가둬야
   // 탭 화면의 목록이 스크롤됩니다.
   tabSlot: { flexShrink: 1, flexBasis: 0 },
-  chatbot: { fontSize: FontSize.md, fontWeight: '600', color: Colors.blue },
+  // 웹 헤더는 오른쪽 여백이 없어 화면 끝에 붙습니다.
+  assistant: { marginRight: Platform.select({ web: Spacing.md, default: 0 }) },
 });
