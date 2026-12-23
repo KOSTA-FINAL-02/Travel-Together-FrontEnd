@@ -22,12 +22,14 @@ import {
   leaveTrip,
   updateAvailableDates,
   updateTrip,
+  updateTripRegion,
 } from '@/api/trip';
 import { clearAssistantCache } from '@/hooks/use-assistant';
 import { clearExpenseCache, getExpenseQueryKeys } from '@/hooks/use-expense';
 import { useAuthStore } from '@/stores/auth-store';
 import type {
   GetAvailableDatesResponse,
+  GetTripResponse,
   UpdateAvailableDatesRequest,
   UpdateTripRequest,
 } from '@/types/trip';
@@ -155,26 +157,33 @@ export function useUpdateTrip(tripId: string) {
 }
 
 /**
- * 방장이 여행 지역을 정합니다. 앱에서는 한 번 정하면 바꾸지 않습니다.
- * 서버는 바꾸기를 막지 않으므로, 보내기 직전에 조회해 이미 정해졌으면(방장의 다른 기기) 덮어쓰지 않습니다.
+ * 방장이 여행 지역을 정합니다. 이미 정해져 있으면 바꾸지 않습니다(updateTripRegion).
+ * 성공하면 정해진 지역을 이 여행 캐시에 바로 넣습니다. 지역 창이 다시 받기를 기다리지 않고 닫히고,
+ * 다시 받기에 실패해도 일정 추가 화면이 정한 지역으로 장소를 찾습니다.
  * 실패하면 서버에는 저장됐는데 응답만 잃은 것일 수 있어, 여행 정보를 다시 받아 맞춥니다.
  */
 export function useSetTripRegion(tripId: string) {
   const queryClient = useQueryClient();
+  const queryKey = ['trip', tripId];
 
   return useMutation({
-    // 오프라인이어도 대기하지 않고 실패로 끝내, 저장을 기다리는 창이 닫히지 않는 채로 남지 않게 합니다.
+    // 오프라인이어도 대기하지 않고 실패로 끝냅니다. 대기하면 요청의 시간 제한도 시작되지 않습니다.
     networkMode: 'always',
-    mutationFn: async (regionId: number) => {
-      const trip = await getTrip(tripId);
-      if (trip.region_id !== null) return trip;
-      return updateTrip(tripId, { region_id: regionId });
-    },
-    onSuccess: async (trip, regionId) => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['trip', tripId] }),
-        queryClient.invalidateQueries({ queryKey: TRIP_LIST_KEY }),
-      ]);
+    mutationFn: (regionId: number) => updateTripRegion(tripId, regionId),
+    onSuccess: (trip, regionId) => {
+      queryClient.setQueryData<GetTripResponse>(
+        queryKey,
+        current =>
+          current && {
+            ...current,
+            region_id: trip.region_id,
+            region_name: trip.region_name,
+          },
+        // 지역만 바꿨으므로 받은 시각은 그대로 둡니다. (날짜 화면이 이 시각으로 옛 값인지 판단합니다)
+        { updatedAt: queryClient.getQueryState(queryKey)?.dataUpdatedAt },
+      );
+      void queryClient.invalidateQueries({ queryKey });
+      void queryClient.invalidateQueries({ queryKey: TRIP_LIST_KEY });
       // 지역이 정해지면 고르는 창이 닫히므로, 다른 지역으로 정해져 있었다는 안내는 여기서 띄웁니다.
       if (trip.region_id !== regionId) {
         Alert.alert(
@@ -184,7 +193,7 @@ export function useSetTripRegion(tripId: string) {
       }
     },
     onError: () => {
-      void queryClient.invalidateQueries({ queryKey: ['trip', tripId] });
+      void queryClient.invalidateQueries({ queryKey });
       void queryClient.invalidateQueries({ queryKey: TRIP_LIST_KEY });
     },
   });

@@ -20,16 +20,15 @@ type RegionModalProps = {
   tripId: string;
   /** [나중에 입력] */
   onPostpone: () => void;
-  /** 지역이 서버에 저장됨 */
-  onSaved: () => void;
 };
 
 /**
  * 방장이 여행 지역을 정하는 가운데 창. 열 때만 렌더링합니다.
+ * 저장되면 여행 정보의 지역이 채워져, 이 창을 띄운 화면이 창을 닫습니다.
  * 고르기 → 확인 두 단계입니다. 한 번 정하면 바꿀 수 없어, 확인에서 [확정]을 눌러야 저장합니다.
  * 실수로 닫히지 않게 바깥을 눌러도 닫지 않습니다.
  */
-export function RegionModal({ tripId, onPostpone, onSaved }: RegionModalProps) {
+export function RegionModal({ tripId, onPostpone }: RegionModalProps) {
   const [groupId, setGroupId] = useState<number | null>(null);
   const [regionId, setRegionId] = useState<number | null>(null);
   const [isConfirming, setIsConfirming] = useState(false);
@@ -78,7 +77,6 @@ export function RegionModal({ tripId, onPostpone, onSaved }: RegionModalProps) {
   function handleSave() {
     if (region === undefined || isSaving) return;
     mutate(region.region_id, {
-      onSuccess: onSaved,
       onError: saveError => {
         if (!isRegionNotFound(saveError)) return;
         // 서버에 없는 지역입니다. 목록을 다시 받아 처음부터 고르게 합니다.

@@ -27,6 +27,8 @@ type CourseAddState = {
     placeId: number,
     maxCount: number,
   ) => boolean;
+  /** 고른 장소들 중 placeIds 를 뺍니다. 칸이 없으면(화면이 닫힘) 아무것도 하지 않습니다. */
+  removeSelected: (selectionId: string, placeIds: number[]) => void;
 };
 
 export const useCourseAddStore = create<CourseAddState>((set, get) => ({
@@ -52,6 +54,16 @@ export const useCourseAddStore = create<CourseAddState>((set, get) => ({
       },
     }));
     return true;
+  },
+  removeSelected: (selectionId, placeIds) => {
+    const selected = getSelection(get().selections, selectionId);
+    if (selected === undefined) return;
+    set(state => ({
+      selections: {
+        ...state.selections,
+        [selectionId]: selected.filter(id => !placeIds.includes(id)),
+      },
+    }));
   },
 }));
 

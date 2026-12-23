@@ -114,19 +114,14 @@ export default function CourseScreen() {
     places: CoursePlace[];
   } | null>(null);
 
-  // 지역 창에 답한 결과. 여행방에 새로 들어올 때마다 비어 있어, 지역이 없으면 창이 다시 뜹니다.
-  // (POSTPONED: 나중에 입력, SAVED: 저장함. 저장 뒤 여행 정보를 다시 받지 못해도 창이 남지 않게 합니다)
-  const [regionAnswer, setRegionAnswer] = useState<{
-    tripId: string;
-    type: 'POSTPONED' | 'SAVED';
-  } | null>(null);
-  const { data: trip } = useTrip(tripId);
+  // 지역 창에서 [나중에 입력]을 누른 여행. 여행방에 새로 들어올 때마다 비어 있어, 지역이 없으면 창이 다시 뜹니다.
+  const [postponedTripId, setPostponedTripId] = useState<string | null>(null);
+  const { data: trip, refetch: refetchTrip } = useTrip(tripId);
   const memberId = useAuthStore(state => state.memberId);
   // 다른 탭이나 위에 열린 화면을 보는 동안에는 창을 띄우지 않습니다.
   const isFocused = useIsFocused();
   const isRegionNeeded = trip !== undefined && needsRegion(trip, memberId);
-  const regionAnswerType =
-    regionAnswer?.tripId === tripId ? regionAnswer.type : null;
+  const isRegionPostponed = postponedTripId === tripId;
 
   // 코스 탭을 보는 동안 다른 멤버의 변경을 실시간으로 받습니다.
   useCourseRealtime(Number(tripId));
@@ -149,7 +144,14 @@ export default function CourseScreen() {
     return (
       <View style={styles.center}>
         <AppText style={styles.message}>코스를 불러오지 못했어요.</AppText>
-        <Button title="다시 시도" onPress={() => void refetch()} />
+        <Button
+          title="다시 시도"
+          onPress={() => {
+            void refetch();
+            // 함께 실패한 여행 정보도 다시 받습니다. 없으면 방장인지 몰라 지역 창을 띄우지 못합니다.
+            if (trip === undefined) void refetchTrip();
+          }}
+        />
       </View>
     );
   }
@@ -432,9 +434,9 @@ export default function CourseScreen() {
             onSelect={handleSelectTab}
           />
         </View>
-        {isRegionNeeded && regionAnswerType === 'POSTPONED' && (
+        {isRegionNeeded && isRegionPostponed && (
           <View style={styles.regionOverlay}>
-            <RegionButton onPress={() => setRegionAnswer(null)} />
+            <RegionButton onPress={() => setPostponedTripId(null)} />
           </View>
         )}
       </View>
@@ -544,11 +546,10 @@ export default function CourseScreen() {
         />
       )}
 
-      {isRegionNeeded && isFocused && regionAnswerType === null && (
+      {isRegionNeeded && isFocused && !isRegionPostponed && (
         <RegionModal
           tripId={tripId}
-          onPostpone={() => setRegionAnswer({ tripId, type: 'POSTPONED' })}
-          onSaved={() => setRegionAnswer({ tripId, type: 'SAVED' })}
+          onPostpone={() => setPostponedTripId(tripId)}
         />
       )}
     </View>
