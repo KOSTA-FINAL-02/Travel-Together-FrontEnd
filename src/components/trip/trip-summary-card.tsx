@@ -41,13 +41,13 @@ export function TripSummaryCard({
       <View style={styles.row}>
         <View style={styles.startColumn}>
           <AppText style={styles.dateLabel}>출발</AppText>
-          <AppText style={styles.date}>{start?.date ?? '미정'}</AppText>
+          <AppText style={styles.date}>{start?.date ?? '--.--'}</AppText>
           <AppText style={styles.weekday}>{start?.weekday}</AppText>
         </View>
         <Image source={ROUTE_ARROW} style={styles.arrow} />
         <View style={styles.endColumn}>
           <AppText style={styles.dateLabel}>도착</AppText>
-          <AppText style={styles.date}>{end?.date ?? '미정'}</AppText>
+          <AppText style={styles.date}>{end?.date ?? '--.--'}</AppText>
           <AppText style={styles.weekday}>{end?.weekday}</AppText>
         </View>
       </View>
