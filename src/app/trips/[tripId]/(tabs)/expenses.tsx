@@ -1,5 +1,10 @@
-import { Link, router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import {
+  Link,
+  router,
+  useFocusEffect,
+  useLocalSearchParams,
+} from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -11,6 +16,7 @@ import { ExpenseGroup } from '@/components/expense/expense-group';
 import { formatWon } from '@/components/expense/format-won';
 import { InvalidTripNotice } from '@/components/expense/invalid-trip-notice';
 import { SpentSummaryCard } from '@/components/expense/spent-summary-card';
+import { useCountUp } from '@/components/expense/use-count-up';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 import { useCourses } from '@/hooks/use-course';
 import {
@@ -41,8 +47,21 @@ export default function ExpensesScreen() {
   const [selectedKey, setSelectedKey] = useState(ALL_KEY);
   const [isBudgetOpen, setIsBudgetOpen] = useState(false);
   const [budgetError, setBudgetError] = useState<string | null>(null);
+  const [focusCount, setFocusCount] = useState(0);
   const clearTripCache = useClearTripCache(tripId);
   useRefreshExpenseOnFocus(id);
+
+  // 지출 페이지에 들어올 때마다 숫자와 막대 그래프 모션을 다시 재생합니다.
+  useFocusEffect(
+    useCallback(() => {
+      setFocusCount(count => count + 1);
+    }, []),
+  );
+
+  const animatedUsageRate = useCountUp(
+    summaryQuery.data?.usage_rate ?? 0,
+    focusCount,
+  );
 
   const queryErrors = [
     expensesQuery.error,
@@ -208,9 +227,10 @@ export default function ExpensesScreen() {
                 title="내가 쓴 돈"
                 amount={spent}
                 progress={usageRate / 100}
+                animationTrigger={focusCount}
               >
                 <AppText style={styles.caption}>
-                  내 예산 {formatWon(budget)} 중 {usageRate}%
+                  내 예산 {formatWon(budget)} 중 {animatedUsageRate}%
                 </AppText>
                 <View style={styles.actions}>
                   <View style={styles.action}>

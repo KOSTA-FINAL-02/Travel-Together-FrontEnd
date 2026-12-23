@@ -5,7 +5,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
-import { AccountNoticeModal } from '@/components/expense/account-notice-modal';
 import { formatWon } from '@/components/expense/format-won';
 import { InvalidTripNotice } from '@/components/expense/invalid-trip-notice';
 import { SettlementItem } from '@/components/expense/settlement-item';
@@ -38,7 +37,6 @@ export default function SettleScreen() {
   // 내 정보를 받기 전이거나 받지 못하면 안내하지 않고 정산 내역은 그대로 보여 줍니다.
   const { data: member } = useMember();
   const needsAccount = member?.account_num === null;
-  const [isNoticeClosed, setIsNoticeClosed] = useState(false);
 
   if (!Number.isInteger(id)) return <InvalidTripNotice />;
 
@@ -106,12 +104,6 @@ export default function SettleScreen() {
     );
   };
 
-  const handleRegisterAccount = () => {
-    // 창이 다음 화면 위에 남지 않게 먼저 닫습니다.
-    setIsNoticeClosed(true);
-    router.push('/profile/edit');
-  };
-
   return (
     <SafeAreaView style={styles.screen} edges={['bottom']}>
       <ScrollView contentContainerStyle={styles.content}>
@@ -168,12 +160,6 @@ export default function SettleScreen() {
           )}
         </View>
       </ScrollView>
-      {needsAccount && !isNoticeClosed && (
-        <AccountNoticeModal
-          onClose={() => setIsNoticeClosed(true)}
-          onConfirm={handleRegisterAccount}
-        />
-      )}
     </SafeAreaView>
   );
 }
