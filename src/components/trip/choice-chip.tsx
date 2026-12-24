@@ -1,38 +1,51 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import type { LucideIcon } from 'lucide-react-native';
+import { StyleSheet } from 'react-native';
 
 import { AppText } from '@/components/app-text';
+import { PressableScale } from '@/components/pressable-scale';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 
 type ChoiceChipProps = {
   label: string;
+  icon?: LucideIcon;
   onPress: () => void;
 };
 
-export function ChoiceChip({ label, onPress }: ChoiceChipProps) {
+/** 질문 말풍선 안에서 고르는 답. 한 줄에 놓인 것끼리 너비를 똑같이 나눕니다. */
+export function ChoiceChip({ label, icon: Icon, onPress }: ChoiceChipProps) {
   return (
-    <Pressable accessibilityRole="button" onPress={onPress}>
-      {({ pressed }) => (
-        <View style={[styles.chip, pressed && styles.pressed]}>
-          <AppText style={[styles.label, pressed && styles.pressedLabel]}>
-            {label}
-          </AppText>
-        </View>
-      )}
-    </Pressable>
+    <PressableScale
+      accessibilityRole="button"
+      containerStyle={styles.container}
+      style={styles.chip}
+      onPress={onPress}
+    >
+      {Icon && <Icon size={20} color={Colors.brand} />}
+      <AppText style={styles.label}>{label}</AppText>
+    </PressableScale>
   );
 }
 
 const styles = StyleSheet.create({
+  container: { flex: 1 },
   chip: {
-    paddingHorizontal: Spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.sm,
+    minHeight: 46,
+    paddingHorizontal: Spacing.xs,
     paddingVertical: Spacing.sm,
-    borderWidth: 1,
-    borderColor: Colors.main,
-    borderRadius: Radius.card,
+    borderRadius: Radius.md,
     borderCurve: 'continuous',
-    backgroundColor: Colors.surface,
+    backgroundColor: Colors.lightBlue,
   },
-  pressed: { backgroundColor: Colors.main },
-  label: { fontSize: FontSize.body, fontWeight: '600', color: Colors.main },
-  pressedLabel: { color: Colors.surface },
+  label: {
+    flexShrink: 1,
+    fontSize: FontSize.title,
+    lineHeight: 22,
+    fontWeight: '600',
+    textAlign: 'center',
+    color: Colors.navy,
+  },
 });
