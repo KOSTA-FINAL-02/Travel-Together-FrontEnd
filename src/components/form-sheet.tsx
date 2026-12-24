@@ -11,6 +11,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
+import { KeyboardFill } from '@/components/keyboard-fill';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 
 type FormSheetProps = {
@@ -43,6 +44,7 @@ export function FormSheet({
           onPress={onClose}
         />
         <SafeAreaView style={styles.sheet} edges={['bottom']}>
+          <KeyboardFill />
           <ScrollView
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={styles.content}
