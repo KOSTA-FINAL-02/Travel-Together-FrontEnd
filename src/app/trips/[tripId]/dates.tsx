@@ -9,6 +9,7 @@ import {
   AvailabilityCalendar,
   type Availability,
 } from '@/components/trip/availability-calendar';
+import { getMemberColors } from '@/components/trip/member-colors';
 import { MemberDateStatus } from '@/components/trip/member-date-status';
 import { TextLink } from '@/components/trip/text-link';
 import { getTodayKey } from '@/components/trip/trip-date-candidates';
@@ -153,6 +154,16 @@ export default function DatesScreen() {
     data.find(member => member.member_id === memberId)?.dates ?? [];
   const selectedDates = editedDates ?? savedDates;
   const availability = getAvailability(data, memberId, selectedDates);
+  // 달력의 내 점도 저장된 값이 아니라 지금 고른 값으로 찍습니다.
+  const memberDates = data.map(member =>
+    member.member_id === memberId
+      ? { ...member, dates: selectedDates }
+      : member,
+  );
+  const members = trip?.trip_members ?? data;
+  const memberColors = getMemberColors(
+    [...members, ...data].map(member => member.member_id),
+  );
   // 달력을 처음 열 달. 저장한 내 날짜가 없으면 다른 구성원이 고른 첫 날의 달로 엽니다.
   const todayKey = getTodayKey();
   const initialDate =
@@ -243,6 +254,7 @@ export default function DatesScreen() {
           tripMembers={trip.trip_members}
           availableDates={data}
           availability={availability}
+          memberColors={memberColors}
           confirmedStart={trip.start_date}
           isOutdated={isOutdated}
           notice={outdatedNotice}
@@ -271,13 +283,16 @@ export default function DatesScreen() {
         <AvailabilityCalendar
           selectedDates={selectedDates}
           availability={availability}
+          memberDates={memberDates}
+          memberColors={memberColors}
           initialDate={initialDate}
           onPressDate={handleToggle}
           isDisabled={update.isPending}
         />
         <MemberDateStatus
-          members={trip?.trip_members ?? data}
+          members={members}
           availableDates={data}
+          memberColors={memberColors}
         />
         {/* 여행 정보를 받는 동안·실패했을 때도 달력과 고른 날짜는 그대로 두고 이 영역만 안내합니다. */}
         {isTripPending ? (

@@ -1,22 +1,25 @@
 import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
-import { MemberAvatar } from '@/components/member-avatar';
+import { MemberDot } from '@/components/trip/member-dot';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 import type { GetAvailableDatesResponse } from '@/types/trip';
 
-const AVATAR_SIZE = 24;
+const DOT_SIZE = 12;
 
 type MemberDateStatusProps = {
   members: { member_id: number; nickname: string }[];
   /** 서버에 저장된 구성원들의 날짜 */
   availableDates: GetAvailableDatesResponse;
+  /** 구성원별 점 색. 달력의 점과 같은 색입니다. */
+  memberColors: Record<number, string>;
 };
 
 /** 누가 갈 수 있는 날을 골랐고 누가 아직인지 보여 주는 목록 */
 export function MemberDateStatus({
   members,
   availableDates,
+  memberColors,
 }: MemberDateStatusProps) {
   const pickedIds = new Set(
     availableDates
@@ -38,10 +41,9 @@ export function MemberDateStatus({
           return (
             <View key={member.member_id} accessible style={styles.member}>
               <View style={!hasPicked && styles.pending}>
-                <MemberAvatar
-                  memberId={member.member_id}
-                  nickname={member.nickname}
-                  size={AVATAR_SIZE}
+                <MemberDot
+                  color={memberColors[member.member_id]}
+                  size={DOT_SIZE}
                 />
               </View>
               <AppText numberOfLines={1} style={styles.nickname}>

@@ -31,6 +31,8 @@ type TripDatePickerProps = {
   availableDates: GetAvailableDatesResponse;
   /** 달력에 칠할 구성원들의 가능 여부. 날짜(YYYY-MM-DD)별 */
   availability: Record<string, Availability>;
+  /** 구성원별 점 색 */
+  memberColors: Record<number, string>;
   /** 이미 정한 여행의 출발일. 정하지 않았으면 null */
   confirmedStart: string | null;
   /** 구성원 날짜나 여행 정보를 다시 받지 못해 옛 값일 수 있으면 true. 이때는 여행 날짜를 정하지 않습니다. */
@@ -53,6 +55,7 @@ export function TripDatePicker({
   tripMembers,
   availableDates,
   availability,
+  memberColors,
   confirmedStart,
   isOutdated,
   notice,
@@ -70,7 +73,6 @@ export function TripDatePicker({
     getTodayKey(),
   );
   const hasPending = pendingNicknames.length > 0;
-  const hasPicked = pendingNicknames.length < tripMembers.length;
   const start =
     pickedStart ?? confirmedStart ?? candidates[0]?.start_date ?? null;
   const end = start === null ? null : getEndDate(start, duration);
@@ -87,6 +89,22 @@ export function TripDatePicker({
 
   // 정한 날짜 그대로면 보내지 않습니다. 다른 기기에서 바꾼 날짜를 고르지도 않은 옛 날짜로 되돌리지 않게 합니다.
   const canSubmit = start !== null && !isConfirmed && !isPending && !isOutdated;
+
+  function getStatusText() {
+    if (start === null || end === null) {
+      return hasPending
+        ? `아직 모두 겹치는 ${duration}일이 없어요`
+        : `모두가 갈 수 있는 ${duration}일이 없어요`;
+    }
+    const range = formatDateRange(start, end);
+    if (unavailableNicknames.length > 0) {
+      return `${range} · ${unavailableNicknames.join(', ')}님은 못 가는 날이 있어요`;
+    }
+    // 고르지 않은 사람은 갈 수 있는지 모르므로 모두 갈 수 있다고 하지 않습니다.
+    return hasPending
+      ? `${range} · 아직 ${pendingNicknames.length}명이 안 골랐어요`
+      : `${range} · 모두 갈 수 있어요`;
+  }
 
   function handlePressDate(date: string) {
     reset();
@@ -121,6 +139,8 @@ export function TripDatePicker({
         {notice}
         <AvailabilityCalendar
           availability={availability}
+          memberDates={availableDates}
+          memberColors={memberColors}
           range={start === null || end === null ? null : { start, end }}
           initialDate={firstAvailableDate}
           onPressDate={handlePressDate}
@@ -129,25 +149,18 @@ export function TripDatePicker({
         <MemberDateStatus
           members={tripMembers}
           availableDates={availableDates}
+          memberColors={memberColors}
         />
       </ScrollView>
 
       <View style={styles.actions}>
-        {unavailableNicknames.length > 0 ? (
-          <AppText style={styles.warning}>
-            {unavailableNicknames.join(', ')}님은 못 가는 날이 있어요.
-          </AppText>
-        ) : null}
-        {start === null ? (
-          <AppText style={styles.status}>
-            {hasPending ? '고른 사람 ' : ''}모두가 갈 수 있는 {duration}일이
-            없어요.
-          </AppText>
-        ) : hasPicked && unavailableNicknames.length === 0 ? (
-          <AppText style={styles.status}>
-            {hasPending ? '고른 사람은 ' : ''}모두 갈 수 있어요.
-          </AppText>
-        ) : null}
+        <AppText
+          style={
+            unavailableNicknames.length > 0 ? styles.warning : styles.status
+          }
+        >
+          {getStatusText()}
+        </AppText>
         {error !== null ? (
           <AppText accessibilityRole="alert" style={styles.error}>
             {error.message}
@@ -157,11 +170,9 @@ export function TripDatePicker({
           title={
             isPending
               ? '정하는 중...'
-              : start === null || end === null
+              : start === null
                 ? '출발일을 눌러 주세요'
-                : isConfirmed
-                  ? formatDateRange(start, end)
-                  : `${formatDateRange(start, end)}로 정하기`
+                : '이 날짜로 정하기'
           }
           disabled={!canSubmit}
           onPress={handleSubmit}

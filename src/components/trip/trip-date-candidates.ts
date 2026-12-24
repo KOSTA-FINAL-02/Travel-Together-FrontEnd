@@ -40,15 +40,16 @@ export function getEndDate(start: string, duration: number) {
   return addDays(start, duration - 1);
 }
 
-/** 5월 3일 ~ 5일 형태의 구간. 달이 다르면 뒤에도 달을 적고, 당일이면 하루만 적습니다. */
+function formatDate(value: string) {
+  const date = parseDate(value);
+  return `${date.getMonth() + 1}월 ${date.getDate()}일`;
+}
+
+/** 5월 3일 ~ 5월 5일 형태의 구간. 당일이면 하루만 적습니다. */
 export function formatDateRange(start: string, end: string) {
-  const startDate = parseDate(start);
-  const endDate = parseDate(end);
-  const startLabel = `${startDate.getMonth() + 1}월 ${startDate.getDate()}일`;
-  if (start === end) return startLabel;
-  return start.slice(0, 7) === end.slice(0, 7)
-    ? `${startLabel} ~ ${endDate.getDate()}일`
-    : `${startLabel} ~ ${endDate.getMonth() + 1}월 ${endDate.getDate()}일`;
+  return start === end
+    ? formatDate(start)
+    : `${formatDate(start)} ~ ${formatDate(end)}`;
 }
 
 /**

@@ -3,12 +3,16 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
+import { MemberDot } from '@/components/trip/member-dot';
 import { parseDate, toDateKey } from '@/components/trip/trip-date-candidates';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
+import type { GetAvailableDatesResponse } from '@/types/trip';
 
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 
 const NO_DATES: string[] = [];
+/** 갈 수 있는 구성원 점의 지름(px). 테두리 1px 포함 */
+const DOT_SIZE = 8;
 
 export type Availability = 'ALL' | 'PARTIAL';
 
@@ -17,6 +21,10 @@ type AvailabilityCalendarProps = {
   selectedDates?: string[];
   /** 모임원들의 가능 여부. 날짜(YYYY-MM-DD)별 */
   availability: Record<string, Availability>;
+  /** 구성원들이 갈 수 있는 날짜. 날짜 칸에 구성원마다 점을 찍습니다. */
+  memberDates: GetAvailableDatesResponse;
+  /** 구성원별 점 색 */
+  memberColors: Record<number, string>;
   /** 정하려는 여행 구간. 있으면 내가 고른 날 대신 남색 칸으로 보여 줍니다. */
   range?: { start: string; end: string } | null;
   /** range 가 없을 때 처음 보여 줄 달의 날짜. 없으면 이번 달 */
@@ -33,6 +41,8 @@ type AvailabilityCalendarProps = {
 export function AvailabilityCalendar({
   selectedDates = NO_DATES,
   availability,
+  memberDates,
+  memberColors,
   range,
   initialDate,
   onPressDate,
@@ -102,6 +112,9 @@ export function AvailabilityCalendar({
             new Date(firstDay.getFullYear(), firstDay.getMonth(), index + 1),
           );
           const status = availability[dateKey];
+          const dayMembers = memberDates.filter(member =>
+            member.dates.includes(dateKey),
+          );
           const isSelected = selectedDates.includes(dateKey);
           const isInRange =
             range != null && dateKey >= range.start && dateKey <= range.end;
@@ -111,7 +124,10 @@ export function AvailabilityCalendar({
             <View key={dateKey} style={styles.cell}>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={`${firstDay.getMonth() + 1}월 ${index + 1}일`}
+                accessibilityLabel={[
+                  `${firstDay.getMonth() + 1}월 ${index + 1}일`,
+                  ...dayMembers.map(member => `${member.nickname} 가능`),
+                ].join(', ')}
                 accessibilityState={{
                   selected: isSelected || isInRange,
                   disabled: isPast || isDisabled,
@@ -136,6 +152,23 @@ export function AvailabilityCalendar({
                 >
                   {index + 1}
                 </AppText>
+                <View style={styles.dots}>
+                  {dayMembers.map((member, memberIndex) => (
+                    <View
+                      key={member.member_id}
+                      style={[
+                        styles.dotSlot,
+                        memberIndex === dayMembers.length - 1 &&
+                          styles.lastDotSlot,
+                      ]}
+                    >
+                      <MemberDot
+                        color={memberColors[member.member_id]}
+                        size={DOT_SIZE}
+                      />
+                    </View>
+                  ))}
+                </View>
               </Pressable>
             </View>
           );
@@ -201,6 +234,18 @@ const styles = StyleSheet.create({
   selectedOnAll: { borderColor: Colors.brand },
   range: { borderColor: Colors.navy, backgroundColor: Colors.navy },
   past: { opacity: 0.4 },
+  // 숫자가 칸 한가운데에 있도록 점은 자리를 차지하지 않고 칸 맨 아래에 놓습니다.
+  dots: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: Spacing.xs / 2,
+    flexDirection: 'row',
+    justifyContent: 'center',
+  },
+  // 사람이 많으면 자리만 좁혀 점을 겹칩니다. 두 줄이 되면 숫자를 가립니다.
+  dotSlot: { width: DOT_SIZE, flexShrink: 1 },
+  lastDotSlot: { flexShrink: 0 },
   dayText: { fontSize: FontSize.title, fontWeight: '600', color: Colors.text },
   whiteText: { color: Colors.surface },
   legend: { flexDirection: 'row', gap: Spacing.md },
