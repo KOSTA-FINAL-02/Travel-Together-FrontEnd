@@ -29,6 +29,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: Spacing.md,
     borderRadius: Radius.lg,
+    borderCurve: 'continuous',
     borderWidth: 1,
     borderStyle: 'dashed',
     borderColor: Colors.border,

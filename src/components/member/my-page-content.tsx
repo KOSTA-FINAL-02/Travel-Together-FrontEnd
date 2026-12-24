@@ -122,6 +122,7 @@ const styles = StyleSheet.create({
   menu: {
     marginTop: Spacing.sm,
     borderRadius: Radius.card,
+    borderCurve: 'continuous',
     backgroundColor: Colors.surface,
     boxShadow: Shadow.card,
   },

@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
+import { FlatList, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
+import { FadeInView } from '@/components/fade-in-view';
 import { EmptyTripCard } from '@/components/trip/empty-trip-card';
 import { JoinTripCard } from '@/components/trip/join-trip-card';
 import { JoinTripSheet } from '@/components/trip/join-trip-sheet';
@@ -13,12 +14,16 @@ import {
   getTripSchedule,
   getUpcomingTrips,
 } from '@/components/trip/trip-schedule';
+import { TripListSkeleton } from '@/components/trip/trip-list-skeleton';
 import { UpcomingTripCard } from '@/components/trip/upcoming-trip-card';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 import { usePullToRefresh } from '@/hooks/use-pull-to-refresh';
 import { useRefreshTripsOnFocus, useTrips } from '@/hooks/use-trip';
 import { useAuthStore } from '@/stores/auth-store';
 import type { TripListItem } from '@/types/trip';
+
+/** 두 줄 인사말의 높이 */
+const GREETING_HEIGHT = 64;
 
 /** 가장 먼저 떠나는 여행을 기준으로 한 인사말 */
 function getGreeting(nickname: string | null, trips: TripListItem[]) {
@@ -44,17 +49,15 @@ export function HomeTripList() {
   const nickname = useAuthStore(state => state.nickname);
   const insets = useSafeAreaInsets();
   const { data, isPending, isError, error, refetch, isRefetching } = useTrips();
+  // 자리를 보여 준 뒤에만 내용이 서서히 나타납니다.
+  const [wasLoading] = useState(isPending);
   const [isJoining, setIsJoining] = useState(false);
   const { isPulling, handleRefresh } = usePullToRefresh(refetch);
   // 홈 탭은 닫히지 않으므로, 다시 보일 때마다 받아 다른 구성원이 바꾼 여행 이름·날짜를 맞춥니다.
   useRefreshTripsOnFocus();
 
   if (isPending) {
-    return (
-      <View style={styles.center}>
-        <ActivityIndicator color={Colors.main} />
-      </View>
-    );
+    return <TripListSkeleton titleHeight={GREETING_HEIGHT} />;
   }
 
   // 받아 둔 목록이 없을 때만 오류 화면이 목록을 대신합니다.
@@ -77,7 +80,7 @@ export function HomeTripList() {
   const trips = getUpcomingTrips(data ?? []);
 
   return (
-    <>
+    <FadeInView isAnimated={wasLoading} style={styles.screen}>
       <FlatList
         data={trips}
         keyExtractor={trip => String(trip.trip_id)}
@@ -127,11 +130,12 @@ export function HomeTripList() {
       {/* 창은 목록 밖에 둡니다. 안드로이드의 FlatList 는 화면 밖으로 밀린 항목을 떼어내므로,
           목록 안에 두면 키보드가 올라올 때 창이 닫혔다 다시 떠 입력할 수 없습니다. */}
       {isJoining && <JoinTripSheet onClose={() => setIsJoining(false)} />}
-    </>
+    </FadeInView>
   );
 }
 
 const styles = StyleSheet.create({
+  screen: { flex: 1 },
   center: {
     flex: 1,
     justifyContent: 'center',

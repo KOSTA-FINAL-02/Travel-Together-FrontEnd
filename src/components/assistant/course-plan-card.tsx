@@ -292,6 +292,7 @@ const styles = StyleSheet.create({
     marginTop: Spacing.sm,
     padding: Spacing.md,
     borderRadius: Radius.card,
+    borderCurve: 'continuous',
     backgroundColor: Colors.surface,
     boxShadow: Shadow.card,
   },

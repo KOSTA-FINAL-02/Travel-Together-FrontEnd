@@ -132,6 +132,7 @@ const styles = StyleSheet.create({
     gap: Spacing.md + Spacing.xs,
     padding: Spacing.md,
     borderRadius: Radius.md,
+    borderCurve: 'continuous',
     backgroundColor: Colors.surface,
     boxShadow: Shadow.card,
   },
@@ -157,6 +158,7 @@ const styles = StyleSheet.create({
     width: 60,
     height: 60,
     borderRadius: Radius.md,
+    borderCurve: 'continuous',
     backgroundColor: Colors.imagePlaceholder,
   },
   placeText: { flexShrink: 1, gap: Spacing.sm },
@@ -183,6 +185,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.stroke,
     borderRadius: Radius.md,
+    borderCurve: 'continuous',
     backgroundColor: Colors.surface,
   },
   selectedChoice: {

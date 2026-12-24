@@ -4,6 +4,7 @@ import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { AssistantAvatar } from '@/components/assistant-avatar';
+import { TopTabIndicator } from '@/components/top-tab-indicator';
 import { TopTabButton } from '@/components/top-tab-button';
 import { ASSISTANT_NAME, ASSISTANT_TITLE } from '@/constants/assistant';
 import { Colors, FontSize, Radius, Shadow, Spacing } from '@/constants/theme';
@@ -16,6 +17,8 @@ const TABS = [
   { name: 'chat', label: '채팅', pathname: '/trips/[tripId]/chat' },
   { name: 'detail', label: '상세', pathname: '/trips/[tripId]/detail' },
 ] as const;
+
+const TAB_NAMES = ['course', 'expenses', 'chat', 'detail'] as const;
 
 /** 안드로이드 헤더 버튼 안의 AI 비서 얼굴 지름 */
 const ASSISTANT_ICON_SIZE = 24;
@@ -85,6 +88,7 @@ export default function TripTabsLayout() {
             </TabTrigger>
           ))}
         </TabList>
+        <TopTabIndicator names={TAB_NAMES} />
         <TabSlot style={styles.tabSlot} />
       </Tabs>
     </>

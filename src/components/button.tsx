@@ -63,6 +63,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: Spacing.md,
     borderRadius: Radius.md,
+    borderCurve: 'continuous',
   },
   primary: { backgroundColor: Colors.main },
   secondary: {

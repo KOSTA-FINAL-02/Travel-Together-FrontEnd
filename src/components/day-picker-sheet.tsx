@@ -161,6 +161,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.stroke,
     borderRadius: Radius.md,
+    borderCurve: 'continuous',
     backgroundColor: Colors.surface,
   },
   selectedCard: { borderColor: Colors.main, backgroundColor: Colors.main },

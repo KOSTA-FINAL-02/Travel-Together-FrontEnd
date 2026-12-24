@@ -4,16 +4,23 @@ import {
   Keyboard,
   Modal,
   Pressable,
-  ScrollView,
   StyleSheet,
   useWindowDimensions,
   View,
 } from 'react-native';
+import Animated, { FadeIn, ReduceMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
 import { BANKS } from '@/constants/bank';
-import { Colors, FontSize, Radius, Shadow, Spacing } from '@/constants/theme';
+import {
+  Colors,
+  FontSize,
+  Motion,
+  Radius,
+  Shadow,
+  Spacing,
+} from '@/constants/theme';
 
 type BankSelectProps = {
   bankCode: string | null;
@@ -114,7 +121,12 @@ export function BankSelect({
             style={StyleSheet.absoluteFill}
             onPress={handleClose}
           />
-          <ScrollView style={[styles.list, position]}>
+          <Animated.ScrollView
+            entering={FadeIn.duration(Motion.fast).reduceMotion(
+              ReduceMotion.Never,
+            )}
+            style={[styles.list, position]}
+          >
             {BANKS.map(bank => (
               <Pressable
                 key={bank.code}
@@ -134,7 +146,7 @@ export function BankSelect({
                 </View>
               </Pressable>
             ))}
-          </ScrollView>
+          </Animated.ScrollView>
         </Modal>
       ) : null}
     </View>
@@ -159,6 +171,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.stroke,
     borderRadius: Radius.md,
+    borderCurve: 'continuous',
     backgroundColor: Colors.surface,
   },
   side: { flex: 1 },
@@ -170,6 +183,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.stroke,
     borderRadius: Radius.md,
+    borderCurve: 'continuous',
     backgroundColor: Colors.surface,
     boxShadow: Shadow.card,
   },

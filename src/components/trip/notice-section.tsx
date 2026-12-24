@@ -104,6 +104,7 @@ const styles = StyleSheet.create({
   card: {
     padding: Spacing.md,
     borderRadius: Radius.md,
+    borderCurve: 'continuous',
     backgroundColor: Colors.highlight,
     boxShadow: Shadow.card,
   },
