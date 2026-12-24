@@ -1,6 +1,7 @@
 import {
   useInfiniteQuery,
   useMutation,
+  useMutationState,
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
@@ -202,6 +203,19 @@ type ToggleBookmarkVariables = {
   placeId: number;
   isBookmarked: boolean;
 };
+
+/**
+ * 이 앱에서 북마크를 켜거나 끈 장소 id(장소 상세 등 다른 화면 포함). 다른 멤버의 변경과 가릴 때 씁니다.
+ * 끝난 요청의 기록은 잠시 뒤 사라지므로, 계속 알아야 하면 화면이 받아 둡니다.
+ */
+export function useToggledBookmarkIds(tripId: number) {
+  return useMutationState({
+    filters: { mutationKey: ['place', 'bookmark', tripId, 'toggle'] },
+    select: mutation =>
+      (mutation.state.variables as ToggleBookmarkVariables | undefined)
+        ?.placeId,
+  });
+}
 
 /**
  * 장소의 북마크를 켜거나 끕니다. 지금 북마크한 상태면 해제하고, 아니면 북마크합니다.

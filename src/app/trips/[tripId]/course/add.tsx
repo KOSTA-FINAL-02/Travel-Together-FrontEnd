@@ -55,6 +55,7 @@ import {
   useBookmarks,
   usePlaceDetail,
   useToggleBookmark,
+  useToggledBookmarkIds,
   useTripPlaces,
 } from '@/hooks/use-place';
 import { useTrip } from '@/hooks/use-trip';
@@ -103,6 +104,7 @@ export default function CourseAddScreen() {
     isFetching: isFetchingBookmarks,
   } = useBookmarks(Number(tripId));
   useBookmarkRealtime(Number(tripId));
+  const toggledIds = useToggledBookmarkIds(Number(tripId));
   // 담긴 일차 배지와 담을 일차(course_id)는 코스 데이터에서 가져옵니다.
   const {
     data: courses,
@@ -225,6 +227,24 @@ export default function CourseAddScreen() {
     !isFetchingBookmarks
   ) {
     setFixedBookmarks(bookmarks);
+  }
+  // 고정한 뒤 다른 멤버가 북마크한 장소는 고정 목록 끝에 붙입니다(받은 페이지 밖의 장소도 보이게).
+  // 내가 켠 장소는 붙이지 않아 누른 줄이 움직이지 않습니다.
+  const [myToggledIds, setMyToggledIds] = useState(NO_SELECTION);
+  const newToggledIds = toggledIds.filter(
+    id => id !== undefined && !myToggledIds.includes(id),
+  ) as number[];
+  if (newToggledIds.length > 0) {
+    setMyToggledIds([...myToggledIds, ...new Set(newToggledIds)]);
+  }
+  if (fixedBookmarks !== null && bookmarks !== undefined) {
+    const added = bookmarks.filter(
+      place =>
+        !myToggledIds.includes(place.place_id) &&
+        !toggledIds.includes(place.place_id) &&
+        !fixedBookmarks.some(item => item.place_id === place.place_id),
+    );
+    if (added.length > 0) setFixedBookmarks([...fixedBookmarks, ...added]);
   }
 
   // 북마크보다도 위에 둘 고른 장소(최근에 고른 것부터). 받은 목록에 없는 장소도 보여, 어떻게 골랐든
