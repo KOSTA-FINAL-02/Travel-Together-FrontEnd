@@ -130,6 +130,8 @@ export function createNaverMapHtml(clientId: string): string {
   var markers = [];
   var line = null;
   var selectedIds = [];
+  // 마지막으로 초점을 옮긴 장소. 고른 것은 아니지만 묶음에 숨지 않게 따로 둡니다.
+  var focusedId = null;
   // 묶음 마커와 묶기 설정. 마지막으로 그릴 때의 값을 확대 단계가 바뀔 때도 씁니다.
   var clusters = [];
   var isClustering = false;
@@ -215,7 +217,12 @@ export function createNaverMapHtml(clientId: string): string {
     var projection = map.getProjection();
     var groups = [];
     markers.forEach(function (item) {
-      if (!canCluster || item.isRoute || isSelected(item.place)) {
+      if (
+        !canCluster ||
+        item.isRoute ||
+        isSelected(item.place) ||
+        item.place.id === focusedId
+      ) {
         showMarker(item.marker, true);
         return;
       }
@@ -452,6 +459,9 @@ export function createNaverMapHtml(clientId: string): string {
   window.restoreView = function () {
     if (!map || !savedView) return;
     stopMove();
+    // 상세를 닫으면 초점도 풀어 다시 묶이게 합니다.
+    focusedId = null;
+    applyClusters();
     if (map.getZoom() === savedView.zoom) {
       slideTo(savedView.center);
     } else {
@@ -468,6 +478,9 @@ export function createNaverMapHtml(clientId: string): string {
     });
     if (!item) return;
     stopMove();
+    // 확대를 그대로 두면 다시 묶을 계기가 없으므로 여기서 묶습니다.
+    focusedId = placeId;
+    applyClusters();
     // 이어서 다른 장소로 옮겨도 처음 위치를 남깁니다.
     if (isTemporary && !savedView) {
       savedView = { center: map.getCenter(), zoom: map.getZoom() };
