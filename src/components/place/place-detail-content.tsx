@@ -613,7 +613,7 @@ export function PlaceDetailContent({
         // 같은 날 같은 장소를 여러 번 담을 수 있으므로 이미 담긴 일차도 고를 수 있습니다.
         <DayPickerSheet
           placeName={place.place_name}
-          days={courses.map(course => course.day)}
+          days={courses}
           addedDays={days}
           fullDays={getFullDays(courses)}
           onSubmit={handlePickDay}

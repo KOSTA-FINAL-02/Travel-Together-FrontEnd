@@ -683,7 +683,7 @@ export default function CourseScreen() {
       {pickingPlace !== null && (
         <DayPickerSheet
           placeName={pickingPlace.place_name}
-          days={courses.map(course => course.day)}
+          days={courses}
           addedDays={getCourseDays(courses, pickingPlace.place_id)}
           fullDays={getFullDays(courses)}
           onSubmit={day => handlePickDay(pickingPlace, day)}
