@@ -46,6 +46,8 @@ export type MapPlace = {
   id: string;
   latitude: number;
   longitude: number;
+  /** 있으면 마커 아래에 적습니다. */
+  name?: string;
   /** true면 회색 마커로 흐리게 그립니다. (예: 북마크를 푼 장소) */
   isMuted?: boolean;
 };
@@ -96,6 +98,8 @@ type PlaceMapProps = {
   coveredBottom?: number;
   /** true 면 덮는 높이가 바뀌어도 지도를 옮기지 않고 로고만 옮깁니다. */
   isCenterFixed?: boolean;
+  /** true 면 가까운 일반 마커를 묶음 마커로 보여 줍니다. */
+  isClustered?: boolean;
   /** 있으면 내 위치를 파란 점으로 그립니다. 마커가 없으면 처음 한 번 그 위치로 엽니다. */
   myLocation?: MapLocation | null;
   /** 값이 바뀔 때마다 지도를 내 위치로 옮깁니다. (내 위치 버튼) */
@@ -122,6 +126,7 @@ export function PlaceMap({
   bottomInset = MAP_EDGE_PADDING,
   coveredBottom = 0,
   isCenterFixed = false,
+  isClustered = false,
   myLocation = null,
   recenterKey = 0,
   focus = null,
@@ -163,7 +168,7 @@ export function PlaceMap({
       left: MAP_EDGE_PADDING,
     };
     webViewRef.current?.injectJavaScript(
-      `window.drawPlaces(${placesJson}, ${routePlacesJson}, { fit: ${shouldFit}, fitPoints: ${fitPointsJson}, padding: ${JSON.stringify(padding)} }); true;`,
+      `window.drawPlaces(${placesJson}, ${routePlacesJson}, { fit: ${shouldFit}, fitPoints: ${fitPointsJson}, padding: ${JSON.stringify(padding)}, cluster: ${isClustered} }); true;`,
     );
   });
 
@@ -262,13 +267,14 @@ export function PlaceMap({
 
 /**
  * 지도(WebView)로 넘길 값을 마커를 그리는 데 필요한 것만 남깁니다.
- * WebView 는 외부 지도 스크립트를 불러오는 환경이라, 이름 같은 나머지 값은 넘기지 않습니다.
+ * WebView 는 외부 지도 스크립트를 불러오는 환경이라, 마커 아래에 적을 장소 이름 말고 나머지 값은 넘기지 않습니다.
  */
 function pickMarkerFields(place: MapPlace | RoutePlace) {
   return {
     id: place.id,
     latitude: place.latitude,
     longitude: place.longitude,
+    name: place.name,
     isMuted: place.isMuted,
     order: 'order' in place ? place.order : undefined,
   };
