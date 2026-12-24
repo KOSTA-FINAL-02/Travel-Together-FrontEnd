@@ -326,5 +326,9 @@ const styles = StyleSheet.create({
     borderRadius: Radius.pill,
     backgroundColor: Colors.stroke,
   },
-  back: { alignSelf: 'flex-start', paddingHorizontal: Spacing.md },
+  back: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+  },
 });
