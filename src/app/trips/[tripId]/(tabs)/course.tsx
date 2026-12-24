@@ -9,6 +9,7 @@ import { useHeaderHeight } from 'expo-router/react-navigation';
 import { useCallback, useReducer, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Animated,
   type LayoutChangeEvent,
   StyleSheet,
   useWindowDimensions,
@@ -87,6 +88,10 @@ export default function CourseScreen() {
   const [screenHeight, setScreenHeight] = useState(0);
   // 목록이 바로 보이도록 펼친 채로 시작합니다. 칩을 바꿔도 접거나 펼친 상태는 그대로 둡니다.
   const [isSheetExpanded, setIsSheetExpanded] = useState(true);
+  // 목록을 지도 끝까지 올린 상태. 일차 칩 줄은 남아 시트의 머리가 됩니다.
+  const [isSheetFull, setIsSheetFull] = useState(false);
+  // 시트가 올라가는 만큼(0~1) 칩 줄 뒤의 배경이 나타납니다.
+  const [sheetFullProgress] = useState(() => new Animated.Value(0));
   const {
     data: courses,
     isPending,
@@ -371,6 +376,8 @@ export default function CourseScreen() {
       },
       { startHeight: coveredBottom, headerHeight },
     );
+    // 끝까지 올린 목록에서 열면, 지도에서 그 장소를 볼 수 있게 목록을 내려 둡니다.
+    setIsSheetFull(false);
     setPressedPlaceKey(markerKey);
     // 상세 시트와 위의 칩 줄 사이에 그 장소를 둡니다.
     setMapFocus({
@@ -529,6 +536,12 @@ export default function CourseScreen() {
           onMarkerPress={handleMarkerPress}
         />
       )}
+      {/* 시트를 끝까지 올릴수록 지도를 덮어, 칩 줄과 시트가 한 화면처럼 보입니다. */}
+      <Animated.View
+        style={[styles.sheetBackdrop, { opacity: sheetFullProgress }]}
+        // 다 덮인 동안에는 보이지 않는 지도가 움직이지 않게 막습니다.
+        pointerEvents={isSheetFull ? 'auto' : 'none'}
+      />
       <View style={styles.chipOverlay}>
         <DayChipList
           courses={courses}
@@ -552,6 +565,11 @@ export default function CourseScreen() {
           bottomInset={insets.bottom}
           isExpanded={isSheetExpanded}
           onExpandedChange={setIsSheetExpanded}
+          // 칩 줄 바로 아래까지 올라갑니다.
+          fullHeight={screenHeight - CHIP_ROW_HEIGHT - Spacing.xs}
+          isFull={isSheetFull}
+          onFullChange={setIsSheetFull}
+          fullProgress={sheetFullProgress}
           header={
             selectedCourse === null ? (
               <PanelHeader title="북마크">
@@ -705,6 +723,14 @@ const styles = StyleSheet.create({
     fontSize: FontSize.md,
     color: Colors.textSecondary,
     textAlign: 'center',
+  },
+  sheetBackdrop: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: Colors.surface,
   },
   chipOverlay: {
     position: 'absolute',

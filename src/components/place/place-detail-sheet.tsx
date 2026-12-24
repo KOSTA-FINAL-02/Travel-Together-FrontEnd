@@ -265,6 +265,13 @@ function DetailPanel({
     outputRange: [Radius.lg, 0],
   });
 
+  // 끝까지 올려 화면을 채우면 손잡이 선을 지웁니다. 자리는 남아 있어 그대로 끌어 내릴 수 있습니다.
+  const handleOpacity = panelHeight.interpolate({
+    inputRange: [halfHeight, Math.max(fullHeight, halfHeight + 1)],
+    outputRange: [1, 0],
+    extrapolate: 'clamp',
+  });
+
   return (
     <Animated.View
       style={[
@@ -281,7 +288,9 @@ function DetailPanel({
       <View style={styles.body} {...(!isFull && panResponder.panHandlers)}>
         <View {...(isFull && panResponder.panHandlers)}>
           <View style={styles.handleArea}>
-            <View style={styles.handle} />
+            <Animated.View
+              style={[styles.handle, { opacity: handleOpacity }]}
+            />
           </View>
           <Pressable
             accessibilityRole="button"
