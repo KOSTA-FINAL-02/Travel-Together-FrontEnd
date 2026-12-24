@@ -1,6 +1,6 @@
 import * as Clipboard from 'expo-clipboard';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { MessageCircle, X } from 'lucide-react-native';
+import { X } from 'lucide-react-native';
 import { useState } from 'react';
 import {
   ActivityIndicator,
@@ -14,6 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { shareInvite } from '@/api/kakao-share';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
+import { KakaoButton } from '@/components/kakao-button';
 import { TripSummaryCard } from '@/components/trip/trip-summary-card';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 import { useTrip } from '@/hooks/use-trip';
@@ -109,16 +110,8 @@ export default function TripCreatedScreen() {
           }
         >
           <View style={styles.actions}>
-            <Button
+            <KakaoButton
               title="카카오톡으로 친구 초대하기"
-              variant="kakao"
-              icon={
-                <MessageCircle
-                  size={20}
-                  color={Colors.text}
-                  fill={Colors.text}
-                />
-              }
               onPress={handleInvite}
             />
             <Button
