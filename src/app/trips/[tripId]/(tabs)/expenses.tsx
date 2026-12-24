@@ -164,6 +164,14 @@ export default function ExpensesScreen() {
 
   return (
     <View style={styles.screen}>
+      {/* 저장 중에 시트를 닫았으면 스크롤 위치와 상관없이 실패 안내를 볼 수 있게 상단에 고정합니다. */}
+      {!isBudgetOpen && budgetError !== null && (
+        <View style={styles.budgetErrorBanner}>
+          <AppText accessibilityRole="alert" style={styles.noticeText}>
+            {budgetError}
+          </AppText>
+        </View>
+      )}
       <FlatList
         data={groups}
         keyExtractor={group => group.key}
@@ -215,13 +223,13 @@ export default function ExpensesScreen() {
                 <View style={styles.actions}>
                   <View style={styles.action}>
                     <Button
-                      title="수정"
+                      title="예산 수정"
                       variant="outline"
                       size="lg"
                       // 저장 중에 닫고 다시 열면 앞선 저장의 결과가 새 시트를 닫으므로 끝날 때까지 막습니다.
                       disabled={updateBudget.isPending}
                       onPress={() => {
-                        // 저장 중에 닫은 뒤 실패했으면 이전 에러가 남아 있을 수 있습니다.
+                        // 저장 중에 닫은 뒤 실패한 안내는 화면에서 이미 봤으므로 지웁니다.
                         setBudgetError(null);
                         setIsBudgetOpen(true);
                       }}
@@ -296,6 +304,10 @@ const styles = StyleSheet.create({
   header: { gap: Spacing.sm, marginHorizontal: -Spacing.md },
   headerCard: { paddingHorizontal: Spacing.md },
   notice: { gap: Spacing.sm, paddingHorizontal: Spacing.md },
+  budgetErrorBanner: {
+    paddingHorizontal: Spacing.md,
+    paddingTop: Spacing.sm,
+  },
   noticeText: { fontSize: FontSize.body, color: Colors.errorText },
   content: {
     gap: Spacing.lg,

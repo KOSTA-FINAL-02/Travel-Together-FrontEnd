@@ -44,6 +44,8 @@ export const Colors = {
   progress: '#F4C542',
   /** 파란 카드 위 진행 막대의 빈 부분 */
   progressTrack: '#FFFFFF33',
+  /** 정산 요약 카드 안 구분선 */
+  settlementDivider: '#FFFFFF66',
   /** 목록 안 구분선 */
   divider: '#F0F0F0',
   /** 지도에서 고른 마커. main 파랑처럼 채도를 낮춘 부드러운 노랑 */

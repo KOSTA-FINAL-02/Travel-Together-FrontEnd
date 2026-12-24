@@ -5,14 +5,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
-import { formatWon } from '@/components/expense/format-won';
 import { InvalidTripNotice } from '@/components/expense/invalid-trip-notice';
 import { isAccountMissing } from '@/components/expense/is-account-missing';
 import { SettlementSection } from '@/components/expense/settlement-section';
-import { SpentSummaryCard } from '@/components/expense/spent-summary-card';
+import { SettlementSummaryCard } from '@/components/expense/settlement-summary-card';
 import { sumItems } from '@/components/expense/sum-items';
 import { TripAccessRefusedNotice } from '@/components/expense/trip-access-refused-notice';
-import { useCountUp } from '@/components/expense/use-count-up';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 import { useSettlements, useUpdateSettlement } from '@/hooks/use-expense';
 import { useMember } from '@/hooks/use-member';
@@ -47,24 +45,24 @@ export default function SettleScreen() {
     }, [id, refetch]),
   );
 
-  /** 아직 완료하지 않은 금액의 합. 받을 돈과 보낼 돈을 상계하지 않습니다. */
-  const sumOpen = (direction: SettlementDirection) =>
-    (data ?? []).reduce(
-      (sum, settlement) => sum + sumItems(settlement, direction).openAmount,
-      0,
-    );
-
   const settlements = data ?? [];
-  const receiveAmount = sumOpen('RECEIVE');
-  const sendAmount = sumOpen('SEND');
-  // 화면의 줄과 같은 기준으로, 상대와 방향마다 한 건으로 셉니다.
-  const sums = settlements
-    .flatMap(item => [sumItems(item, 'SEND'), sumItems(item, 'RECEIVE')])
-    .filter(sum => sum.totalAmount > 0);
-  const doneCount = sums.filter(sum => sum.openAmount === 0).length;
 
-  const animatedSendAmount = useCountUp(sendAmount, focusCount);
-  const animatedDoneCount = useCountUp(doneCount, focusCount);
+  /** 방향별 금액과 건수의 합. 화면의 줄과 같은 기준으로 상대마다 한 건으로 셉니다. */
+  const sumDirection = (direction: SettlementDirection) => {
+    const sums = settlements
+      .map(settlement => sumItems(settlement, direction))
+      .filter(sum => sum.totalAmount > 0);
+    return {
+      openAmount: sums.reduce((total, sum) => total + sum.openAmount, 0),
+      totalAmount: sums.reduce((total, sum) => total + sum.totalAmount, 0),
+      count: sums.length,
+      doneCount: sums.filter(sum => sum.openAmount === 0).length,
+    };
+  };
+
+  const sendSummary = sumDirection('SEND');
+  const receiveSummary = sumDirection('RECEIVE');
+  const hasSettlements = sendSummary.count > 0 || receiveSummary.count > 0;
 
   if (!Number.isInteger(id) || id <= 0) return <InvalidTripNotice />;
 
@@ -122,19 +120,11 @@ export default function SettleScreen() {
   return (
     <SafeAreaView style={styles.screen} edges={['bottom']}>
       <ScrollView contentContainerStyle={styles.content}>
-        <SpentSummaryCard
-          title="받을 금액"
-          amount={receiveAmount}
-          progress={sums.length > 0 ? doneCount / sums.length : 0}
+        <SettlementSummaryCard
+          send={sendSummary}
+          receive={receiveSummary}
           animationTrigger={focusCount}
-        >
-          <AppText style={styles.sendText}>
-            보낼 금액 {formatWon(animatedSendAmount)}
-          </AppText>
-          <AppText style={styles.progressText}>
-            {sums.length}건 중 {animatedDoneCount}건 완료
-          </AppText>
-        </SpentSummaryCard>
+        />
         {isError && (
           <View style={styles.notice}>
             <AppText style={styles.error}>
@@ -167,21 +157,23 @@ export default function SettleScreen() {
             </Link>
           </View>
         )}
-        {sums.length === 0 ? (
+        {!hasSettlements ? (
           <AppText style={styles.message}>정산할 내역이 없어요.</AppText>
         ) : (
           <>
             <SettlementSection
-              title="정산하기"
+              title="보낼 돈"
               direction="SEND"
               settlements={settlements}
+              // 최신 SEND 내역을 재조회하는 동안에는 송금 동작을 막습니다. (흐려짐은 KakaoPayButton 에서 분리)
               isDisabled={isFetching || isError}
               isStale={isError}
+              // 나간 상대는 받을 돈을 완료하면 보낼 돈도 함께 완료되므로, 요청 중에는 송금도 막습니다.
               pendingMemberIds={pendingMemberIds}
               onToggleDone={handleToggleDone}
             />
             <SettlementSection
-              title="정산받기"
+              title="받을 돈"
               direction="RECEIVE"
               settlements={settlements}
               isDisabled={isFetching || isError}
@@ -206,17 +198,6 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.background,
   },
   content: { gap: Spacing.md, padding: Spacing.md },
-  progressText: {
-    fontSize: FontSize.body,
-    fontWeight: '700',
-    color: Colors.surface,
-    textAlign: 'right',
-  },
-  sendText: {
-    fontSize: FontSize.title,
-    fontWeight: '700',
-    color: Colors.surface,
-  },
   notice: { gap: Spacing.sm },
   error: { fontSize: FontSize.body, color: Colors.errorText },
   hint: { fontSize: FontSize.body, fontWeight: '600', color: Colors.black },

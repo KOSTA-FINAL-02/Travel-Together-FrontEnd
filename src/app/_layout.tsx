@@ -107,7 +107,7 @@ export default function RootLayout() {
               />
               <Stack.Screen
                 name="trips/[tripId]/expenses/settle"
-                options={{ title: '정산하기' }}
+                options={{ title: '정산' }}
               />
               <Stack.Screen
                 name="trips/[tripId]/created"

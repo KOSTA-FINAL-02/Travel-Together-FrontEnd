@@ -6,7 +6,7 @@ import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 
 type ButtonProps = Omit<PressableProps, 'children' | 'style'> & {
   title: string;
-  variant?: 'primary' | 'secondary' | 'outline' | 'muted' | 'kakao' | 'navy';
+  variant?: 'primary' | 'secondary' | 'outline' | 'muted' | 'navy';
   /** 글자 앞에 붙는 아이콘 */
   icon?: ReactNode;
   /**
@@ -44,7 +44,6 @@ export function Button({
               styles.label,
               size === 'lg' && styles.largeLabel,
               (variant === 'primary' || variant === 'navy') && styles.onPrimary,
-              variant === 'kakao' && size === 'lg' && styles.onKakao,
             ]}
           >
             {title}
@@ -79,14 +78,12 @@ const styles = StyleSheet.create({
   },
   /** 되돌리거나 빼는 동작 */
   muted: { backgroundColor: Colors.borderLight },
-  kakao: { backgroundColor: Colors.kakao },
   /** 파란 카드 위의 진한 버튼 */
   navy: { backgroundColor: Colors.navy },
   dimmed: { opacity: 0.6 },
   large: { minHeight: 50 },
   small: { minHeight: 40, paddingHorizontal: Spacing.sm + Spacing.xs },
   largeLabel: { fontSize: FontSize.title, fontWeight: '700' },
-  onKakao: { color: Colors.kakaoText },
   label: { fontSize: FontSize.md, fontWeight: '600', color: Colors.text },
   onPrimary: { color: Colors.surface },
 });

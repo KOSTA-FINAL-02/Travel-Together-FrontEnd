@@ -14,7 +14,7 @@ import { BANKS } from '@/constants/bank';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 import type { Settlement } from '@/types/expense';
 
-/** 복사·되돌리기 안내를 보여 주는 시간 */
+/** 계좌번호 복사 안내를 보여 주는 시간 */
 const NOTICE_MS = 3000;
 
 type SettlementItemProps = {
@@ -89,35 +89,23 @@ export function SettlementItem({
           <View style={styles.doneRow}>
             <Check color={Colors.blue} size={18} />
             <AppText style={styles.done}>
-              {isSend ? '보냈어요' : '받았어요'}
+              {isSend ? '정산 완료' : '받았어요'}
             </AppText>
           </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{ disabled: isDisabled }}
-            disabled={isDisabled}
-            hitSlop={Spacing.md}
-            style={({ pressed }) => (pressed || isDisabled) && styles.dimmed}
-            onPress={() => {
-              // 서버는 내가 받을 내역만 되돌립니다. 보낸 쪽에서 요청하면
-              // 같은 상대에게서 받은 내역이 대신 풀리므로 보내지 않고 안내합니다.
-              if (isSend) {
-                setNotice(
-                  `돈을 받은 사람만 되돌릴 수 있어요. ${nickname}님에게 요청해 주세요.`,
-                );
-              } else {
-                onToggleDone(false);
-              }
-            }}
-          >
-            <AppText style={styles.undo}>되돌리기</AppText>
-          </Pressable>
+          {/* 정산하기(보낼 돈)는 받는 사람만 되돌릴 수 있으므로 정산받기에서만 되돌리기 버튼을 표시합니다. */}
+          {!isSend && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ disabled: isDisabled }}
+              disabled={isDisabled}
+              hitSlop={Spacing.md}
+              style={({ pressed }) => (pressed || isDisabled) && styles.dimmed}
+              onPress={() => onToggleDone(false)}
+            >
+              <AppText style={styles.undo}>되돌리기</AppText>
+            </Pressable>
+          )}
         </View>
-      )}
-      {isDone && notice !== null && (
-        <AppText accessibilityRole="alert" style={styles.sub}>
-          {notice}
-        </AppText>
       )}
       {!isDone && !isSend && (
         <Button
@@ -134,14 +122,16 @@ export function SettlementItem({
             <AppText style={styles.sub}>
               최신 내역을 불러온 뒤 계좌를 볼 수 있어요.
             </AppText>
-          ) : isAccountMissing(settlement) || accountNum === null ? (
+          ) : bankCode === null ||
+            accountNum === null ||
+            isAccountMissing(settlement) ? (
             <AppText style={styles.sub}>
               상대가 아직 계좌를 등록하지 않았어요.
             </AppText>
           ) : (
             <>
               <KakaoPayButton
-                bankCode={bankCode ?? ''}
+                bankCode={bankCode}
                 accountNum={accountNum}
                 amount={openAmount}
                 disabled={isDisabled}
