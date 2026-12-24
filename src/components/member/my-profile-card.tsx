@@ -55,6 +55,7 @@ const styles = StyleSheet.create({
     padding: Spacing.md,
     gap: Spacing.md,
     borderRadius: Radius.card,
+    borderCurve: 'continuous',
     backgroundColor: Colors.surface,
     boxShadow: Shadow.card,
   },

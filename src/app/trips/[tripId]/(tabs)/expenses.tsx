@@ -1,6 +1,6 @@
 import { Link, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
+import { FlatList, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
@@ -8,11 +8,13 @@ import { Button } from '@/components/button';
 import { BudgetSheet } from '@/components/expense/budget-sheet';
 import { DayChips, type DayChipOption } from '@/components/expense/day-chips';
 import { ExpenseGroup } from '@/components/expense/expense-group';
+import { ExpenseSkeleton } from '@/components/expense/expense-skeleton';
 import { formatWon } from '@/components/expense/format-won';
 import { InvalidTripNotice } from '@/components/expense/invalid-trip-notice';
 import { SpentSummaryCard } from '@/components/expense/spent-summary-card';
 import { TripAccessRefusedNotice } from '@/components/expense/trip-access-refused-notice';
 import { useCountUp } from '@/components/expense/use-count-up';
+import { FadeInView } from '@/components/fade-in-view';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 import { useCourses } from '@/hooks/use-course';
 import {
@@ -27,6 +29,8 @@ import { isTripAccessRefused, isTripNotFound } from '@/hooks/use-trip';
 const ALL_KEY = 'ALL';
 /** 목록 끝이 '지출 등록' 버튼에 가리지 않게 비워 두는 높이 */
 const FAB_CLEARANCE = 96;
+/** 불러오는 동안 요약 카드 자리의 높이 */
+const SUMMARY_HEIGHT = 208;
 
 export default function ExpensesScreen() {
   const { tripId } = useLocalSearchParams<{ tripId: string }>();
@@ -37,6 +41,10 @@ export default function ExpensesScreen() {
   const coursesQuery = useCourses(id);
   const courses = coursesQuery.data ?? [];
   const updateBudget = useUpdateBudget(id);
+  // 자리를 보여 준 뒤에만 내용이 서서히 나타납니다.
+  const [wasLoading] = useState(
+    expensesQuery.isPending || summaryQuery.isPending || coursesQuery.isPending,
+  );
   const [selectedKey, setSelectedKey] = useState(ALL_KEY);
   const [isBudgetOpen, setIsBudgetOpen] = useState(false);
   const [budgetError, setBudgetError] = useState<string | null>(null);
@@ -90,11 +98,7 @@ export default function ExpensesScreen() {
     summaryQuery.isPending ||
     coursesQuery.isPending
   ) {
-    return (
-      <View style={styles.center}>
-        <ActivityIndicator color={Colors.main} />
-      </View>
-    );
+    return <ExpenseSkeleton summaryHeight={SUMMARY_HEIGHT} hasChips />;
   }
 
   // 이 여행을 더 볼 수 없다는 응답(나갔거나 강퇴됨 40300, 삭제됨 40403)이면
@@ -163,7 +167,7 @@ export default function ExpensesScreen() {
   };
 
   return (
-    <View style={styles.screen}>
+    <FadeInView isAnimated={wasLoading} style={styles.screen}>
       {/* 저장 중에 시트를 닫았으면 스크롤 위치와 상관없이 실패 안내를 볼 수 있게 상단에 고정합니다. */}
       {!isBudgetOpen && budgetError !== null && (
         <View style={styles.budgetErrorBanner}>
@@ -287,7 +291,7 @@ export default function ExpensesScreen() {
           }}
         />
       )}
-    </View>
+    </FadeInView>
   );
 }
 

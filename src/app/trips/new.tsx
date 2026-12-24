@@ -1,5 +1,6 @@
 import { router, Stack } from 'expo-router';
 import { useHeaderHeight } from 'expo-router/react-navigation';
+import { User, Users, type LucideIcon } from 'lucide-react-native';
 import { Fragment, useEffect, useRef } from 'react';
 import {
   Keyboard,
@@ -14,6 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { ChatBubble } from '@/components/chat-bubble';
+import { FadeInView } from '@/components/fade-in-view';
 import { ChatInput } from '@/components/trip/chat-input';
 import { ChoiceChip } from '@/components/trip/choice-chip';
 import { StepProgress } from '@/components/trip/step-progress';
@@ -22,8 +24,15 @@ import { useCreateTrip } from '@/hooks/use-trip';
 import { useTripFormStore } from '@/stores/trip-form-store';
 import type { TripCompanion, TripForm } from '@/types/trip';
 
-const COMPANIONS: TripCompanion[] = ['혼자', '친구와 함께'];
-const DURATIONS = [1, 2, 3, 4, 5];
+const COMPANIONS: { value: TripCompanion; icon: LucideIcon }[] = [
+  { value: '혼자', icon: User },
+  { value: '친구와 함께', icon: Users },
+];
+/** 여행 일수. 안쪽 배열이 한 줄입니다. */
+const DURATION_ROWS = [
+  [1, 2],
+  [3, 4, 5],
+];
 
 /**
  * 질문 순서. 답하면 다음 질문이 나옵니다.
@@ -94,7 +103,7 @@ export default function NewTripScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['bottom']}>
-      <Stack.Screen options={{ title: '새 여행 만들기' }} />
+      <Stack.Screen options={{ title: '새로운 여행 시작하기' }} />
       <KeyboardAvoidingView
         style={styles.flex}
         behavior="padding"
@@ -113,56 +122,68 @@ export default function NewTripScreen() {
           onContentSizeChange={() => scrollRef.current?.scrollToEnd()}
           onLayout={() => scrollRef.current?.scrollToEnd()}
         >
-          {shownSteps.map(step => (
-            <Fragment key={step.key}>
-              <ChatBubble text={step.question} />
-              {answers[step.key] !== undefined && (
-                <ChatBubble text={formatAnswer(step.key, answers)} isMine />
-              )}
-            </Fragment>
-          ))}
-          {isDone && <ChatBubble text="좋아요! 이제 모임을 만들어 볼까요?" />}
+          {shownSteps.map(step => {
+            // 답을 고르는 질문은 말풍선을 넓혀 고를 답을 안에 함께 보여 줍니다.
+            const isChoosing = step.key === stepKey && step.key !== 'tripName';
+            return (
+              <Fragment key={step.key}>
+                <ChatBubble
+                  text={step.question}
+                  style={isChoosing && styles.choosing}
+                >
+                  {isChoosing && (
+                    <FadeInView isAnimated style={styles.choices}>
+                      {step.key === 'companion' ? (
+                        <View style={styles.choiceRow}>
+                          {COMPANIONS.map(({ value, icon }) => (
+                            <ChoiceChip
+                              key={value}
+                              label={value}
+                              icon={icon}
+                              onPress={() => setAnswer('companion', value)}
+                            />
+                          ))}
+                        </View>
+                      ) : (
+                        DURATION_ROWS.map(row => (
+                          <View key={row[0]} style={styles.choiceRow}>
+                            {row.map(days => (
+                              <ChoiceChip
+                                key={days}
+                                label={formatDuration(days)}
+                                onPress={() => setAnswer('duration', days)}
+                              />
+                            ))}
+                          </View>
+                        ))
+                      )}
+                    </FadeInView>
+                  )}
+                </ChatBubble>
+                {answers[step.key] !== undefined && (
+                  <ChatBubble text={formatAnswer(step.key, answers)} isMine />
+                )}
+              </Fragment>
+            );
+          })}
+          {isDone && <ChatBubble text="좋아요! 이제 여행을 만들어 볼까요?" />}
         </ScrollView>
 
         <View style={styles.answerArea}>
           {stepKey === 'tripName' && (
             <ChatInput
               key="tripName"
-              placeholder="예: 제주도 여행"
+              placeholder="여행 이름을 입력해 주세요"
               maxLength={20}
               onSubmit={value => setAnswer('tripName', value)}
             />
-          )}
-
-          {stepKey === 'companion' && (
-            <View style={styles.chips}>
-              {COMPANIONS.map(companion => (
-                <ChoiceChip
-                  key={companion}
-                  label={companion}
-                  onPress={() => setAnswer('companion', companion)}
-                />
-              ))}
-            </View>
-          )}
-
-          {stepKey === 'duration' && (
-            <View style={styles.chips}>
-              {DURATIONS.map(days => (
-                <ChoiceChip
-                  key={days}
-                  label={formatDuration(days)}
-                  onPress={() => setAnswer('duration', days)}
-                />
-              ))}
-            </View>
           )}
 
           {isDone && (
             <>
               {error && <AppText style={styles.error}>{error.message}</AppText>}
               <Button
-                title={isPending ? '만드는 중...' : '모임 만들기'}
+                title={isPending ? '만드는 중…' : '여행 만들기'}
                 disabled={isPending}
                 onPress={handleCreate}
               />
@@ -179,6 +200,12 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   messages: { paddingHorizontal: Spacing.md, gap: Spacing.sm },
   answerArea: { padding: Spacing.md, gap: Spacing.sm },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
+  choosing: {
+    alignSelf: 'stretch',
+    maxWidth: '100%',
+    paddingBottom: Spacing.md,
+  },
+  choices: { gap: Spacing.sm, marginTop: Spacing.sm + Spacing.xs },
+  choiceRow: { flexDirection: 'row', gap: Spacing.sm },
   error: { fontSize: FontSize.sm, color: Colors.danger },
 });

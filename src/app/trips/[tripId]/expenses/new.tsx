@@ -314,7 +314,7 @@ function NewExpenseForm({ tripId }: NewExpenseFormProps) {
           setFailure({
             requestKey: null,
             message:
-              '지출을 등록하지 못했어요. 구성원이 바뀌었어요. 나눌 사람을 확인해 주세요.',
+              '지출을 등록하지 못했어요. 멤버가 바뀌었어요. 나눌 사람을 확인해 주세요.',
           });
           return;
         }
@@ -507,10 +507,10 @@ function NewExpenseForm({ tripId }: NewExpenseFormProps) {
           {tripQuery.isError && !tripQuery.isFetching && (
             <>
               <AppText style={styles.warning}>
-                최신 구성원을 불러오지 못했어요. 다시 시도해 주세요.
+                최신 멤버를 불러오지 못했어요. 다시 시도해 주세요.
               </AppText>
               <Button
-                title="구성원 다시 불러오기"
+                title="멤버 다시 불러오기"
                 variant="secondary"
                 onPress={() => tripQuery.refetch()}
               />
@@ -556,6 +556,7 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
     padding: Spacing.md,
     borderRadius: Radius.md,
+    borderCurve: 'continuous',
     backgroundColor: Colors.surface,
   },
   cardHeader: {
@@ -572,6 +573,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     padding: Spacing.xs,
     borderRadius: Radius.md,
+    borderCurve: 'continuous',
     backgroundColor: Colors.stroke,
   },
   toggleItem: {
@@ -589,6 +591,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.borderLight,
     borderRadius: Radius.md,
+    borderCurve: 'continuous',
   },
   placeOn: { borderColor: Colors.main, backgroundColor: Colors.lightBlue },
   placeName: {

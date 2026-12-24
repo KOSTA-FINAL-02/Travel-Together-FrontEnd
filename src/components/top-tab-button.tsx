@@ -19,7 +19,7 @@ export function TopTabButton({
       accessibilityRole="tab"
       accessibilityState={{ selected: isFocused }}
       {...props}
-      style={[styles.button, isFocused && styles.focused]}
+      style={styles.button}
     >
       <AppText style={[styles.label, isFocused && styles.focusedLabel]}>
         {label}
@@ -32,11 +32,10 @@ const styles = StyleSheet.create({
   button: {
     flex: 1,
     alignItems: 'center',
-    paddingVertical: Spacing.md,
-    borderBottomWidth: 2,
-    borderBottomColor: 'transparent',
+    paddingTop: Spacing.md,
+    // 아래 2 는 TopTabIndicator 의 밑줄 자리입니다.
+    paddingBottom: Spacing.md + 2,
   },
-  focused: { borderBottomColor: Colors.main },
   label: { fontSize: FontSize.md, color: Colors.textSecondary },
   focusedLabel: { color: Colors.main, fontWeight: '600' },
 });

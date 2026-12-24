@@ -20,7 +20,7 @@ function getErrorCode(error: unknown) {
  */
 export async function getKakaoAccessToken(): Promise<string | null> {
   if (Platform.OS === 'web') {
-    throw new Error('카카오 로그인은 앱에서만 사용할 수 있습니다.');
+    throw new Error('카카오 로그인은 앱에서만 쓸 수 있어요.');
   }
   if (isRunningInExpoGo()) {
     throw new Error('카카오 로그인은 개발 빌드에서 쓸 수 있습니다.');
@@ -46,6 +46,6 @@ export async function getKakaoAccessToken(): Promise<string | null> {
     if (typeof code === 'string' && CANCEL_CODES.includes(code)) return null;
     // SDK 메시지는 개발자용이라 화면에는 안내 문구만 보여주고, 원인은 로그로 남깁니다.
     console.warn('카카오 로그인 실패', code, error);
-    throw new Error('카카오 로그인에 실패했습니다. 다시 시도해 주세요.');
+    throw new Error('카카오 로그인에 실패했어요. 다시 시도해 주세요.');
   }
 }

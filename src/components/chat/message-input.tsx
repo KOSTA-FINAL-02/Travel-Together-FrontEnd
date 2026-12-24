@@ -1,7 +1,8 @@
 import { Send } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { StyleSheet, TextInput, View } from 'react-native';
 
+import { PressableScale } from '@/components/pressable-scale';
 import {
   Colors,
   FontFamily,
@@ -10,7 +11,7 @@ import {
   Spacing,
 } from '@/constants/theme';
 
-const PLACEHOLDER = '메시지를 입력해주세요';
+const PLACEHOLDER = '메시지를 입력해 주세요';
 
 type MessageInputProps = {
   /** 보냈으면 true 를 돌려줍니다. false 면 입력한 내용을 지우지 않고 남겨 둡니다. */
@@ -39,19 +40,17 @@ export function MessageInput({ onSubmit }: MessageInputProps) {
         onSubmitEditing={handleSubmit}
         style={styles.input}
       />
-      <Pressable
+      <PressableScale
         accessibilityRole="button"
         accessibilityLabel="보내기"
         accessibilityState={{ disabled: !canSubmit }}
         disabled={!canSubmit}
         onPress={handleSubmit}
+        feedback="fade"
+        style={styles.send}
       >
-        {({ pressed }) => (
-          <View style={[styles.send, pressed && styles.pressed]}>
-            <Send size={16} color={Colors.surface} />
-          </View>
-        )}
-      </Pressable>
+        <Send size={16} color={Colors.surface} />
+      </PressableScale>
     </View>
   );
 }
@@ -78,5 +77,4 @@ const styles = StyleSheet.create({
     borderRadius: Radius.pill,
     backgroundColor: Colors.main,
   },
-  pressed: { opacity: 0.6 },
 });

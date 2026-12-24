@@ -189,7 +189,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
         await enqueue(eraseStored);
       } catch {
         throw new Error(
-          '기기에 저장된 이전 로그인 정보를 지우지 못했습니다. 다시 시도해 주세요.',
+          '기기에 저장된 이전 로그인 정보를 지우지 못했어요. 다시 시도해 주세요.',
         );
       }
     }

@@ -1,18 +1,10 @@
 import type { ReactNode } from 'react';
-import {
-  KeyboardAvoidingView,
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  View,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
+import { BottomSheet } from '@/components/bottom-sheet';
 import { Button } from '@/components/button';
-import { KeyboardFill } from '@/components/keyboard-fill';
-import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
+import { Colors, FontSize, Spacing } from '@/constants/theme';
 
 type FormSheetProps = {
   title: string;
@@ -35,69 +27,60 @@ export function FormSheet({
   children,
 }: FormSheetProps) {
   return (
-    <Modal transparent animationType="fade" onRequestClose={onClose}>
-      <KeyboardAvoidingView style={styles.container} behavior="padding">
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="닫기"
-          style={styles.backdrop}
-          onPress={onClose}
-        />
-        <SafeAreaView style={styles.sheet} edges={['bottom']}>
-          <KeyboardFill />
-          <ScrollView
-            keyboardShouldPersistTaps="handled"
-            contentContainerStyle={styles.content}
-          >
-            <View style={styles.titleRow}>
-              <AppText accessibilityRole="header" style={styles.title}>
-                {title}
-              </AppText>
-              {subtitle !== null && (
-                <AppText style={styles.subtitle}>{subtitle}</AppText>
-              )}
+    <BottomSheet
+      onClose={onClose}
+      header={() => (
+        <View style={styles.titleRow}>
+          <AppText accessibilityRole="header" style={styles.title}>
+            {title}
+          </AppText>
+          {subtitle !== null && (
+            <AppText style={styles.subtitle}>{subtitle}</AppText>
+          )}
+        </View>
+      )}
+    >
+      {close => (
+        <ScrollView
+          keyboardShouldPersistTaps="handled"
+          style={styles.scroll}
+          contentContainerStyle={styles.content}
+        >
+          {children}
+          <View style={styles.buttons}>
+            <View style={styles.cancel}>
+              <Button
+                title="취소"
+                variant="secondary"
+                size="lg"
+                onPress={close}
+              />
             </View>
-            {children}
-            <View style={styles.buttons}>
-              <View style={styles.cancel}>
-                <Button
-                  title="취소"
-                  variant="secondary"
-                  size="lg"
-                  onPress={onClose}
-                />
-              </View>
-              <View style={styles.submit}>
-                <Button
-                  title={submitTitle}
-                  size="lg"
-                  disabled={!canSubmit}
-                  onPress={onSubmit}
-                />
-              </View>
+            <View style={styles.submit}>
+              <Button
+                title={submitTitle}
+                size="lg"
+                disabled={!canSubmit}
+                onPress={onSubmit}
+              />
             </View>
-          </ScrollView>
-        </SafeAreaView>
-      </KeyboardAvoidingView>
-    </Modal>
+          </View>
+        </ScrollView>
+      )}
+    </BottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, justifyContent: 'flex-end' },
-  backdrop: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: Colors.black,
-    opacity: 0.3,
-  },
-  sheet: {
-    maxHeight: '85%',
-    backgroundColor: Colors.surface,
-    borderTopLeftRadius: Radius.sm,
-    borderTopRightRadius: Radius.sm,
-  },
   content: { padding: Spacing.md, gap: Spacing.lg },
-  titleRow: { flexDirection: 'row', alignItems: 'flex-end', gap: Spacing.sm },
+  scroll: { flexShrink: 1 },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: Spacing.sm,
+    paddingTop: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+  },
   title: { fontSize: FontSize.lg, fontWeight: '600', color: Colors.black },
   subtitle: { fontSize: FontSize.xs, color: Colors.textSecondary },
   buttons: { flexDirection: 'row', gap: Spacing.sm },

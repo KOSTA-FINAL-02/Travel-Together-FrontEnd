@@ -6,6 +6,7 @@ import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { CourseSectionHeader } from '@/components/course-section-header';
+import { PressableScale } from '@/components/pressable-scale';
 import { Colors, FontSize, Radius, Shadow, Spacing } from '@/constants/theme';
 import {
   COURSE_SECTIONS,
@@ -154,7 +155,8 @@ export function CoursePlanCard({
           </View>
           {!isLast && <View style={styles.line} />}
         </View>
-        <Pressable
+        <PressableScale
+          feedback="fade"
           accessibilityRole="button"
           accessibilityLabel={`${place.place_name} 상세 보기`}
           onPress={() =>
@@ -163,11 +165,8 @@ export function CoursePlanCard({
               params: { placeId: String(place.place_id), tripId },
             })
           }
-          style={({ pressed }) => [
-            styles.info,
-            !isLast && styles.infoSpacing,
-            pressed && styles.pressed,
-          ]}
+          containerStyle={styles.infoArea}
+          style={[styles.info, !isLast && styles.infoSpacing]}
         >
           <View style={styles.nameRow}>
             <AppText style={styles.name}>{place.place_name}</AppText>
@@ -176,7 +175,7 @@ export function CoursePlanCard({
           {place.reason ? (
             <AppText style={styles.reason}>{place.reason}</AppText>
           ) : null}
-        </Pressable>
+        </PressableScale>
       </View>
     );
   };
@@ -293,6 +292,7 @@ const styles = StyleSheet.create({
     marginTop: Spacing.sm,
     padding: Spacing.md,
     borderRadius: Radius.card,
+    borderCurve: 'continuous',
     backgroundColor: Colors.surface,
     boxShadow: Shadow.card,
   },
@@ -329,9 +329,9 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.highlight,
   },
   line: { flex: 1, width: 2, backgroundColor: Colors.stroke },
-  info: { flex: 1, gap: Spacing.xs },
+  infoArea: { flex: 1 },
+  info: { gap: Spacing.xs },
   infoSpacing: { paddingBottom: Spacing.md },
-  pressed: { opacity: 0.6 },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.xs },
   name: {
     flexShrink: 1,

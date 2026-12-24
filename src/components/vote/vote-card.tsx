@@ -1,7 +1,8 @@
 import { Image } from 'expo-image';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
+import { PressableScale } from '@/components/pressable-scale';
 import { Colors, FontSize, Radius, Shadow, Spacing } from '@/constants/theme';
 import type { Vote } from '@/types/vote';
 
@@ -72,7 +73,7 @@ export function VoteCard({ vote, isSubmitting, onSelect }: VoteCardProps) {
         {vote.options.map(option => {
           const isSelected = option.is_selected;
           return (
-            <Pressable
+            <PressableScale
               key={option.vote_option_id}
               accessibilityRole="radio"
               accessibilityState={{
@@ -81,30 +82,24 @@ export function VoteCard({ vote, isSubmitting, onSelect }: VoteCardProps) {
               }}
               disabled={isClosed || isSubmitting}
               onPress={() => onSelect(option.vote_option_id)}
+              style={[
+                styles.choice,
+                isSelected &&
+                  (isClosed ? styles.closedChoice : styles.selectedChoice),
+              ]}
             >
-              {({ pressed }) => (
-                <View
-                  style={[
-                    styles.choice,
-                    isSelected &&
-                      (isClosed ? styles.closedChoice : styles.selectedChoice),
-                    pressed && styles.pressed,
-                  ]}
-                >
-                  <AppText
-                    style={[
-                      styles.choiceText,
-                      isSelected &&
-                        (isClosed
-                          ? styles.closedChoiceText
-                          : styles.selectedChoiceText),
-                    ]}
-                  >
-                    {option.content}
-                  </AppText>
-                </View>
-              )}
-            </Pressable>
+              <AppText
+                style={[
+                  styles.choiceText,
+                  isSelected &&
+                    (isClosed
+                      ? styles.closedChoiceText
+                      : styles.selectedChoiceText),
+                ]}
+              >
+                {option.content}
+              </AppText>
+            </PressableScale>
           );
         })}
       </View>
@@ -137,6 +132,7 @@ const styles = StyleSheet.create({
     gap: Spacing.md + Spacing.xs,
     padding: Spacing.md,
     borderRadius: Radius.md,
+    borderCurve: 'continuous',
     backgroundColor: Colors.surface,
     boxShadow: Shadow.card,
   },
@@ -162,6 +158,7 @@ const styles = StyleSheet.create({
     width: 60,
     height: 60,
     borderRadius: Radius.md,
+    borderCurve: 'continuous',
     backgroundColor: Colors.imagePlaceholder,
   },
   placeText: { flexShrink: 1, gap: Spacing.sm },
@@ -188,6 +185,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.stroke,
     borderRadius: Radius.md,
+    borderCurve: 'continuous',
     backgroundColor: Colors.surface,
   },
   selectedChoice: {
@@ -202,5 +200,4 @@ const styles = StyleSheet.create({
   },
   selectedChoiceText: { color: Colors.navy },
   closedChoiceText: { color: Colors.surface },
-  pressed: { opacity: 0.6 },
 });

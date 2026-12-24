@@ -1,7 +1,8 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { CategoryTag } from '@/components/place/category-tag';
+import { PressableScale } from '@/components/pressable-scale';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 import type { MyReview } from '@/types/place';
 
@@ -13,35 +14,32 @@ type MyReviewCardProps = {
 /** 마이페이지 후기 탭의 한 건: 장소 이름·분류, 작성일, 내용, 고른 칩 */
 export function MyReviewCard({ review, onPress }: MyReviewCardProps) {
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="button"
-      accessibilityHint="장소 상세를 엽니다"
+      accessibilityHint="장소 상세를 열어요"
       onPress={onPress}
+      style={styles.card}
     >
-      {({ pressed }) => (
-        <View style={[styles.card, pressed && styles.pressed]}>
-          <View style={styles.header}>
-            <View style={styles.place}>
-              <AppText style={styles.placeName} numberOfLines={1}>
-                {review.place_name}
-              </AppText>
-              <AppText style={styles.category}>{review.category_name}</AppText>
-            </View>
-            <AppText style={styles.date}>
-              {review.created_at.slice(2, 10).replaceAll('-', '.')}
-            </AppText>
-          </View>
-          <AppText style={styles.content}>{review.content}</AppText>
-          {review.review_chips.length > 0 && (
-            <View style={styles.chips}>
-              {review.review_chips.map(chip => (
-                <CategoryTag key={chip.review_chip_id} label={chip.label} />
-              ))}
-            </View>
-          )}
+      <View style={styles.header}>
+        <View style={styles.place}>
+          <AppText style={styles.placeName} numberOfLines={1}>
+            {review.place_name}
+          </AppText>
+          <AppText style={styles.category}>{review.category_name}</AppText>
+        </View>
+        <AppText style={styles.date}>
+          {review.created_at.slice(2, 10).replaceAll('-', '.')}
+        </AppText>
+      </View>
+      <AppText style={styles.content}>{review.content}</AppText>
+      {review.review_chips.length > 0 && (
+        <View style={styles.chips}>
+          {review.review_chips.map(chip => (
+            <CategoryTag key={chip.review_chip_id} label={chip.label} />
+          ))}
         </View>
       )}
-    </Pressable>
+    </PressableScale>
   );
 }
 
@@ -50,9 +48,9 @@ const styles = StyleSheet.create({
     padding: Spacing.md,
     gap: Spacing.sm,
     borderRadius: Radius.card,
+    borderCurve: 'continuous',
     backgroundColor: Colors.surface,
   },
-  pressed: { opacity: 0.6 },
   header: {
     flexDirection: 'row',
     alignItems: 'center',

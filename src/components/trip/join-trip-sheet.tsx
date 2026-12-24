@@ -1,20 +1,13 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import {
-  KeyboardAvoidingView,
-  Modal,
-  Pressable,
-  StyleSheet,
-  View,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
+import { BottomSheet } from '@/components/bottom-sheet';
 import { Button } from '@/components/button';
 import { Input } from '@/components/input';
-import { KeyboardFill } from '@/components/keyboard-fill';
 import { getJoinErrorMessage } from '@/components/trip/join-error-message';
-import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
+import { Colors, FontSize, Spacing } from '@/constants/theme';
 import { useJoinTrip } from '@/hooks/use-trip';
 
 /** 초대 코드 길이. 서버가 만드는 코드와 같습니다. */
@@ -59,64 +52,52 @@ export function JoinTripSheet({ onClose }: JoinTripSheetProps) {
   };
 
   return (
-    <Modal transparent animationType="fade" onRequestClose={onClose}>
-      <KeyboardAvoidingView style={styles.container} behavior="padding">
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="닫기"
-          style={styles.backdrop}
-          onPress={onClose}
-        />
-        <SafeAreaView style={styles.sheet} edges={['bottom']}>
-          <KeyboardFill />
-          <View style={styles.content}>
-            <View style={styles.heading}>
-              <AppText accessibilityRole="header" style={styles.title}>
-                초대 코드로 참여하기
-              </AppText>
-              <AppText style={styles.description}>
-                방장에게 받은 {INVITE_CODE_LENGTH}자리 코드를 입력해 주세요.
-              </AppText>
-            </View>
-            <Input
-              autoFocus
-              value={code}
-              placeholder="ABC123"
-              autoCapitalize="characters"
-              autoCorrect={false}
-              maxLength={INVITE_CODE_LENGTH}
-              returnKeyType="done"
-              style={styles.codeInput}
-              onChangeText={handleChangeCode}
-              onSubmitEditing={handleSubmit}
-              error={error ? getJoinErrorMessage(error) : undefined}
-            />
-            <Button
-              title={isPending ? '참여하는 중...' : '참여하기'}
-              disabled={!canSubmit}
-              onPress={handleSubmit}
-            />
-          </View>
-        </SafeAreaView>
-      </KeyboardAvoidingView>
-    </Modal>
+    <BottomSheet
+      onClose={onClose}
+      header={() => (
+        <View style={styles.heading}>
+          <AppText accessibilityRole="header" style={styles.title}>
+            초대 코드로 참여하기
+          </AppText>
+          <AppText style={styles.description}>
+            방장에게 받은 {INVITE_CODE_LENGTH}자리 코드를 입력해 주세요.
+          </AppText>
+        </View>
+      )}
+    >
+      {() => (
+        <View style={styles.content}>
+          <Input
+            autoFocus
+            value={code}
+            placeholder="ABC123"
+            autoCapitalize="characters"
+            autoCorrect={false}
+            maxLength={INVITE_CODE_LENGTH}
+            returnKeyType="done"
+            style={styles.codeInput}
+            onChangeText={handleChangeCode}
+            onSubmitEditing={handleSubmit}
+            error={error ? getJoinErrorMessage(error) : undefined}
+          />
+          <Button
+            title={isPending ? '참여하는 중…' : '참여하기'}
+            disabled={!canSubmit}
+            onPress={handleSubmit}
+          />
+        </View>
+      )}
+    </BottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, justifyContent: 'flex-end' },
-  backdrop: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: Colors.text,
-    opacity: 0.4,
-  },
-  sheet: {
-    backgroundColor: Colors.surface,
-    borderTopLeftRadius: Radius.lg,
-    borderTopRightRadius: Radius.lg,
-  },
   content: { padding: Spacing.md, gap: Spacing.md },
-  heading: { gap: Spacing.xs },
+  heading: {
+    gap: Spacing.xs,
+    paddingTop: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+  },
   title: { fontSize: FontSize.lg, fontWeight: '700', color: Colors.text },
   description: { fontSize: FontSize.body, color: Colors.textSecondary },
   codeInput: {

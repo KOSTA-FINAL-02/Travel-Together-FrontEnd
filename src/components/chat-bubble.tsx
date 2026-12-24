@@ -43,6 +43,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.sm,
     borderRadius: Radius.card,
+    borderCurve: 'continuous',
   },
   bot: {
     alignSelf: 'flex-start',

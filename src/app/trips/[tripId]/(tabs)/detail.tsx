@@ -7,14 +7,7 @@ import {
   Vote,
 } from 'lucide-react-native';
 import { useState } from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  View,
-} from 'react-native';
+import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
@@ -23,6 +16,10 @@ import { getTripSchedule } from '@/components/trip/trip-schedule';
 import { InviteTripSheet } from '@/components/trip/invite-trip-sheet';
 import { MemberAvatar } from '@/components/member-avatar';
 import { TripSummaryCard } from '@/components/trip/trip-summary-card';
+import { FadeInView } from '@/components/fade-in-view';
+import { LoadingScreen } from '@/components/loading-screen';
+import { Skeleton } from '@/components/skeleton';
+import { PressableScale } from '@/components/pressable-scale';
 import { Colors, FontSize, Radius, Shadow, Spacing } from '@/constants/theme';
 import { ErrorCode } from '@/api/error-code';
 import { ApiError } from '@/api/client';
@@ -44,6 +41,8 @@ const MENUS = [
 export default function TripDetailScreen() {
   const { tripId } = useLocalSearchParams<{ tripId: string }>();
   const { data: trip, isPending, isError, error, refetch } = useTrip(tripId);
+  // 자리를 보여 준 뒤에만 내용이 서서히 나타납니다.
+  const [wasLoading] = useState(isPending);
   const [isInviting, setIsInviting] = useState(false);
   const [isRenaming, setIsRenaming] = useState(false);
   const memberId = useAuthStore(state => state.memberId);
@@ -55,9 +54,11 @@ export default function TripDetailScreen() {
 
   if (isPending) {
     return (
-      <View style={styles.center}>
-        <ActivityIndicator color={Colors.textSecondary} />
-      </View>
+      <LoadingScreen>
+        <Skeleton style={styles.loadingSummary} />
+        <Skeleton style={styles.loadingMembers} />
+        <Skeleton style={styles.loadingMenu} />
+      </LoadingScreen>
     );
   }
 
@@ -139,7 +140,7 @@ export default function TripDetailScreen() {
   function handlePressDelete() {
     Alert.alert(
       '여행 삭제',
-      '이 여행을 삭제할까요? 모든 구성원의 코스·지출·채팅 기록이 함께 지워지고 되돌릴 수 없어요.',
+      '이 여행을 삭제할까요? 모든 멤버의 코스·지출·채팅 기록이 함께 지워지고 되돌릴 수 없어요.',
       [
         { text: '취소', style: 'cancel' },
         {
@@ -157,132 +158,119 @@ export default function TripDetailScreen() {
   }
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      <TripSummaryCard
-        tripName={trip.trip_name}
-        {...getTripSchedule(trip.start_date, trip.end_date)}
-      >
-        <View style={styles.members}>
-          {members.map(member => (
-            <View key={member.member_id} style={styles.member}>
-              <MemberAvatar
-                memberId={member.member_id}
-                nickname={member.nickname}
-              />
-              <AppText style={[styles.label, styles.memberName]}>
-                {member.nickname}
-                {member.member_id === memberId ? ' (나)' : ''}
-              </AppText>
-              {/* 방장은 다른 구성원을 내보낼 수 있습니다. 방장 자신에게는 버튼이 없습니다. */}
-              {isHost && member.member_id !== memberId ? (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`${member.nickname} 내보내기`}
-                  disabled={isKicking}
-                  onPress={() =>
-                    handlePressKick(member.member_id, member.nickname)
-                  }
-                >
-                  {({ pressed }) => (
-                    <View
-                      style={[
-                        styles.kick,
-                        (pressed || isKicking) && styles.pressed,
-                      ]}
-                    >
-                      <UserMinus size={16} color={Colors.danger} />
-                      <AppText style={styles.kickLabel}>내보내기</AppText>
-                    </View>
-                  )}
-                </Pressable>
-              ) : null}
+    <FadeInView isAnimated={wasLoading} style={styles.screen}>
+      <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+        <TripSummaryCard
+          tripName={trip.trip_name}
+          {...getTripSchedule(trip.start_date, trip.end_date)}
+        >
+          <View style={styles.members}>
+            {members.map(member => (
+              <View key={member.member_id} style={styles.member}>
+                <MemberAvatar
+                  memberId={member.member_id}
+                  nickname={member.nickname}
+                />
+                <AppText style={[styles.label, styles.memberName]}>
+                  {member.nickname}
+                  {member.member_id === memberId ? ' (나)' : ''}
+                </AppText>
+                {/* 방장은 다른 구성원을 내보낼 수 있습니다. 방장 자신에게는 버튼이 없습니다. */}
+                {isHost && member.member_id !== memberId ? (
+                  <PressableScale
+                    accessibilityRole="button"
+                    accessibilityLabel={`${member.nickname} 내보내기`}
+                    disabled={isKicking}
+                    onPress={() =>
+                      handlePressKick(member.member_id, member.nickname)
+                    }
+                    feedback="fade"
+                    style={[styles.kick, isKicking && styles.pressed]}
+                  >
+                    <UserMinus size={16} color={Colors.danger} />
+                    <AppText style={styles.kickLabel}>내보내기</AppText>
+                  </PressableScale>
+                ) : null}
+              </View>
+            ))}
+          </View>
+          {/* 여행 이름은 방장만 고칠 수 있습니다. */}
+          {isHost ? (
+            <PressableScale
+              accessibilityRole="button"
+              onPress={() => setIsRenaming(true)}
+              feedback="fade"
+              style={styles.edit}
+            >
+              <View style={styles.inviteIcon}>
+                <Pencil size={16} color={Colors.main} />
+              </View>
+              <AppText style={styles.label}>여행 이름 수정</AppText>
+            </PressableScale>
+          ) : null}
+          {/* 초대 코드는 방장에게만 내려오므로 방장만 초대할 수 있습니다. */}
+          {inviteCode ? (
+            <PressableScale
+              accessibilityRole="button"
+              onPress={() => setIsInviting(true)}
+              feedback="fade"
+              style={styles.invite}
+            >
+              <View style={styles.inviteIcon}>
+                <Plus size={16} color={Colors.main} />
+              </View>
+              <AppText style={styles.label}>초대하기</AppText>
+            </PressableScale>
+          ) : null}
+        </TripSummaryCard>
+
+        <View style={styles.menus}>
+          {MENUS.map(({ label, Icon, pathname }) => (
+            <View key={label} style={styles.menu}>
+              <Link href={{ pathname, params: { tripId } }} asChild>
+                <PressableScale accessibilityRole="link" style={styles.tile}>
+                  <Icon size={20} color={Colors.text} />
+                  <AppText style={styles.label}>{label}</AppText>
+                </PressableScale>
+              </Link>
             </View>
           ))}
         </View>
-        {/* 여행 이름은 방장만 고칠 수 있습니다. */}
+
+        {/* 방장은 나갈 수 없는 대신 여행을 삭제합니다. */}
         {isHost ? (
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => setIsRenaming(true)}
-          >
-            {({ pressed }) => (
-              <View style={[styles.edit, pressed && styles.pressed]}>
-                <View style={styles.inviteIcon}>
-                  <Pencil size={16} color={Colors.main} />
-                </View>
-                <AppText style={styles.label}>여행 이름 수정</AppText>
-              </View>
-            )}
-          </Pressable>
-        ) : null}
-        {/* 초대 코드는 방장에게만 내려오므로 방장만 초대할 수 있습니다. */}
-        {inviteCode ? (
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => setIsInviting(true)}
-          >
-            {({ pressed }) => (
-              <View style={[styles.invite, pressed && styles.pressed]}>
-                <View style={styles.inviteIcon}>
-                  <Plus size={16} color={Colors.main} />
-                </View>
-                <AppText style={styles.label}>초대하기</AppText>
-              </View>
-            )}
-          </Pressable>
-        ) : null}
-      </TripSummaryCard>
+          <Button
+            title={isDeleting ? '삭제하는 중…' : '여행 삭제'}
+            variant="outline"
+            disabled={isDeleting}
+            onPress={handlePressDelete}
+          />
+        ) : (
+          <Button
+            title={isLeaving ? '나가는 중…' : '여행 나가기'}
+            variant="outline"
+            disabled={isLeaving}
+            onPress={handlePressLeave}
+          />
+        )}
 
-      <View style={styles.menus}>
-        {MENUS.map(({ label, Icon, pathname }) => (
-          <View key={label} style={styles.menu}>
-            <Link href={{ pathname, params: { tripId } }} asChild>
-              <Pressable accessibilityRole="link">
-                {({ pressed }) => (
-                  <View style={[styles.tile, pressed && styles.pressed]}>
-                    <Icon size={20} color={Colors.text} />
-                    <AppText style={styles.label}>{label}</AppText>
-                  </View>
-                )}
-              </Pressable>
-            </Link>
-          </View>
-        ))}
-      </View>
+        {inviteCode && isInviting && (
+          <InviteTripSheet
+            tripName={trip.trip_name}
+            inviteCode={inviteCode}
+            onClose={() => setIsInviting(false)}
+          />
+        )}
 
-      {/* 방장은 나갈 수 없는 대신 여행을 삭제합니다. */}
-      {isHost ? (
-        <Button
-          title={isDeleting ? '삭제하는 중…' : '여행 삭제'}
-          variant="outline"
-          disabled={isDeleting}
-          onPress={handlePressDelete}
-        />
-      ) : (
-        <Button
-          title={isLeaving ? '나가는 중…' : '여행 나가기'}
-          variant="outline"
-          disabled={isLeaving}
-          onPress={handlePressLeave}
-        />
-      )}
-
-      {inviteCode && isInviting && (
-        <InviteTripSheet
-          tripName={trip.trip_name}
-          inviteCode={inviteCode}
-          onClose={() => setIsInviting(false)}
-        />
-      )}
-
-      {isHost && isRenaming && (
-        <RenameTripSheet
-          tripId={tripId}
-          initialName={trip.trip_name}
-          onClose={() => setIsRenaming(false)}
-        />
-      )}
-    </ScrollView>
+        {isHost && isRenaming && (
+          <RenameTripSheet
+            tripId={tripId}
+            initialName={trip.trip_name}
+            onClose={() => setIsRenaming(false)}
+          />
+        )}
+      </ScrollView>
+    </FadeInView>
   );
 }
 
@@ -293,10 +281,10 @@ function getMemberErrorMessage(error: unknown) {
       return '방장은 여행에서 나갈 수 없어요.';
     }
     if (error.code === ErrorCode.GUEST_CANNOT_KICK) {
-      return '방장만 구성원을 내보낼 수 있어요.';
+      return '방장만 멤버를 내보낼 수 있어요.';
     }
     if (error.code === ErrorCode.TRIP_MEMBER_NOT_FOUND) {
-      return '이미 여행에 없는 구성원이에요.';
+      return '이미 여행에 없는 멤버예요.';
     }
     return error.message;
   }
@@ -315,6 +303,9 @@ function getDeleteErrorMessage(error: unknown) {
 }
 
 const styles = StyleSheet.create({
+  loadingSummary: { height: 260, borderRadius: Radius.lg },
+  loadingMembers: { height: 120 },
+  loadingMenu: { height: 60, borderRadius: Radius.sm },
   screen: { flex: 1, backgroundColor: Colors.background },
   content: { padding: Spacing.md, gap: Spacing.lg },
   center: {

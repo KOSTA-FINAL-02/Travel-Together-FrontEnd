@@ -146,6 +146,10 @@ src/
 - 글자는 `react-native`의 `Text` 대신 `components/app-text.tsx`의 `AppText`를 쓴다. 기본 글꼴은 Pretendard(가변 폰트)이고, 굵기는 `fontWeight`로 지정한다.
 - 아이콘은 `lucide-react-native`의 컴포넌트를 쓴다(이름은 [Lucide](https://lucide.dev/icons/)에서 찾는다). 색과 크기는 `color`, `size`로 지정하고, 피그마에서 아이콘을 내보내지 않는다.
 - 버튼과 입력창은 `components/button.tsx`, `components/input.tsx`를 먼저 쓴다.
+- 누르는 버튼·카드·칩은 `components/pressable-scale.tsx`의 `PressableScale`을 쓴다. 아이콘만 있는 버튼과 너비를 채우는 목록 줄은 `feedback="fade"`로 쓴다.
+- 하단 창은 `components/bottom-sheet.tsx`(취소·확인 버튼이 있으면 `form-sheet.tsx`)로 만든다. 창 안의 닫기 버튼은 `onClose` 대신 넘겨받은 `close`를 불러야 내려가는 움직임이 보인다.
+- 화면의 첫 로딩은 스피너 대신 `LoadingScreen`과 `Skeleton`으로 자리를 보여 준다.
+- 애니메이션 시간과 곡선은 `theme.ts`의 `Motion`을 쓰고, `useReducedMotion()`이 `true`면 이동과 크기 변화를 뺀다.
 - 작은 플랫폼 차이는 `Platform.select`, 큰 차이는 `.ios.tsx` / `.android.tsx` 파일로 나눈다.
 - 안전 영역은 `react-native-safe-area-context`를 쓴다.
 - `Link asChild`의 자식에는 함수형 `style`이 전달되지 않는다. 누름 효과는 `button.tsx`처럼 안쪽 `View`에 적용한다.

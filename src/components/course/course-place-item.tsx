@@ -10,6 +10,7 @@ import Animated, {
 import { useIsActive, useReorderableDrag } from 'react-native-reorderable-list';
 
 import { AppText } from '@/components/app-text';
+import { PressableScale } from '@/components/pressable-scale';
 import { Colors, FontSize, Radius, Shadow, Spacing } from '@/constants/theme';
 
 const ICON_SIZE = FontSize.lg;
@@ -91,90 +92,69 @@ export function CoursePlaceItem({
 
   return (
     <View style={styles.item}>
-      <Pressable
+      <PressableScale
         accessibilityRole="button"
         accessibilityLabel={`${order}번 ${name}`}
         accessibilityHint="길게 누르면 장소 정보를 열어요"
         onPress={onPress}
         onLongPress={onLongPress}
+        style={[styles.card, isHighlighted && styles.highlighted]}
       >
-        {({ pressed }) => (
-          <View
-            style={[
-              styles.card,
-              isHighlighted && styles.highlighted,
-              pressed && styles.pressed,
-            ]}
+        {/* 손잡이를 누르는 즉시 끌기 시작합니다. (카드를 문지르면 스크롤) */}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="순서 바꾸기"
+          hitSlop={Spacing.sm}
+          disabled={isDisabled}
+          // 끌기 시작 기록은 목록의 onDragStart 가 합니다. 라이브러리가 끌기를 받아들였을 때만
+          // 불리므로, 직전 카드가 제자리로 돌아가는 중(새 끌기를 무시하는 동안)에는 기록하지 않습니다.
+          onPressIn={drag}
+        >
+          <GripVertical
+            size={ICON_SIZE}
+            color={isDisabled ? Colors.border : Colors.textSecondary}
+          />
+        </Pressable>
+
+        <View style={styles.badge}>
+          <AppText style={styles.badgeText}>{order}</AppText>
+        </View>
+
+        <View style={styles.texts}>
+          <AppText style={styles.name} numberOfLines={1}>
+            {name}
+          </AppText>
+          {categoryLabel !== null && (
+            <AppText style={styles.category} numberOfLines={1}>
+              {categoryLabel}
+            </AppText>
+          )}
+        </View>
+
+        {isDeleteReady ? (
+          <PressableScale
+            accessibilityRole="button"
+            accessibilityLabel={`${name} 삭제 확인`}
+            disabled={isDisabled}
+            onPress={onConfirmDelete}
+            style={[styles.deleteButton, isDisabled && styles.dimmed]}
           >
-            {/* 손잡이를 누르는 즉시 끌기 시작합니다. (카드를 문지르면 스크롤) */}
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="순서 바꾸기"
-              hitSlop={Spacing.sm}
-              disabled={isDisabled}
-              // 끌기 시작 기록은 목록의 onDragStart 가 합니다. 라이브러리가 끌기를 받아들였을 때만
-              // 불리므로, 직전 카드가 제자리로 돌아가는 중(새 끌기를 무시하는 동안)에는 기록하지 않습니다.
-              onPressIn={drag}
-            >
-              <GripVertical
-                size={ICON_SIZE}
-                color={isDisabled ? Colors.border : Colors.textSecondary}
-              />
-            </Pressable>
-
-            <View style={styles.badge}>
-              <AppText style={styles.badgeText}>{order}</AppText>
-            </View>
-
-            <View style={styles.texts}>
-              <AppText style={styles.name} numberOfLines={1}>
-                {name}
-              </AppText>
-              {categoryLabel !== null && (
-                <AppText style={styles.category} numberOfLines={1}>
-                  {categoryLabel}
-                </AppText>
-              )}
-            </View>
-
-            {isDeleteReady ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`${name} 삭제 확인`}
-                disabled={isDisabled}
-                onPress={onConfirmDelete}
-              >
-                {({ pressed: isDeletePressed }) => (
-                  <View
-                    style={[
-                      styles.deleteButton,
-                      (isDeletePressed || isDisabled) && styles.pressed,
-                    ]}
-                  >
-                    <AppText style={styles.deleteText}>삭제</AppText>
-                  </View>
-                )}
-              </Pressable>
-            ) : (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`${name} 삭제`}
-                hitSlop={Spacing.sm}
-                disabled={isDisabled}
-                onPress={onPressTrash}
-              >
-                {({ pressed: isTrashPressed }) => (
-                  <View
-                    style={(isTrashPressed || isDisabled) && styles.pressed}
-                  >
-                    <Trash size={ICON_SIZE} color={Colors.textSecondary} />
-                  </View>
-                )}
-              </Pressable>
-            )}
-          </View>
+            <AppText style={styles.deleteText}>삭제</AppText>
+          </PressableScale>
+        ) : (
+          <PressableScale
+            accessibilityRole="button"
+            accessibilityLabel={`${name} 삭제`}
+            hitSlop={Spacing.sm}
+            disabled={isDisabled}
+            onPress={onPressTrash}
+            feedback="fade"
+            style={isDisabled && styles.dimmed}
+          >
+            <Trash size={ICON_SIZE} color={Colors.textSecondary} />
+          </PressableScale>
         )}
-      </Pressable>
+      </PressableScale>
 
       {hasConnector && (
         <Animated.View style={[styles.connector, connectorStyle]}>
@@ -201,11 +181,12 @@ const styles = StyleSheet.create({
     borderWidth: BORDER_WIDTH,
     borderColor: Colors.borderLight,
     borderRadius: Radius.card,
+    borderCurve: 'continuous',
     backgroundColor: Colors.surface,
     boxShadow: Shadow.card,
   },
   highlighted: { backgroundColor: Colors.highlight },
-  pressed: { opacity: 0.6 },
+  dimmed: { opacity: 0.6 },
   badge: {
     width: BADGE_SIZE,
     height: BADGE_SIZE,

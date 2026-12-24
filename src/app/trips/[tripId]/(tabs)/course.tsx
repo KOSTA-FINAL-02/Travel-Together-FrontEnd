@@ -8,7 +8,6 @@ import {
 import { useHeaderHeight } from 'expo-router/react-navigation';
 import { useCallback, useReducer, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   Animated,
   type LayoutChangeEvent,
   StyleSheet,
@@ -25,6 +24,7 @@ import {
   BookmarkPanel,
   type BookmarkRow,
 } from '@/components/course/bookmark-panel';
+import { CourseSkeleton } from '@/components/course/course-skeleton';
 import { CoursePlaceItem } from '@/components/course/course-place-item';
 import { PanelHeader } from '@/components/course/panel-header';
 import { RegionButton } from '@/components/course/region-button';
@@ -146,7 +146,7 @@ export default function CourseScreen() {
     places: CoursePlace[];
   } | null>(null);
 
-  // 지역 창에서 [나중에 입력]을 누른 여행. 여행방에 새로 들어올 때마다 비어 있어, 지역이 없으면 창이 다시 뜹니다.
+  // 지역 창에서 [나중에 고르기]를 누른 여행. 여행방에 새로 들어올 때마다 비어 있어, 지역이 없으면 창이 다시 뜹니다.
   const [postponedTripId, setPostponedTripId] = useState<string | null>(null);
   const { data: trip, refetch: refetchTrip } = useTrip(tripId);
   const memberId = useAuthStore(state => state.memberId);
@@ -163,11 +163,7 @@ export default function CourseScreen() {
   useFocusEffect(useCallback(() => () => setDeleteReadyKey(null), []));
 
   if (isPending) {
-    return (
-      <View style={styles.center}>
-        <ActivityIndicator color={Colors.main} />
-      </View>
-    );
+    return <CourseSkeleton />;
   }
 
   // 처음 불러오기에 실패해 보여 줄 데이터가 없을 때만 에러 화면을 띄웁니다.
@@ -638,7 +634,7 @@ export default function CourseScreen() {
               {places.length === 0 ? (
                 <View style={styles.panelBody}>
                   <AppText style={styles.message}>
-                    추가된 장소가 없어요.
+                    아직 담은 장소가 없어요.
                   </AppText>
                 </View>
               ) : (
@@ -668,7 +664,7 @@ export default function CourseScreen() {
                   renderItem={({ item }) => renderRow(selectedCourse, item)}
                   ListFooterComponent={
                     <AppText style={styles.hint}>
-                      장소를 길게 누르면 상세 정보를 볼 수 있어요.
+                      길게 누르면 장소 정보를 볼 수 있어요.
                     </AppText>
                   }
                 />

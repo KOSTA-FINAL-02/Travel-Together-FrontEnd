@@ -1,6 +1,7 @@
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet } from 'react-native';
 
 import { AppText } from '@/components/app-text';
+import { PressableScale } from '@/components/pressable-scale';
 import { Colors, FontSize, Radius, Shadow, Spacing } from '@/constants/theme';
 import { PLACE_CATEGORIES } from '@/constants/place-category';
 import type { CategoryCode } from '@/types/place';
@@ -33,20 +34,17 @@ export function PlaceCategoryChips({
       {CHIPS.map(chip => {
         const isSelected = chip.value === selected;
         return (
-          <Pressable
+          <PressableScale
             key={chip.label}
             accessibilityRole="tab"
             accessibilityState={{ selected: isSelected }}
             onPress={() => onSelect(chip.value)}
+            style={[styles.chip, isSelected && styles.selectedChip]}
           >
-            <View style={[styles.chip, isSelected && styles.selectedChip]}>
-              <AppText
-                style={[styles.label, isSelected && styles.selectedLabel]}
-              >
-                {chip.label}
-              </AppText>
-            </View>
-          </Pressable>
+            <AppText style={[styles.label, isSelected && styles.selectedLabel]}>
+              {chip.label}
+            </AppText>
+          </PressableScale>
         );
       })}
     </ScrollView>

@@ -66,6 +66,7 @@ const styles = StyleSheet.create({
     padding: Spacing.md,
     paddingBottom: 0,
     borderRadius: Radius.card,
+    borderCurve: 'continuous',
     backgroundColor: Colors.surface,
     boxShadow: Shadow.card,
   },

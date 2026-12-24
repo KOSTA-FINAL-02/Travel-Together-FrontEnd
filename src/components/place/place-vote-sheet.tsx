@@ -47,14 +47,14 @@ export function PlaceVoteSheet({
           accessibilityLabel="투표 제목"
           value={title}
           maxLength={30}
-          placeholder="투표 제목을 입력해주세요"
+          placeholder="투표 제목을 입력해 주세요"
           onChangeText={setTitle}
         />
         <Input
           accessibilityLabel="하고 싶은 말"
           value={description}
           maxLength={50}
-          placeholder="하고 싶은 말을 적어주세요 (선택)"
+          placeholder="하고 싶은 말을 적어 주세요 (선택)"
           onChangeText={setDescription}
         />
       </View>

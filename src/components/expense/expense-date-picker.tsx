@@ -12,6 +12,8 @@ export function ExpenseDatePicker({ value, onChange }: ExpenseDatePickerProps) {
       mode="date"
       display="inline"
       presentation="inline"
+      // iOS 는 앱의 기본 언어(영어)를 따르므로 한글로 정합니다. 안드로이드는 기기 언어를 따릅니다.
+      locale="ko_KR"
       value={value ?? new Date()}
       onValueChange={(_event, selected) => onChange(selected)}
     />

@@ -27,15 +27,15 @@ export default function PasswordScreen() {
   const currentError = isWrongPassword
     ? update.error?.message
     : isSubmitted && currentPassword === ''
-      ? '기존 비밀번호를 입력해주세요.'
+      ? '현재 비밀번호를 입력해 주세요.'
       : undefined;
   const newError =
     (newPassword || isSubmitted) && !PASSWORD_PATTERN.test(newPassword)
-      ? '영문, 숫자, 기호로 8~64자를 입력해주세요.'
+      ? '영문, 숫자, 기호로 8~64자를 입력해 주세요.'
       : undefined;
   const confirmError =
     (newPasswordConfirm || isSubmitted) && newPasswordConfirm !== newPassword
-      ? '비밀번호가 일치하지 않습니다.'
+      ? '비밀번호가 일치하지 않아요.'
       : undefined;
 
   function handleChangeCurrent(value: string) {
@@ -65,7 +65,7 @@ export default function PasswordScreen() {
       <View style={styles.form}>
         <View style={styles.fields}>
           <Input
-            label="기존 비밀번호"
+            label="현재 비밀번호"
             value={currentPassword}
             onChangeText={handleChangeCurrent}
             error={currentError}
@@ -76,7 +76,7 @@ export default function PasswordScreen() {
             editable={!update.isPending}
           />
           <Input
-            label="새로운 비밀번호"
+            label="새 비밀번호"
             value={newPassword}
             onChangeText={setNewPassword}
             error={newError}
@@ -86,7 +86,7 @@ export default function PasswordScreen() {
             editable={!update.isPending}
           />
           <Input
-            label="새로운 비밀번호 확인"
+            label="새 비밀번호 확인"
             value={newPasswordConfirm}
             onChangeText={setNewPasswordConfirm}
             onSubmitEditing={handleSubmit}

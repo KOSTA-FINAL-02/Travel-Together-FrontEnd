@@ -47,6 +47,7 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
     padding: Spacing.md,
     borderRadius: Radius.card,
+    borderCurve: 'continuous',
     backgroundColor: Colors.main,
   },
   title: { fontSize: FontSize.body, fontWeight: '700', color: Colors.surface },

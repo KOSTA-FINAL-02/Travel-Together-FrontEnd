@@ -86,7 +86,7 @@ export function MyPageContent({
               {error.message}
             </AppText>
             <Button
-              title={isRefetching ? '다시 불러오는 중...' : '다시 불러오기'}
+              title={isRefetching ? '다시 불러오는 중…' : '다시 불러오기'}
               variant="secondary"
               disabled={isRefetching}
               onPress={() => void refetch()}
@@ -122,6 +122,7 @@ const styles = StyleSheet.create({
   menu: {
     marginTop: Spacing.sm,
     borderRadius: Radius.card,
+    borderCurve: 'continuous',
     backgroundColor: Colors.surface,
     boxShadow: Shadow.card,
   },

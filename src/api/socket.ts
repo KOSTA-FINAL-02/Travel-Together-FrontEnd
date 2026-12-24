@@ -121,7 +121,7 @@ client.onStompError = frame => {
   }
   const error = {
     code: Number.isNaN(code) ? 0 : code,
-    message: frame.headers.message ?? '연결에 실패했습니다.',
+    message: frame.headers.message ?? '연결에 실패했어요.',
     data: null,
   };
   errorListeners.forEach(listener => listener(error, true));

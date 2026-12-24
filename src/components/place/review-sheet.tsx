@@ -57,8 +57,8 @@ export function ReviewSheet({
         isSubmitting
           ? '저장하는 중…'
           : isEditing
-            ? '리뷰 수정하기'
-            : '리뷰 등록하기'
+            ? '후기 수정하기'
+            : '후기 등록하기'
       }
       canSubmit={trimmedContent !== '' && !isSubmitting}
       onSubmit={() =>
@@ -81,14 +81,14 @@ export function ReviewSheet({
               onPress={() => void refetchChips()}
             >
               <AppText style={styles.hint}>
-                칩을 불러오지 못했어요. 눌러서 다시 불러오기
+                항목을 불러오지 못했어요. 눌러서 다시 불러오기
               </AppText>
             </Pressable>
           ) : (
             <ActivityIndicator color={Colors.blue} />
           )
         ) : chips.length === 0 ? (
-          <AppText style={styles.hint}>고를 수 있는 칩이 없어요.</AppText>
+          <AppText style={styles.hint}>고를 수 있는 항목이 없어요.</AppText>
         ) : (
           <View style={styles.chips}>
             {chips.map(chip => (
@@ -110,7 +110,7 @@ export function ReviewSheet({
           multiline
           value={content}
           maxLength={MAX_REVIEW_LENGTH}
-          placeholder="후기를 입력해주세요"
+          placeholder="후기를 입력해 주세요"
           textAlignVertical="top"
           style={styles.textarea}
           onChangeText={setContent}

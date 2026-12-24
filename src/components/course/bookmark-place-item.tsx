@@ -1,7 +1,8 @@
 import { CalendarCheck, CalendarPlus, Pin } from 'lucide-react-native';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
+import { PressableScale } from '@/components/pressable-scale';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 
 type BookmarkPlaceItemProps = {
@@ -44,31 +45,29 @@ export function BookmarkPlaceItem({
 
   return (
     <View style={[styles.row, isHighlighted && styles.highlighted]}>
-      <Pressable
+      <PressableScale
         accessibilityRole="button"
         accessibilityLabel={`${name} 상세 보기`}
-        style={styles.info}
+        containerStyle={styles.info}
         onPress={onPress}
+        feedback="fade"
+        style={styles.infoBody}
       >
-        {({ pressed }) => (
-          <View style={[styles.infoBody, pressed && styles.pressed]}>
-            <View style={styles.titleRow}>
-              <AppText style={styles.name} numberOfLines={1}>
-                {name}
-              </AppText>
-              {detail !== null && (
-                <AppText style={styles.sub} numberOfLines={1}>
-                  {detail}
-                </AppText>
-              )}
-            </View>
+        <View style={styles.titleRow}>
+          <AppText style={styles.name} numberOfLines={1}>
+            {name}
+          </AppText>
+          {detail !== null && (
             <AppText style={styles.sub} numberOfLines={1}>
-              {address}
+              {detail}
             </AppText>
-          </View>
-        )}
-      </Pressable>
-      <Pressable
+          )}
+        </View>
+        <AppText style={styles.sub} numberOfLines={1}>
+          {address}
+        </AppText>
+      </PressableScale>
+      <PressableScale
         accessibilityRole="button"
         accessibilityLabel={
           isInCourse
@@ -78,39 +77,33 @@ export function BookmarkPlaceItem({
         accessibilityState={{ disabled: isAddDisabled }}
         disabled={isAddDisabled}
         onPress={onAdd}
+        feedback="fade"
+        style={[
+          styles.button,
+          isInCourse && styles.addedButton,
+          isAddDisabled && styles.pressed,
+        ]}
       >
-        {({ pressed }) => (
-          <View
-            style={[
-              styles.button,
-              isInCourse && styles.addedButton,
-              (pressed || isAddDisabled) && styles.pressed,
-            ]}
-          >
-            {isInCourse ? (
-              <CalendarCheck size={FontSize.title} color={Colors.surface} />
-            ) : (
-              <CalendarPlus size={FontSize.title} color={Colors.blue} />
-            )}
-          </View>
+        {isInCourse ? (
+          <CalendarCheck size={FontSize.title} color={Colors.surface} />
+        ) : (
+          <CalendarPlus size={FontSize.title} color={Colors.blue} />
         )}
-      </Pressable>
-      <Pressable
+      </PressableScale>
+      <PressableScale
         accessibilityRole="button"
         accessibilityLabel={isBookmarked ? '북마크 해제' : '북마크'}
         accessibilityState={{ selected: isBookmarked }}
         onPress={onToggleBookmark}
+        feedback="fade"
+        style={styles.button}
       >
-        {({ pressed }) => (
-          <View style={[styles.button, pressed && styles.pressed]}>
-            <Pin
-              size={FontSize.title}
-              color={Colors.blue}
-              fill={isBookmarked ? Colors.blue : 'none'}
-            />
-          </View>
-        )}
-      </Pressable>
+        <Pin
+          size={FontSize.title}
+          color={Colors.blue}
+          fill={isBookmarked ? Colors.blue : 'none'}
+        />
+      </PressableScale>
     </View>
   );
 }

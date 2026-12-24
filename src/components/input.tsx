@@ -50,6 +50,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.stroke,
     borderRadius: Radius.md,
+    borderCurve: 'continuous',
     backgroundColor: Colors.surface,
     fontFamily: FontFamily.base,
     fontSize: FontSize.title,

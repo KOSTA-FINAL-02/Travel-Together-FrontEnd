@@ -111,7 +111,7 @@ export default function LoginScreen() {
     login.reset();
     kakaoLogin.reset();
     if (email.trim() === '' || password === '') {
-      setNotice('이메일과 비밀번호를 입력해주세요.');
+      setNotice('이메일과 비밀번호를 입력해 주세요.');
       return;
     }
     setNotice('');
@@ -149,7 +149,7 @@ export default function LoginScreen() {
             <View style={styles.form}>
               {signedUp ? (
                 <AppText style={styles.notice}>
-                  회원가입이 완료되었습니다. 로그인해 주세요.
+                  가입을 마쳤어요. 로그인해 주세요.
                 </AppText>
               ) : null}
               <View style={styles.credentials}>
@@ -166,7 +166,7 @@ export default function LoginScreen() {
                   />
                   <Input
                     label="비밀번호"
-                    placeholder="비밀번호를 입력해주세요."
+                    placeholder="비밀번호를 입력해 주세요."
                     value={password}
                     onChangeText={setPassword}
                     onFocus={handleFocus}

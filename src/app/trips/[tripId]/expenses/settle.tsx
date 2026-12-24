@@ -1,16 +1,18 @@
 import { Link, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
+import { ExpenseSkeleton } from '@/components/expense/expense-skeleton';
 import { InvalidTripNotice } from '@/components/expense/invalid-trip-notice';
 import { isAccountMissing } from '@/components/expense/is-account-missing';
 import { SettlementSection } from '@/components/expense/settlement-section';
 import { SettlementSummaryCard } from '@/components/expense/settlement-summary-card';
 import { sumItems } from '@/components/expense/sum-items';
 import { TripAccessRefusedNotice } from '@/components/expense/trip-access-refused-notice';
+import { FadeInView } from '@/components/fade-in-view';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 import { useSettlements, useUpdateSettlement } from '@/hooks/use-expense';
 import { useMember } from '@/hooks/use-member';
@@ -18,11 +20,16 @@ import { useReadNotificationsOnFocus } from '@/hooks/use-notification';
 import { isTripAccessRefused, isTripNotFound } from '@/hooks/use-trip';
 import type { SettlementDirection } from '@/types/expense';
 
+/** 불러오는 동안 요약 카드 자리의 높이 */
+const SUMMARY_HEIGHT = 224;
+
 export default function SettleScreen() {
   const { tripId } = useLocalSearchParams<{ tripId: string }>();
   const id = Number(tripId);
   const { data, isPending, isError, error, isFetching, refetch } =
     useSettlements(id);
+  // 자리를 보여 준 뒤에만 내용이 서서히 나타납니다.
+  const [wasLoading] = useState(isPending);
   const updateSettlement = useUpdateSettlement(id);
   const isAccessRefused = isTripAccessRefused(error);
   useReadNotificationsOnFocus(id, 'SETTLEMENT_COMPLETED');
@@ -67,11 +74,7 @@ export default function SettleScreen() {
   if (!Number.isInteger(id) || id <= 0) return <InvalidTripNotice />;
 
   if (isPending) {
-    return (
-      <View style={styles.center}>
-        <ActivityIndicator color={Colors.main} />
-      </View>
-    );
+    return <ExpenseSkeleton summaryHeight={SUMMARY_HEIGHT} />;
   }
 
   // 이 여행을 더 볼 수 없다는 응답(나갔거나 강퇴됨 40300, 삭제됨 40403)이면
@@ -119,71 +122,73 @@ export default function SettleScreen() {
 
   return (
     <SafeAreaView style={styles.screen} edges={['bottom']}>
-      <ScrollView contentContainerStyle={styles.content}>
-        <SettlementSummaryCard
-          send={sendSummary}
-          receive={receiveSummary}
-          animationTrigger={focusCount}
-        />
-        {isError && (
-          <View style={styles.notice}>
-            <AppText style={styles.error}>
-              최신 정산 내역을 불러오지 못했어요.
+      <FadeInView isAnimated={wasLoading} style={styles.screen}>
+        <ScrollView contentContainerStyle={styles.content}>
+          <SettlementSummaryCard
+            send={sendSummary}
+            receive={receiveSummary}
+            animationTrigger={focusCount}
+          />
+          {isError && (
+            <View style={styles.notice}>
+              <AppText style={styles.error}>
+                최신 정산 내역을 불러오지 못했어요.
+              </AppText>
+              <Button
+                title="다시 시도"
+                variant="secondary"
+                disabled={isFetching}
+                onPress={() => refetch()}
+              />
+            </View>
+          )}
+          {actionError !== null && (
+            <AppText accessibilityRole="alert" style={styles.error}>
+              {actionError}
             </AppText>
-            <Button
-              title="다시 시도"
-              variant="secondary"
-              disabled={isFetching}
-              onPress={() => refetch()}
-            />
-          </View>
-        )}
-        {actionError !== null && (
-          <AppText accessibilityRole="alert" style={styles.error}>
-            {actionError}
-          </AppText>
-        )}
-        {needsAccount && (
-          <View style={styles.notice}>
-            <AppText style={styles.hint}>계좌번호를 등록해주세요</AppText>
-            <Link
-              href={{
-                pathname: '/profile/edit',
-                params: { returnTripId: tripId },
-              }}
-              asChild
-            >
-              <Button title="계좌 등록하기" variant="secondary" />
-            </Link>
-          </View>
-        )}
-        {!hasSettlements ? (
-          <AppText style={styles.message}>정산할 내역이 없어요.</AppText>
-        ) : (
-          <>
-            <SettlementSection
-              title="보낼 돈"
-              direction="SEND"
-              settlements={settlements}
-              // 최신 SEND 내역을 재조회하는 동안에는 송금 동작을 막습니다. (흐려짐은 KakaoPayButton 에서 분리)
-              isDisabled={isFetching || isError}
-              isStale={isError}
-              // 나간 상대는 받을 돈을 완료하면 보낼 돈도 함께 완료되므로, 요청 중에는 송금도 막습니다.
-              pendingMemberIds={pendingMemberIds}
-              onToggleDone={handleToggleDone}
-            />
-            <SettlementSection
-              title="받을 돈"
-              direction="RECEIVE"
-              settlements={settlements}
-              isDisabled={isFetching || isError}
-              isStale={isError}
-              pendingMemberIds={pendingMemberIds}
-              onToggleDone={handleToggleDone}
-            />
-          </>
-        )}
-      </ScrollView>
+          )}
+          {needsAccount && (
+            <View style={styles.notice}>
+              <AppText style={styles.hint}>계좌번호를 등록해 주세요</AppText>
+              <Link
+                href={{
+                  pathname: '/profile/edit',
+                  params: { returnTripId: tripId },
+                }}
+                asChild
+              >
+                <Button title="계좌 등록하기" variant="secondary" />
+              </Link>
+            </View>
+          )}
+          {!hasSettlements ? (
+            <AppText style={styles.message}>정산할 내역이 없어요.</AppText>
+          ) : (
+            <>
+              <SettlementSection
+                title="보낼 돈"
+                direction="SEND"
+                settlements={settlements}
+                // 최신 SEND 내역을 재조회하는 동안에는 송금 동작을 막습니다. (흐려짐은 KakaoPayButton 에서 분리)
+                isDisabled={isFetching || isError}
+                isStale={isError}
+                // 나간 상대는 받을 돈을 완료하면 보낼 돈도 함께 완료되므로, 요청 중에는 송금도 막습니다.
+                pendingMemberIds={pendingMemberIds}
+                onToggleDone={handleToggleDone}
+              />
+              <SettlementSection
+                title="받을 돈"
+                direction="RECEIVE"
+                settlements={settlements}
+                isDisabled={isFetching || isError}
+                isStale={isError}
+                pendingMemberIds={pendingMemberIds}
+                onToggleDone={handleToggleDone}
+              />
+            </>
+          )}
+        </ScrollView>
+      </FadeInView>
     </SafeAreaView>
   );
 }

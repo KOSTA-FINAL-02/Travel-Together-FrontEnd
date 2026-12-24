@@ -2,9 +2,10 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { Bookmark, ChevronRight, MapPin } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
+import { PressableScale } from '@/components/pressable-scale';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 import type { RecommendedPlace } from '@/types/assistant';
 
@@ -31,7 +32,8 @@ export function RecommendedPlaces({ tripId, places }: RecommendedPlacesProps) {
   return (
     <View style={styles.list}>
       {visible.map(place => (
-        <Pressable
+        <PressableScale
+          feedback="fade"
           key={place.place_id}
           accessibilityRole="button"
           accessibilityLabel={`${place.place_name} 상세 보기`}
@@ -41,7 +43,7 @@ export function RecommendedPlaces({ tripId, places }: RecommendedPlacesProps) {
               params: { placeId: String(place.place_id), tripId },
             })
           }
-          style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+          style={styles.row}
         >
           {place.thumbnail_url ? (
             <Image
@@ -74,16 +76,17 @@ export function RecommendedPlaces({ tripId, places }: RecommendedPlacesProps) {
             </AppText>
           </View>
           <ChevronRight size={FontSize.title} color={Colors.textHint} />
-        </Pressable>
+        </PressableScale>
       ))}
       {hiddenCount > 0 && (
-        <Pressable
+        <PressableScale
+          feedback="fade"
           accessibilityRole="button"
           onPress={() => setIsExpanded(true)}
-          style={({ pressed }) => [styles.more, pressed && styles.pressed]}
+          style={styles.more}
         >
           <AppText style={styles.moreLabel}>{hiddenCount}곳 더 보기</AppText>
-        </Pressable>
+        </PressableScale>
       )}
     </View>
   );
@@ -99,7 +102,6 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: Colors.divider,
   },
-  pressed: { opacity: 0.6 },
   thumbnail: {
     width: THUMBNAIL_SIZE,
     height: THUMBNAIL_SIZE,

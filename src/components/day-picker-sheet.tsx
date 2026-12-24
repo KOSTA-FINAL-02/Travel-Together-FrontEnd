@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 
 import { FormSheet } from '@/components/form-sheet';
+import { PressableScale } from '@/components/pressable-scale';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 import type { Course } from '@/types/course';
 
@@ -44,7 +45,7 @@ export function DayPickerSheet({
   return (
     <FormSheet
       title={placeName}
-      subtitle="담을 일차를 선택해주세요"
+      subtitle="담을 일차를 선택해 주세요"
       submitTitle="담기"
       // 고른 일차가 창을 연 사이 꽉 찼으면 담지 않습니다.
       canSubmit={selectedDay !== null && !fullDays.includes(selectedDay)}
@@ -101,58 +102,52 @@ function DayCard({
   onPress,
 }: DayCardProps) {
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="button"
       accessibilityState={{ selected: isSelected, disabled: isDisabled }}
       disabled={isDisabled}
       onPress={onPress}
+      style={[
+        styles.card,
+        isDisabled && styles.disabledCard,
+        isSelected && styles.selectedCard,
+      ]}
     >
-      {({ pressed }) => (
-        <View
+      <AppText
+        maxFontSizeMultiplier={CARD_MAX_FONT_SCALE}
+        style={[
+          styles.day,
+          isDisabled && styles.disabledText,
+          isSelected && styles.selectedText,
+        ]}
+      >
+        {day}일차
+      </AppText>
+      {date !== null && (
+        <AppText
+          maxFontSizeMultiplier={CARD_MAX_FONT_SCALE}
           style={[
-            styles.card,
-            isDisabled && styles.disabledCard,
-            isSelected && styles.selectedCard,
-            pressed && styles.pressed,
+            styles.date,
+            isDisabled && styles.disabledText,
+            isSelected && styles.selectedText,
           ]}
         >
-          <AppText
-            maxFontSizeMultiplier={CARD_MAX_FONT_SCALE}
-            style={[
-              styles.day,
-              isDisabled && styles.disabledText,
-              isSelected && styles.selectedText,
-            ]}
-          >
-            {day}일차
-          </AppText>
-          {date !== null && (
-            <AppText
-              maxFontSizeMultiplier={CARD_MAX_FONT_SCALE}
-              style={[
-                styles.date,
-                isDisabled && styles.disabledText,
-                isSelected && styles.selectedText,
-              ]}
-            >
-              {date.slice(5).replace('-', '.')}
-            </AppText>
-          )}
-          {status !== null && (
-            <AppText
-              maxFontSizeMultiplier={CARD_MAX_FONT_SCALE}
-              style={[
-                styles.status,
-                isDisabled && styles.disabledText,
-                isSelected && styles.selectedText,
-              ]}
-            >
-              {status}
-            </AppText>
-          )}
-        </View>
+          {date.slice(5).replace('-', '.')}
+        </AppText>
       )}
-    </Pressable>
+      {status !== null && (
+        <AppText
+          maxFontSizeMultiplier={CARD_MAX_FONT_SCALE}
+          style={[
+            styles.status,
+            isDisabled && styles.disabledText,
+            isSelected && styles.selectedText,
+          ]}
+        >
+          {status}
+        </AppText>
+      )}
+    </PressableScale>
   );
 }
 
@@ -166,11 +161,11 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.stroke,
     borderRadius: Radius.md,
+    borderCurve: 'continuous',
     backgroundColor: Colors.surface,
   },
   selectedCard: { borderColor: Colors.main, backgroundColor: Colors.main },
   disabledCard: { backgroundColor: Colors.background },
-  pressed: { opacity: 0.6 },
   day: { fontSize: FontSize.md, fontWeight: '600', color: Colors.text },
   date: { fontSize: FontSize.xs, color: Colors.textSecondary },
   status: { fontSize: FontSize.xs, fontWeight: '700', color: Colors.blue },

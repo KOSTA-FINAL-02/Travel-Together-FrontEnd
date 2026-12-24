@@ -33,7 +33,7 @@ export default function HomeScreen() {
           ]}
         >
           <AppText accessibilityRole="header" style={styles.greeting}>
-            새로운 여행을{'\n'}시작해보세요
+            새로운 여행을{'\n'}시작해 보세요
           </AppText>
           <EmptyTripCard />
           {/* 로그인 전이라 코드 입력 창 대신 로그인 안내만 띄웁니다. */}

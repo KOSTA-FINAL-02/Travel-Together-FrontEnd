@@ -28,7 +28,7 @@ export function TripAccessRefusedNotice({
   return (
     <View style={styles.center}>
       <AppText style={styles.message}>
-        {isDeleted ? '삭제된 여행이에요.' : '여행에서 나갔거나 강퇴되었어요.'}
+        {isDeleted ? '삭제된 여행이에요.' : '여행에서 나갔거나 내보내졌어요.'}
       </AppText>
       <Button
         title="홈으로"

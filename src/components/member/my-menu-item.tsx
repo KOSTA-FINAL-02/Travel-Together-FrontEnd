@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet } from 'react-native';
 
 import { AppText } from '@/components/app-text';
+import { PressableScale } from '@/components/pressable-scale';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 
 type MyMenuItemProps = {
@@ -21,16 +22,17 @@ export function MyMenuItem({
   onPress,
 }: MyMenuItemProps) {
   return (
-    <Pressable accessibilityRole="button" onPress={onPress}>
-      {({ pressed }) => (
-        <View style={[styles.item, pressed && styles.pressed]}>
-          {icon}
-          <AppText style={[styles.label, isDanger && styles.danger]}>
-            {label}
-          </AppText>
-        </View>
-      )}
-    </Pressable>
+    <PressableScale
+      accessibilityRole="button"
+      onPress={onPress}
+      feedback="fade"
+      style={styles.item}
+    >
+      {icon}
+      <AppText style={[styles.label, isDanger && styles.danger]}>
+        {label}
+      </AppText>
+    </PressableScale>
   );
 }
 
@@ -42,7 +44,6 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
     paddingHorizontal: Spacing.md,
   },
-  pressed: { opacity: 0.6 },
   label: {
     flex: 1,
     fontSize: FontSize.title,
