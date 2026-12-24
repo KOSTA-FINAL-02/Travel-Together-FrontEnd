@@ -16,6 +16,7 @@ import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { MessageInput } from '@/components/chat/message-input';
 import { MessageItem } from '@/components/chat/message-item';
+import { SystemMessage } from '@/components/chat/system-message';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 import {
   useMessages,
@@ -48,10 +49,7 @@ export default function ChatScreen() {
   useMessageSubscription(Number(tripId));
   const sendMessage = useSendMessage(Number(tripId));
   // 최신 것부터 오래된 순입니다. 목록을 뒤집어(inverted) 그려서 최신 메시지가 맨 아래에 옵니다.
-  // SYSTEM 메시지는 보여 줄 모양이 정해지기 전까지 건너뜁니다.
-  const messages = (data ?? []).filter(
-    message => message.message_type === 'TEXT',
-  );
+  const messages = data ?? [];
   const listRef = useRef<FlatListInstance>(null);
   const screenRef = useRef<ViewInstance>(null);
   // 화면 위의 헤더와 상단 탭 높이. 키보드를 피할 때 그만큼 더 올립니다.
@@ -138,14 +136,18 @@ export default function ChatScreen() {
         data={messages}
         keyExtractor={message => String(message.message_id)}
         // 최신 순이라 바로 앞(index - 1)이 더 나중 메시지, 바로 뒤(index + 1)가 더 이전 메시지입니다.
-        renderItem={({ item, index }) => (
-          <MessageItem
-            message={item}
-            isMine={item.member_id === memberId}
-            isFirst={!isSameGroup(messages[index + 1], item)}
-            isLast={!isSameGroup(item, messages[index - 1])}
-          />
-        )}
+        renderItem={({ item, index }) =>
+          item.message_type === 'SYSTEM' ? (
+            <SystemMessage text={item.content} />
+          ) : (
+            <MessageItem
+              message={item}
+              isMine={item.member_id === memberId}
+              isFirst={!isSameGroup(messages[index + 1], item)}
+              isLast={!isSameGroup(item, messages[index - 1])}
+            />
+          )
+        }
         ListFooterComponent={renderLoadMore()}
         keyboardShouldPersistTaps="handled"
         onEndReached={handleEndReached}
