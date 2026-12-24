@@ -556,6 +556,7 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
     padding: Spacing.md,
     borderRadius: Radius.md,
+    borderCurve: 'continuous',
     backgroundColor: Colors.surface,
   },
   cardHeader: {
@@ -572,6 +573,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     padding: Spacing.xs,
     borderRadius: Radius.md,
+    borderCurve: 'continuous',
     backgroundColor: Colors.stroke,
   },
   toggleItem: {
@@ -589,6 +591,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.borderLight,
     borderRadius: Radius.md,
+    borderCurve: 'continuous',
   },
   placeOn: { borderColor: Colors.main, backgroundColor: Colors.lightBlue },
   placeName: {

@@ -3,6 +3,7 @@ import { Modal, Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
+import { PopInView } from '@/components/pop-in-view';
 import { Colors, FontSize, Radius, Shadow, Spacing } from '@/constants/theme';
 
 type AccountNoticeModalProps = {
@@ -19,7 +20,7 @@ export function AccountNoticeModal({
     <Modal visible transparent animationType="fade" onRequestClose={onClose}>
       <View style={styles.container}>
         <View style={styles.backdrop} />
-        <View accessibilityViewIsModal style={styles.card}>
+        <PopInView accessibilityViewIsModal style={styles.card}>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="닫기"
@@ -45,7 +46,7 @@ export function AccountNoticeModal({
           <View style={styles.confirmWrapper}>
             <Button title="확인" size="lg" onPress={onConfirm} />
           </View>
-        </View>
+        </PopInView>
       </View>
     </Modal>
   );
@@ -71,6 +72,7 @@ const styles = StyleSheet.create({
     paddingBottom: Spacing.lg,
     paddingHorizontal: Spacing.lg,
     borderRadius: Radius.lg,
+    borderCurve: 'continuous',
     backgroundColor: Colors.surface,
     boxShadow: Shadow.card,
   },

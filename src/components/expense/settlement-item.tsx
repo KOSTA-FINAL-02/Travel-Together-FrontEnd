@@ -1,7 +1,7 @@
 import * as Clipboard from 'expo-clipboard';
 import { Check } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
@@ -10,6 +10,7 @@ import { isAccountMissing } from '@/components/expense/is-account-missing';
 import { KakaoPayButton } from '@/components/expense/kakao-pay-button';
 import { sumItems } from '@/components/expense/sum-items';
 import { MemberAvatar } from '@/components/member-avatar';
+import { PressableScale } from '@/components/pressable-scale';
 import { BANKS } from '@/constants/bank';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 import type { Settlement } from '@/types/expense';
@@ -94,16 +95,17 @@ export function SettlementItem({
           </View>
           {/* 정산하기(보낼 돈)는 받는 사람만 되돌릴 수 있으므로 정산받기에서만 되돌리기 버튼을 표시합니다. */}
           {!isSend && (
-            <Pressable
+            <PressableScale
+              feedback="fade"
               accessibilityRole="button"
               accessibilityState={{ disabled: isDisabled }}
               disabled={isDisabled}
               hitSlop={Spacing.md}
-              style={({ pressed }) => (pressed || isDisabled) && styles.dimmed}
+              style={isDisabled && styles.dimmed}
               onPress={() => onToggleDone(false)}
             >
               <AppText style={styles.undo}>되돌리기</AppText>
-            </Pressable>
+            </PressableScale>
           )}
         </View>
       )}
@@ -199,6 +201,7 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
     padding: Spacing.md,
     borderRadius: Radius.md,
+    borderCurve: 'continuous',
     backgroundColor: Colors.background,
   },
   accountText: { flexShrink: 1, gap: Spacing.xs },

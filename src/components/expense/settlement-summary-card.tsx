@@ -94,6 +94,7 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
     padding: Spacing.md,
     borderRadius: Radius.card,
+    borderCurve: 'continuous',
     backgroundColor: Colors.main,
   },
   row: { gap: Spacing.sm },

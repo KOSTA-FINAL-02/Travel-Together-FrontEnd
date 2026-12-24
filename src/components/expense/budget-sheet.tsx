@@ -1,10 +1,11 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useState } from 'react';
 
 import { AppText } from '@/components/app-text';
 import { AmountInput, MAX_AMOUNT } from '@/components/expense/amount-input';
 import { formatWon } from '@/components/expense/format-won';
 import { FormSheet } from '@/components/form-sheet';
+import { PressableScale } from '@/components/pressable-scale';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 
 const ADD_STEPS = [
@@ -68,15 +69,16 @@ export function BudgetSheet({
 
       <View style={styles.steps}>
         {ADD_STEPS.map(step => (
-          <Pressable
+          <PressableScale
             key={step.label}
             accessibilityRole="button"
             disabled={isSubmitting}
+            containerStyle={styles.stepArea}
             style={[styles.step, isSubmitting && styles.stepDisabled]}
             onPress={() => handleChange(value + step.value)}
           >
             <AppText style={styles.stepLabel}>{step.label}</AppText>
-          </Pressable>
+          </PressableScale>
         ))}
       </View>
 
@@ -111,8 +113,8 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
   },
   steps: { flexDirection: 'row', gap: Spacing.sm },
+  stepArea: { flex: 1 },
   step: {
-    flex: 1,
     alignItems: 'center',
     paddingVertical: Spacing.md,
     borderWidth: 1,
@@ -129,6 +131,7 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
     padding: Spacing.md,
     borderRadius: Radius.md,
+    borderCurve: 'continuous',
     backgroundColor: Colors.background,
   },
   summaryRow: { flexDirection: 'row', justifyContent: 'space-between' },

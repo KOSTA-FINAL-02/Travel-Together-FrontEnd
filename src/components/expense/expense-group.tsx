@@ -76,6 +76,7 @@ const styles = StyleSheet.create({
   card: {
     paddingHorizontal: Spacing.md,
     borderRadius: Radius.md,
+    borderCurve: 'continuous',
     backgroundColor: Colors.surface,
   },
   item: { gap: Spacing.sm, paddingVertical: Spacing.md },
