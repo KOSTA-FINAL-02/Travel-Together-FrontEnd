@@ -60,7 +60,7 @@ export function NoticeSection() {
             알림을 불러오지 못했어요.
           </AppText>
           <Button
-            title={isRefetching ? '다시 불러오는 중...' : '다시 불러오기'}
+            title={isRefetching ? '다시 불러오는 중…' : '다시 불러오기'}
             variant="secondary"
             disabled={isRefetching}
             onPress={() => void refetch()}

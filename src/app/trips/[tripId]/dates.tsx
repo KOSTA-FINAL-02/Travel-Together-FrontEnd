@@ -119,7 +119,7 @@ export default function DatesScreen() {
         <AppText style={styles.guide}>
           {queryErrors.some(isTripNotFound)
             ? '삭제된 여행이에요.'
-            : '여행에서 나갔거나 강퇴되었어요.'}
+            : '여행에서 나갔거나 내보내졌어요.'}
         </AppText>
         <Button
           title="홈으로"
@@ -233,11 +233,11 @@ export default function DatesScreen() {
   const outdatedNotice = isOutdated ? (
     <View style={styles.refetchError}>
       <AppText accessibilityRole="alert" style={styles.refetchErrorText}>
-        최신 정보를 불러오지 못했어요. 지금 보이는 날짜와 구성원이 최신이 아닐
-        수 있어요.
+        최신 정보를 불러오지 못했어요. 지금 보이는 날짜와 멤버가 최신이 아닐 수
+        있어요.
       </AppText>
       <Button
-        title={isRefetchingAny ? '다시 불러오는 중...' : '다시 불러오기'}
+        title={isRefetchingAny ? '다시 불러오는 중…' : '다시 불러오기'}
         variant="secondary"
         disabled={isRefetchingAny}
         onPress={handleRefetch}
@@ -303,7 +303,7 @@ export default function DatesScreen() {
               여행 정보를 불러오지 못했어요. {tripError.message}
             </AppText>
             <Button
-              title={isRefetchingTrip ? '다시 불러오는 중...' : '다시 시도'}
+              title={isRefetchingTrip ? '다시 불러오는 중…' : '다시 시도'}
               variant="secondary"
               disabled={isRefetchingTrip}
               onPress={() => void refetchTrip()}
@@ -331,7 +331,7 @@ export default function DatesScreen() {
         <Button
           title={
             update.isPending
-              ? '저장하는 중...'
+              ? '저장하는 중…'
               : selectedDates.length > 0
                 ? `${selectedDates.length}일 저장`
                 : '저장'

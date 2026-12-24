@@ -149,7 +149,7 @@ export default function SettleScreen() {
           )}
           {needsAccount && (
             <View style={styles.notice}>
-              <AppText style={styles.hint}>계좌번호를 등록해주세요</AppText>
+              <AppText style={styles.hint}>계좌번호를 등록해 주세요</AppText>
               <Link
                 href={{
                   pathname: '/profile/edit',

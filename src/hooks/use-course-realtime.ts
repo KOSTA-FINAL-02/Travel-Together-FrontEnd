@@ -71,7 +71,7 @@ export function useCourseRealtime(tripId: number) {
     unsubscribeRef.current = null;
     Alert.alert(
       '이 여행의 일정을 볼 수 없어요',
-      '여행에 참여하고 있지 않아요. 홈으로 돌아갑니다.',
+      '여행에 참여하고 있지 않아요. 홈으로 돌아가요.',
       [{ text: '확인', onPress: () => router.dismissTo('/') }],
       { cancelable: false },
     );

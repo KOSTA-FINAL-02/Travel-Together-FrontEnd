@@ -31,13 +31,13 @@ export default function VotesScreen() {
 
   const sections = [
     {
-      title: '진행중인 투표',
+      title: '진행 중인 투표',
       emptyMessage: '진행 중인 투표가 없어요.',
       data: votes.filter(vote => !vote.is_ended),
     },
     {
-      title: '완료된 투표',
-      emptyMessage: '완료된 투표가 없어요.',
+      title: '마감된 투표',
+      emptyMessage: '마감된 투표가 없어요.',
       data: votes.filter(vote => vote.is_ended),
     },
   ];
@@ -104,7 +104,7 @@ export default function VotesScreen() {
 
   return (
     <>
-      <Stack.Screen options={{ title: trip?.trip_name ?? '모임명' }} />
+      <Stack.Screen options={{ title: trip?.trip_name ?? '여행' }} />
       {renderVotes()}
     </>
   );

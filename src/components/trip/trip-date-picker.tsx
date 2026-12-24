@@ -180,7 +180,7 @@ export function TripDatePicker({
         <Button
           title={
             isPending
-              ? '정하는 중...'
+              ? '정하는 중…'
               : start === null
                 ? '출발일을 눌러 주세요'
                 : '이 날짜로 정하기'

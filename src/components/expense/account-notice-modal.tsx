@@ -37,14 +37,14 @@ export function AccountNoticeModal({
           </View>
           <View style={styles.body}>
             <AppText accessibilityRole="header" style={styles.title}>
-              계좌 등록이 되어있지 않습니다{'\n'}등록을 해주세요
+              아직 등록한 계좌가 없어요
             </AppText>
             <AppText style={styles.message}>
-              계좌를 등록하시면 정산 서비스를{'\n'}편리하게 이용할 수 있어요.
+              계좌를 등록하면 정산할 때{'\n'}편하게 돈을 받을 수 있어요.
             </AppText>
           </View>
           <View style={styles.confirmWrapper}>
-            <Button title="확인" size="lg" onPress={onConfirm} />
+            <Button title="계좌 등록하기" size="lg" onPress={onConfirm} />
           </View>
         </PopInView>
       </View>

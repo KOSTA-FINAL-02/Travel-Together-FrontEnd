@@ -45,7 +45,7 @@ export function DayPickerSheet({
   return (
     <FormSheet
       title={placeName}
-      subtitle="담을 일차를 선택해주세요"
+      subtitle="담을 일차를 선택해 주세요"
       submitTitle="담기"
       // 고른 일차가 창을 연 사이 꽉 찼으면 담지 않습니다.
       canSubmit={selectedDay !== null && !fullDays.includes(selectedDay)}

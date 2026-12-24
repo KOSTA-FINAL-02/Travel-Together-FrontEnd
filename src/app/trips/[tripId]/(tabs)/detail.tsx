@@ -140,7 +140,7 @@ export default function TripDetailScreen() {
   function handlePressDelete() {
     Alert.alert(
       '여행 삭제',
-      '이 여행을 삭제할까요? 모든 구성원의 코스·지출·채팅 기록이 함께 지워지고 되돌릴 수 없어요.',
+      '이 여행을 삭제할까요? 모든 멤버의 코스·지출·채팅 기록이 함께 지워지고 되돌릴 수 없어요.',
       [
         { text: '취소', style: 'cancel' },
         {
@@ -281,10 +281,10 @@ function getMemberErrorMessage(error: unknown) {
       return '방장은 여행에서 나갈 수 없어요.';
     }
     if (error.code === ErrorCode.GUEST_CANNOT_KICK) {
-      return '방장만 구성원을 내보낼 수 있어요.';
+      return '방장만 멤버를 내보낼 수 있어요.';
     }
     if (error.code === ErrorCode.TRIP_MEMBER_NOT_FOUND) {
-      return '이미 여행에 없는 구성원이에요.';
+      return '이미 여행에 없는 멤버예요.';
     }
     return error.message;
   }

@@ -37,7 +37,7 @@ export default function TripTabsLayout() {
     <>
       <Stack.Screen
         options={{
-          title: trip?.trip_name ?? '모임명',
+          title: trip?.trip_name ?? '여행',
           headerRight: () => (
             <Link
               href={{

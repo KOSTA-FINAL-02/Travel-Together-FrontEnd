@@ -53,15 +53,15 @@ export function ProfileForm({ member, returnTripId }: ProfileFormProps) {
 
   const nicknameError =
     isSubmitted && nickname.trim() === ''
-      ? '닉네임을 입력해주세요.'
+      ? '닉네임을 입력해 주세요.'
       : undefined;
   const nameError =
     isSubmitted && needsAccount && !hasName
-      ? '계좌를 저장하려면 이름을 입력해주세요.'
+      ? '계좌를 저장하려면 이름을 입력해 주세요.'
       : undefined;
   const accountError =
     isSubmitted && needsAccount && (!hasBank || !hasNumber)
-      ? '은행과 계좌번호를 모두 입력해주세요.'
+      ? '은행과 계좌번호를 모두 입력해 주세요.'
       : undefined;
   const consentError =
     isSubmitted && needsConsent && !isAccountAgreed
@@ -159,7 +159,7 @@ export function ProfileForm({ member, returnTripId }: ProfileFormProps) {
       <View style={styles.fields}>
         <Input
           label="닉네임"
-          placeholder="닉네임을 입력해주세요."
+          placeholder="닉네임을 입력해 주세요."
           value={nickname}
           onChangeText={setNickname}
           error={nicknameError}
@@ -174,7 +174,7 @@ export function ProfileForm({ member, returnTripId }: ProfileFormProps) {
         />
         <Input
           label="이름"
-          placeholder="예금주 이름을 입력해주세요."
+          placeholder="예금주 이름을 입력해 주세요."
           value={memberName}
           onChangeText={setMemberName}
           // 삭제에 성공하면 계좌 칸을 비우므로, 그동안은 입력을 받지 않습니다.
@@ -191,7 +191,7 @@ export function ProfileForm({ member, returnTripId }: ProfileFormProps) {
           >
             <Input
               accessibilityLabel="계좌번호"
-              placeholder="숫자만 입력해주세요."
+              placeholder="숫자만 입력해 주세요."
               value={accountNum}
               onChangeText={value => setAccountNum(value.replace(/\D/g, ''))}
               editable={!deleteAccount.isPending}

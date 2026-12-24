@@ -44,7 +44,7 @@ export default function InviteScreen() {
         >
           <View style={styles.actions}>
             <Button
-              title={isPending ? '참여하는 중...' : '참여하기'}
+              title={isPending ? '참여하는 중…' : '참여하기'}
               disabled={isPending}
               onPress={handleJoin}
             />

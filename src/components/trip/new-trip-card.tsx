@@ -17,7 +17,7 @@ export function NewTripCard() {
     >
       <View style={styles.heading}>
         <MapPinned size={24} color={Colors.brand} />
-        <AppText style={styles.title}>새 여행 시작하기</AppText>
+        <AppText style={styles.title}>새로운 여행 시작하기</AppText>
       </View>
       <AppText style={styles.description}>
         이름, 인원, 일정만 고르면 돼요

@@ -90,7 +90,7 @@ export function refreshAuth(): Promise<void> {
   const { memberId, refreshToken } = useAuthStore.getState();
   if (memberId === null || refreshToken === null) {
     return Promise.reject(
-      new ApiError(ErrorCode.UNAUTHORIZED, '로그인이 필요합니다.'),
+      new ApiError(ErrorCode.UNAUTHORIZED, '로그인이 필요해요.'),
     );
   }
   if (refreshing?.refreshToken === refreshToken) return refreshing.promise;
@@ -159,7 +159,7 @@ async function send<T>(
   }).catch((error: unknown) => {
     // 화면을 벗어나 취소된 요청은 그대로 전달합니다.
     if (signal?.aborted) throw error;
-    throw new ApiError(0, '서버에 연결할 수 없습니다.');
+    throw new ApiError(0, '서버에 연결할 수 없어요.');
   });
 
   const json: unknown = await response.json().catch(() => null);
@@ -167,7 +167,7 @@ async function send<T>(
   if (!response.ok || json === null) {
     const error = json as ErrorResponse | null;
     const code = error?.code ?? response.status * 100;
-    throw new ApiError(code, error?.message ?? '요청을 처리하지 못했습니다.');
+    throw new ApiError(code, error?.message ?? '요청을 처리하지 못했어요.');
   }
 
   // 모든 응답은 { code, message, data } 로 오므로 data 만 돌려줍니다.

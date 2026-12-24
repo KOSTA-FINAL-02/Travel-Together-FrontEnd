@@ -29,7 +29,7 @@ export function PlaceSearchBar({
           accessibilityLabel="장소 검색어"
           style={styles.input}
           value={value}
-          placeholder="검색어를 입력해주세요"
+          placeholder="검색어를 입력해 주세요"
           placeholderTextColor={Colors.textHint}
           returnKeyType="search"
           onChangeText={onChangeText}

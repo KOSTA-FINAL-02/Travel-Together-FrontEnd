@@ -94,7 +94,7 @@ export default function NewTripScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['bottom']}>
-      <Stack.Screen options={{ title: '새 여행 만들기' }} />
+      <Stack.Screen options={{ title: '새로운 여행 시작하기' }} />
       <KeyboardAvoidingView
         style={styles.flex}
         behavior="padding"
@@ -121,7 +121,7 @@ export default function NewTripScreen() {
               )}
             </Fragment>
           ))}
-          {isDone && <ChatBubble text="좋아요! 이제 모임을 만들어 볼까요?" />}
+          {isDone && <ChatBubble text="좋아요! 이제 여행을 만들어 볼까요?" />}
         </ScrollView>
 
         <View style={styles.answerArea}>
@@ -162,7 +162,7 @@ export default function NewTripScreen() {
             <>
               {error && <AppText style={styles.error}>{error.message}</AppText>}
               <Button
-                title={isPending ? '만드는 중...' : '모임 만들기'}
+                title={isPending ? '만드는 중…' : '여행 만들기'}
                 disabled={isPending}
                 onPress={handleCreate}
               />

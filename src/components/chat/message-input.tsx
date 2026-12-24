@@ -11,7 +11,7 @@ import {
   Spacing,
 } from '@/constants/theme';
 
-const PLACEHOLDER = '메시지를 입력해주세요';
+const PLACEHOLDER = '메시지를 입력해 주세요';
 
 type MessageInputProps = {
   /** 보냈으면 true 를 돌려줍니다. false 면 입력한 내용을 지우지 않고 남겨 둡니다. */

@@ -91,7 +91,7 @@ export default function RootLayout() {
               />
               <Stack.Screen
                 name="trips/new"
-                options={{ title: '새 여행 만들기' }}
+                options={{ title: '새로운 여행 시작하기' }}
               />
               <Stack.Screen
                 name="trips/[tripId]/chatbot"

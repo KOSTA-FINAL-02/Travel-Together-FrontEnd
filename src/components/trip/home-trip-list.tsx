@@ -29,7 +29,7 @@ const GREETING_HEIGHT = 64;
 function getGreeting(nickname: string | null, trips: TripListItem[]) {
   const name = nickname ?? '';
   const first = trips[0];
-  if (!first) return `${name}님, 새로운 여행을\n시작해보세요`;
+  if (!first) return `${name}님, 새로운 여행을\n시작해 보세요`;
 
   const { dDay, start } = getTripSchedule(first.start_date, first.end_date);
   // 지역이 아니라 입력한 여행 이름으로 부릅니다. 이름 끝 글자에 따라 조사가 달라지지 않게 쉼표로 끊습니다.
@@ -41,7 +41,7 @@ function getGreeting(nickname: string | null, trips: TripListItem[]) {
     return `${name}님, ${tripName}까지\n${dDay}일 남았어요`;
   }
   if (start) return `${name}님, ${subject}\n즐기는 중이에요`;
-  return `${name}님, ${subject}\n준비해볼까요`;
+  return `${name}님, ${subject}\n준비해 볼까요`;
 }
 
 /** 로그인한 사람의 홈. 내 여행 목록을 조회해 다가오는 여행을 보여줍니다. */
@@ -99,7 +99,7 @@ export function HomeTripList() {
                   목록을 새로 불러오지 못했어요. {error.message}
                 </AppText>
                 <Button
-                  title={isRefetching ? '다시 불러오는 중...' : '다시 불러오기'}
+                  title={isRefetching ? '다시 불러오는 중…' : '다시 불러오기'}
                   variant="secondary"
                   disabled={isRefetching}
                   onPress={() => void refetch()}

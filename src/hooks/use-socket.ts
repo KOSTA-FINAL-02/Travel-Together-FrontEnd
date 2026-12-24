@@ -85,8 +85,8 @@ export function useRemovedFromTrip(tripId: string) {
     }
     isHandledRef.current = true;
     Alert.alert(
-      '여행에서 나갔거나 강퇴되었어요',
-      '홈으로 돌아갑니다.',
+      '여행에서 나갔거나 내보내졌어요',
+      '홈으로 돌아가요.',
       [
         {
           text: '확인',

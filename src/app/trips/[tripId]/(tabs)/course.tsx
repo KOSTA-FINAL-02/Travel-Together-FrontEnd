@@ -146,7 +146,7 @@ export default function CourseScreen() {
     places: CoursePlace[];
   } | null>(null);
 
-  // 지역 창에서 [나중에 입력]을 누른 여행. 여행방에 새로 들어올 때마다 비어 있어, 지역이 없으면 창이 다시 뜹니다.
+  // 지역 창에서 [나중에 고르기]를 누른 여행. 여행방에 새로 들어올 때마다 비어 있어, 지역이 없으면 창이 다시 뜹니다.
   const [postponedTripId, setPostponedTripId] = useState<string | null>(null);
   const { data: trip, refetch: refetchTrip } = useTrip(tripId);
   const memberId = useAuthStore(state => state.memberId);
@@ -634,7 +634,7 @@ export default function CourseScreen() {
               {places.length === 0 ? (
                 <View style={styles.panelBody}>
                   <AppText style={styles.message}>
-                    추가된 장소가 없어요.
+                    아직 담은 장소가 없어요.
                   </AppText>
                 </View>
               ) : (
@@ -664,7 +664,7 @@ export default function CourseScreen() {
                   renderItem={({ item }) => renderRow(selectedCourse, item)}
                   ListFooterComponent={
                     <AppText style={styles.hint}>
-                      장소를 길게 누르면 상세 정보를 볼 수 있어요.
+                      길게 누르면 장소 정보를 볼 수 있어요.
                     </AppText>
                   }
                 />

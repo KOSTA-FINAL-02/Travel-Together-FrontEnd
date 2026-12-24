@@ -16,7 +16,7 @@ export function MyReviewCard({ review, onPress }: MyReviewCardProps) {
   return (
     <PressableScale
       accessibilityRole="button"
-      accessibilityHint="장소 상세를 엽니다"
+      accessibilityHint="장소 상세를 열어요"
       onPress={onPress}
       style={styles.card}
     >

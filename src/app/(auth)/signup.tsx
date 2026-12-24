@@ -40,19 +40,19 @@ export default function SignupScreen() {
   const [isSubmitted, setIsSubmitted] = useState(false);
   const nicknameError =
     isSubmitted && nickname.trim() === ''
-      ? '닉네임을 입력해주세요.'
+      ? '닉네임을 입력해 주세요.'
       : undefined;
   const emailError =
     (email || isSubmitted) && !EMAIL_PATTERN.test(email.trim())
-      ? '이메일 형식이 올바르지 않습니다.'
+      ? '이메일 형식이 올바르지 않아요.'
       : undefined;
   const passwordError =
     (password || isSubmitted) && !PASSWORD_PATTERN.test(password)
-      ? '영문, 숫자, 기호로 8~64자를 입력해주세요.'
+      ? '영문, 숫자, 기호로 8~64자를 입력해 주세요.'
       : undefined;
   const confirmError =
     (passwordConfirm || isSubmitted) && passwordConfirm !== password
-      ? '비밀번호가 일치하지 않습니다.'
+      ? '비밀번호가 일치하지 않아요.'
       : undefined;
   const isAllAgreed = Object.values(agreements).every(Boolean);
   const isDuplicate =
@@ -116,7 +116,7 @@ export default function SignupScreen() {
               <Input
                 required
                 label="닉네임"
-                placeholder="이름을 입력해주세요."
+                placeholder="닉네임을 입력해 주세요."
                 value={nickname}
                 onChangeText={setNickname}
                 onFocus={handleFocus}
@@ -140,7 +140,7 @@ export default function SignupScreen() {
                 <Input
                   required
                   label="비밀번호"
-                  placeholder="비밀번호를 입력해주세요."
+                  placeholder="비밀번호를 입력해 주세요."
                   value={password}
                   onChangeText={setPassword}
                   onFocus={handleFocus}
@@ -152,7 +152,7 @@ export default function SignupScreen() {
                 <Input
                   required
                   label="비밀번호 확인"
-                  placeholder="비밀번호를 다시 입력해주세요."
+                  placeholder="비밀번호를 다시 입력해 주세요."
                   value={passwordConfirm}
                   onChangeText={setPasswordConfirm}
                   onFocus={handleFocus}
@@ -178,7 +178,7 @@ export default function SignupScreen() {
               ) : null}
               <Button
                 size="lg"
-                title={signup.isPending ? '가입 중…' : '다음'}
+                title={signup.isPending ? '가입 중…' : '가입하기'}
                 disabled={signup.isPending || !isAllAgreed}
                 onPress={handleSubmit}
               />

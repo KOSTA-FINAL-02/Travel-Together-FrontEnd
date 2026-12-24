@@ -55,7 +55,7 @@ export function InviteTripSheet({
             친구 초대하기
           </AppText>
           <AppText style={styles.description}>
-            {`초대 코드를 받은 친구는 코드를 입력해 '${tripName}'에 참여해요.`}
+            {`친구가 이 코드를 입력하면 '${tripName}'에 참여할 수 있어요.`}
           </AppText>
         </View>
       )}

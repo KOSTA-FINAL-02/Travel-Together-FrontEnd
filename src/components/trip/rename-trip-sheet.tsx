@@ -53,7 +53,7 @@ export function RenameTripSheet({
             error={error?.message}
           />
           <Button
-            title={isPending ? '저장하는 중...' : '저장하기'}
+            title={isPending ? '저장하는 중…' : '저장하기'}
             disabled={!canSave}
             onPress={handleSubmit}
           />

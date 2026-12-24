@@ -19,14 +19,14 @@ import { useSetTripRegion } from '@/hooks/use-trip';
 
 type RegionModalProps = {
   tripId: string;
-  /** [나중에 입력] */
+  /** [나중에 고르기] */
   onPostpone: () => void;
 };
 
 /**
  * 방장이 여행 지역을 정하는 가운데 창. 열 때만 렌더링합니다.
  * 저장되면 여행 정보의 지역이 채워져, 이 창을 띄운 화면이 창을 닫습니다.
- * 고르기 → 확인 두 단계입니다. 한 번 정하면 바꿀 수 없어, 확인에서 [확정]을 눌러야 저장합니다.
+ * 고르기 → 확인 두 단계입니다. 한 번 정하면 바꿀 수 없어, 확인에서 [이 지역으로 정하기]를 눌러야 저장합니다.
  * 실수로 닫히지 않게 바깥을 눌러도 닫지 않습니다.
  */
 export function RegionModal({ tripId, onPostpone }: RegionModalProps) {
@@ -89,7 +89,7 @@ export function RegionModal({ tripId, onPostpone }: RegionModalProps) {
     });
   }
 
-  /** 안드로이드 뒤로 가기: 확인에서는 고르기로, 고르기에서는 [나중에 입력]과 같습니다. */
+  /** 안드로이드 뒤로 가기: 확인에서는 고르기로, 고르기에서는 [나중에 고르기]와 같습니다. */
   function handleRequestClose() {
     if (isSaving) return;
     if (isConfirmStep) handlePickAgain();
@@ -141,7 +141,7 @@ export function RegionModal({ tripId, onPostpone }: RegionModalProps) {
                 </View>
                 <View style={styles.half}>
                   <Button
-                    title={isSaving ? '저장하는 중…' : '확정'}
+                    title={isSaving ? '저장하는 중…' : '이 지역으로 정하기'}
                     disabled={isSaving}
                     onPress={handleSave}
                   />
@@ -200,7 +200,7 @@ export function RegionModal({ tripId, onPostpone }: RegionModalProps) {
                 </AppText>
               )}
               <Button
-                title="완료"
+                title="다음"
                 disabled={region === undefined}
                 onPress={() => setIsConfirming(true)}
               />
@@ -210,7 +210,7 @@ export function RegionModal({ tripId, onPostpone }: RegionModalProps) {
                 style={styles.postpone}
                 onPress={onPostpone}
               >
-                <AppText style={styles.postponeText}>나중에 입력</AppText>
+                <AppText style={styles.postponeText}>나중에 고르기</AppText>
               </Pressable>
             </>
           )}

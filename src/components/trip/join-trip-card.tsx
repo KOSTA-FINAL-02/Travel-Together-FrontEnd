@@ -10,7 +10,7 @@ type JoinTripCardProps = {
 };
 
 /**
- * 홈의 "새 여행 시작하기" 아래에서, 받은 초대 코드로 여행에 참여하는 버튼.
+ * 홈의 "새로운 여행 시작하기" 아래에서, 받은 초대 코드로 여행에 참여하는 버튼.
  * 목록 안에 놓이므로 코드 입력 창은 여기서 띄우지 않고, 버튼을 놓은 화면이 목록 밖에 띄웁니다.
  */
 export function JoinTripCard({ onPress }: JoinTripCardProps) {

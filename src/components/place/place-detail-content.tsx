@@ -298,7 +298,7 @@ export function PlaceDetailContent({
         setOpenSheet(current => (current === 'REVIEW' ? null : current));
       },
       onError: (error: Error) =>
-        Alert.alert('리뷰를 저장하지 못했어요', error.message),
+        Alert.alert('후기를 저장하지 못했어요', error.message),
     };
     if (editingReview === null) {
       createReview(body, callbacks);
@@ -309,7 +309,7 @@ export function PlaceDetailContent({
 
   function handlePressDeleteReview(reviewId: number) {
     if (isDeletingReview) return;
-    Alert.alert('리뷰 삭제', '이 리뷰를 삭제할까요?', [
+    Alert.alert('후기 삭제', '이 후기를 삭제할까요?', [
       { text: '취소', style: 'cancel' },
       {
         text: '삭제',
@@ -317,7 +317,7 @@ export function PlaceDetailContent({
         onPress: () =>
           deleteReview(reviewId, {
             onError: error =>
-              Alert.alert('리뷰를 삭제하지 못했어요', error.message),
+              Alert.alert('후기를 삭제하지 못했어요', error.message),
           }),
       },
     ]);
@@ -419,7 +419,7 @@ export function PlaceDetailContent({
             <View>
               <View style={styles.reviewHeader}>
                 <AppText accessibilityRole="header" style={styles.reviewTitle}>
-                  리뷰
+                  후기
                 </AppText>
                 {categoryId !== undefined && (
                   <Pressable
@@ -427,7 +427,7 @@ export function PlaceDetailContent({
                     onPress={() => runWithLogin(() => openReviewSheet(null))}
                   >
                     <View style={styles.writeButton}>
-                      <AppText style={styles.writeLabel}>리뷰 쓰기</AppText>
+                      <AppText style={styles.writeLabel}>후기 쓰기</AppText>
                     </View>
                   </Pressable>
                 )}
@@ -439,14 +439,14 @@ export function PlaceDetailContent({
                     onPress={() => void refetchReviews()}
                   >
                     <AppText style={styles.empty}>
-                      리뷰를 불러오지 못했어요. 눌러서 다시 불러오기
+                      후기를 불러오지 못했어요. 눌러서 다시 불러오기
                     </AppText>
                   </Pressable>
                 ) : (
                   <ActivityIndicator color={Colors.blue} />
                 )
               ) : reviews.length === 0 ? (
-                <AppText style={styles.empty}>아직 리뷰가 없어요.</AppText>
+                <AppText style={styles.empty}>아직 후기가 없어요.</AppText>
               ) : (
                 reviews.map(review => {
                   // 수정·삭제는 작성자 본인에게만 보입니다.
