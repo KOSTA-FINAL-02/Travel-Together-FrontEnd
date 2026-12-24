@@ -6,6 +6,7 @@ import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { VoteCard } from '@/components/vote/vote-card';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
+import { useReadNotificationsOnFocus } from '@/hooks/use-notification';
 import { useTrip } from '@/hooks/use-trip';
 import {
   useCreateVoteChoice,
@@ -19,6 +20,7 @@ export default function VotesScreen() {
   const { data: trip } = useTrip(tripId);
   const insets = useSafeAreaInsets();
   const { data, isPending, refetch } = useVotes(Number(tripId));
+  useReadNotificationsOnFocus(Number(tripId), 'VOTE_CREATED');
   const { mutate: createVoteChoice } = useCreateVoteChoice(Number(tripId));
   // 요청이 끝나지 않은 투표는 다시 고를 수 없게 막아, 늦게 도착한 요청이 마지막 선택을 덮지 않게 합니다.
   const pendingVoteIds = usePendingVoteIds(Number(tripId));

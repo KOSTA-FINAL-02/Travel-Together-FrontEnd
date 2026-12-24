@@ -14,6 +14,7 @@ import { useCountUp } from '@/components/expense/use-count-up';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 import { useSettlements, useUpdateSettlement } from '@/hooks/use-expense';
 import { useMember } from '@/hooks/use-member';
+import { useReadNotificationsOnFocus } from '@/hooks/use-notification';
 import {
   isTripAccessRefused,
   isTripNotFound,
@@ -29,6 +30,7 @@ export default function SettleScreen() {
   const updateSettlement = useUpdateSettlement(id);
   const clearTripCache = useClearTripCache(tripId);
   const isAccessRefused = isTripAccessRefused(error);
+  useReadNotificationsOnFocus(id, 'SETTLEMENT_COMPLETED');
 
   // 접근이 거절된 여행은 화면을 벗어나는 즉시 지출·정산·여행 캐시를 폐기합니다.
   useEffect(() => {
