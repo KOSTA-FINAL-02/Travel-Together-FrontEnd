@@ -125,7 +125,9 @@ const styles = StyleSheet.create({
   list: { flex: 1 },
   listContent: {
     gap: Spacing.md,
-    paddingHorizontal: Spacing.md,
+    // 나머지 왼쪽 여백은 줄이 가져, 강조 배경이 그만큼 바깥에서 시작합니다.
+    paddingLeft: Spacing.sm,
+    paddingRight: Spacing.md,
     paddingTop: Spacing.xs,
     paddingBottom: Spacing.md,
   },

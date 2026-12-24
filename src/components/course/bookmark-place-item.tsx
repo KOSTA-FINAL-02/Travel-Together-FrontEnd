@@ -129,6 +129,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Spacing.sm,
     padding: Spacing.xs,
+    // 강조 배경 안에서 글자가 왼쪽 끝에 붙어 보이지 않게 띄웁니다. (일정 추가 목록과 같은 여백)
+    paddingLeft: Spacing.md,
     borderRadius: Radius.sm,
   },
   highlighted: { backgroundColor: Colors.highlight },
