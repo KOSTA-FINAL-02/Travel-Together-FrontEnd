@@ -1,5 +1,4 @@
 import * as Clipboard from 'expo-clipboard';
-import { MessageCircle } from 'lucide-react-native';
 import { useState } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -7,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { shareInvite } from '@/api/kakao-share';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
+import { KakaoButton } from '@/components/kakao-button';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 
 type InviteTripSheetProps = {
@@ -73,16 +73,8 @@ export function InviteTripSheet({
             </View>
 
             <View style={styles.actions}>
-              <Button
+              <KakaoButton
                 title="카카오톡으로 친구 초대하기"
-                variant="kakao"
-                icon={
-                  <MessageCircle
-                    size={20}
-                    color={Colors.text}
-                    fill={Colors.text}
-                  />
-                }
                 onPress={handleShare}
               />
               <Button
