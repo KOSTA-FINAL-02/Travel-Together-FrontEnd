@@ -178,6 +178,7 @@ function DetailPanel({
 
   /** 목록 시트의 높이로 돌아간 뒤 닫아, 내용만 목록으로 바뀌어 보이게 합니다. */
   function close() {
+    const closingRequest = request;
     Animated.spring(panelHeight, {
       toValue: startHeight,
       useNativeDriver: false,
@@ -186,7 +187,9 @@ function DetailPanel({
       restDisplacementThreshold: 2,
       restSpeedThreshold: 2,
     }).start(({ finished }) => {
-      if (finished) onClose();
+      // 내려가는 사이에 다른 장소를 열었으면 그 상세는 닫지 않습니다.
+      const current = usePlaceDetailStore.getState().request;
+      if (finished && current === closingRequest) onClose();
     });
   }
 
@@ -204,13 +207,14 @@ function DetailPanel({
   }, [panelHeight, tracker]);
 
   // 목록 시트보다 높여야 하면 그만큼만 올립니다.
+  // 요청이 바뀔 때도 다시 움직여, 앞 상세를 닫던 애니메이션을 멈춥니다.
   useEffect(() => {
     Animated.spring(panelHeight, {
       toValue: halfHeight,
       useNativeDriver: false,
       bounciness: 0,
     }).start();
-  }, [panelHeight, halfHeight]);
+  }, [panelHeight, halfHeight, request]);
 
   const [panResponder] = useState(() =>
     PanResponder.create({
