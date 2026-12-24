@@ -235,9 +235,15 @@ export default function CourseScreen() {
     id: String(place.place_id),
     latitude: place.y,
     longitude: place.x,
+    name: place.place_name,
     // 북마크를 푼 장소는 줄처럼 마커도 남기되 회색으로 구분합니다.
     isMuted: !place.is_bookmarked,
   }));
+
+  // 북마크 탭에서 보고 있는 장소. 아직 누르거나 스크롤하지 않았으면 목록의 첫 장소입니다.
+  const bookmarkFocusKey = pressedPlaceKey ?? bookmarkMapPlaces[0]?.id ?? null;
+  const highlightedKey =
+    selectedTab === 'BOOKMARK' ? bookmarkFocusKey : pressedPlaceKey;
 
   const sheetHeight = Math.round(screenHeight * SHEET_HEIGHT_RATIO);
   // 시트가 지도 아래쪽을 덮는 높이. 끄는 동안에는 그대로 있다가 손을 떼면 바뀝니다.
@@ -270,6 +276,7 @@ export default function CourseScreen() {
     setPressedPlaceKey(null);
     setDeleteReadyKey(null);
     closePlaceDetail();
+    setMapFocus(null);
     // 북마크를 푼 장소는 다음에 북마크 칩을 고를 때 목록에서 빠집니다.
     setUnpinnedPlaces([]);
     // 끄는 중에 다른 칩으로 바꾸면(특히 북마크 칩은 드래그 목록이 사라짐) 라이브러리가 놓았다는 신호를
@@ -292,6 +299,16 @@ export default function CourseScreen() {
     }
     const place = places.find(item => getCoursePlaceKey(item) === key);
     if (place !== undefined) openPlace(place.place.place_id, false, key);
+  }
+
+  /** 북마크 목록을 스크롤하면 맨 위 장소의 마커를 지도 가운데로 옮깁니다. 확대 단계는 그대로 둡니다. */
+  function handleScrollToBookmark(placeId: number) {
+    setPressedPlaceKey(String(placeId));
+    setMapFocus({
+      id: String(placeId),
+      offsetY: (sheetHeight - CHIP_ROW_HEIGHT) / 2,
+      isZoomKept: true,
+    });
   }
 
   function handleToggleBookmark(placeId: number) {
@@ -488,15 +505,27 @@ export default function CourseScreen() {
           // 일차 탭은 번호·경로 선으로, 북마크 탭은 선 없이 마커만 그립니다.
           routePlaces={selectedTab === 'BOOKMARK' ? undefined : courseMapPlaces}
           places={selectedTab === 'BOOKMARK' ? bookmarkMapPlaces : undefined}
+          // 북마크는 일정 추가 화면처럼 모두 보이게 줄이지 않고 첫 장소를 확대해 보여 줍니다.
+          // 일차 탭은 그 일차의 경로가 다 보이게 맞춥니다.
+          fitPlaces={
+            selectedTab === 'BOOKMARK'
+              ? bookmarkMapPlaces.slice(0, 1)
+              : undefined
+          }
+          fitKey={selectedTab === 'BOOKMARK' ? 'BOOKMARK' : undefined}
+          isClustered={selectedTab === 'BOOKMARK'}
           // 위쪽은 칩 줄이, 아래쪽은 시트가 덮으므로 그 사이의 보이는 지도에 맞춥니다.
           topInset={CHIP_ROW_HEIGHT + Spacing.lg}
           // 시트를 접고 펴도 지도가 움직이지 않게, 늘 펼친 시트 기준으로 가운데를 잡습니다.
           bottomInset={sheetHeight + Spacing.lg}
           isCenterFixed
           coveredBottom={coveredBottom}
-          focus={openedPlaceId === null ? null : mapFocus}
+          // 상세용으로 옮긴 것(isTemporary)은 상세를 닫으면 null 을 넘겨 되돌립니다.
+          focus={
+            openedPlaceId === null && mapFocus?.isTemporary ? null : mapFocus
+          }
           // 누른 마커는 노란색으로, 목록의 그 카드는 하늘색으로 강조합니다.
-          selectedIds={pressedPlaceKey === null ? [] : [pressedPlaceKey]}
+          selectedIds={highlightedKey === null ? [] : [highlightedKey]}
           onMarkerPress={handleMarkerPress}
         />
       )}
@@ -560,8 +589,9 @@ export default function CourseScreen() {
               onRetry={() => void refetchBookmarks()}
               // 북마크 칩의 지도 마커 id 는 place_id 입니다.
               highlightedPlaceId={
-                pressedPlaceKey === null ? null : Number(pressedPlaceKey)
+                bookmarkFocusKey === null ? null : Number(bookmarkFocusKey)
               }
+              onScrollToPlace={handleScrollToBookmark}
               isUpdatingCourse={isUpdating}
               onPressPlace={placeId =>
                 openPlace(placeId, true, String(placeId))
