@@ -1,11 +1,12 @@
 import { Link, Stack, useLocalSearchParams } from 'expo-router';
 import { TabList, Tabs, TabSlot, TabTrigger } from 'expo-router/ui';
-import { Platform, Pressable, StyleSheet } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
+import { AppText } from '@/components/app-text';
 import { AssistantAvatar } from '@/components/assistant-avatar';
 import { TopTabButton } from '@/components/top-tab-button';
-import { ASSISTANT_TITLE } from '@/constants/assistant';
-import { Colors, Spacing } from '@/constants/theme';
+import { ASSISTANT_NAME, ASSISTANT_TITLE } from '@/constants/assistant';
+import { Colors, FontSize, Radius, Shadow, Spacing } from '@/constants/theme';
 import { useRemovedFromTrip, useSocketConnection } from '@/hooks/use-socket';
 import { useRefreshTripOnScreenChange, useTrip } from '@/hooks/use-trip';
 
@@ -15,6 +16,9 @@ const TABS = [
   { name: 'chat', label: '채팅', pathname: '/trips/[tripId]/chat' },
   { name: 'detail', label: '상세', pathname: '/trips/[tripId]/detail' },
 ] as const;
+
+/** 안드로이드 헤더 버튼 안의 AI 비서 얼굴 지름 */
+const ASSISTANT_ICON_SIZE = 24;
 
 export default function TripTabsLayout() {
   const { tripId } = useLocalSearchParams<{ tripId: string }>();
@@ -45,7 +49,24 @@ export default function TripTabsLayout() {
                 hitSlop={8}
                 style={styles.assistant}
               >
-                <AssistantAvatar />
+                {({ pressed }) =>
+                  // 아이폰은 헤더 버튼에 둥근 배경을 시스템이 깔아 줘 얼굴만으로도 버튼으로 보입니다.
+                  Platform.OS === 'ios' ? (
+                    <AssistantAvatar />
+                  ) : (
+                    <View
+                      style={[
+                        styles.assistantButton,
+                        pressed && styles.pressed,
+                      ]}
+                    >
+                      <AssistantAvatar size={ASSISTANT_ICON_SIZE} />
+                      <AppText style={styles.assistantLabel}>
+                        {ASSISTANT_NAME}
+                      </AppText>
+                    </View>
+                  )
+                }
               </Pressable>
             </Link>
           ),
@@ -77,4 +98,23 @@ const styles = StyleSheet.create({
   tabSlot: { flexShrink: 1, flexBasis: 0 },
   // 웹 헤더는 오른쪽 여백이 없어 화면 끝에 붙습니다.
   assistant: { marginRight: Platform.select({ web: Spacing.md, default: 0 }) },
+  assistantButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xs,
+    paddingVertical: Spacing.xs,
+    paddingLeft: Spacing.xs,
+    paddingRight: Spacing.sm + Spacing.xs,
+    borderWidth: 1,
+    borderColor: Colors.stroke,
+    borderRadius: Radius.pill,
+    backgroundColor: Colors.surface,
+    boxShadow: Shadow.card,
+  },
+  assistantLabel: {
+    fontSize: FontSize.sm,
+    fontWeight: '700',
+    color: Colors.blue,
+  },
+  pressed: { opacity: 0.6 },
 });
