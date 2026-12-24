@@ -24,6 +24,23 @@ import { ASSISTANT_TITLE } from '@/constants/assistant';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 import { clearAssistantCache, useAssistantChat } from '@/hooks/use-assistant';
 import { useTripAccess } from '@/hooks/use-trip';
+import type { AssistantMessage as Message } from '@/types/assistant';
+
+/** 대화가 없을 때 보여 주는 AI 비서의 인사. 보낸 시각은 없습니다. */
+const GREETING_MESSAGE: Message = {
+  id: 'greeting',
+  isMine: false,
+  content: `안녕하세요, ${ASSISTANT_TITLE}예요.\n원하는 분위기를 말해 주면 날짜에 맞춰 일정을 짜 드려요. 지금 코스 근처에서 갈 만한 곳도 추천할게요.`,
+  sentAt: '',
+};
+
+/** 답변을 기다리는 동안 AI 비서가 말하듯 보여 줍니다. */
+const PENDING_MESSAGE: Message = {
+  id: 'pending',
+  isMine: false,
+  content: '답변을 작성하고 있어요.',
+  sentAt: '',
+};
 
 export default function ChatbotScreen() {
   const { tripId } = useLocalSearchParams<{ tripId: string }>();
@@ -105,10 +122,11 @@ function AssistantChat({ tripId }: AssistantChatProps) {
   const renderStatus = () => {
     if (isPending) {
       return (
-        <View style={styles.status}>
-          <ActivityIndicator color={Colors.main} />
-          <AppText style={styles.guide}>답변을 작성하고 있어요.</AppText>
-        </View>
+        <AssistantMessage
+          message={PENDING_MESSAGE}
+          tripId={Number(tripId)}
+          isPending
+        />
       );
     }
     if (error) {
@@ -147,14 +165,15 @@ function AssistantChat({ tripId }: AssistantChatProps) {
             <ActivityIndicator color={Colors.main} />
           </View>
         ) : messages.length === 0 ? (
-          <View style={styles.empty}>
+          <View style={styles.screen}>
             {hasHistoryError && renderHistoryError()}
-            <AppText style={styles.guide}>
-              안녕하세요, {ASSISTANT_TITLE}예요.
-            </AppText>
-            <AppText style={styles.guide}>
-              여행 코스나 가고 싶은 곳을 물어보세요.
-            </AppText>
+            {/* 화면에만 보이는 인사입니다. 대화 기록에는 남지 않고, 첫 질문을 보내면 사라집니다. */}
+            <View style={styles.greeting}>
+              <AssistantMessage
+                message={GREETING_MESSAGE}
+                tripId={Number(tripId)}
+              />
+            </View>
           </View>
         ) : (
           <>
@@ -208,6 +227,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: Spacing.sm,
   },
+  greeting: { paddingHorizontal: Spacing.md },
   status: { alignItems: 'center', gap: Spacing.sm, paddingTop: Spacing.md },
   guide: { fontSize: FontSize.body, color: Colors.textSecondary },
   inputArea: { padding: Spacing.md },
