@@ -21,10 +21,25 @@ export function getDefaultVoteDeadline(): VoteDeadline {
   };
 }
 
-/** 그날 마감으로 고를 수 있는 시각. 이미 지난 시각은 빼므로 지난 날은 빈 배열입니다. */
+/** 그날 마감으로 고를 수 있는 시각. 너무 이른 시각은 빼므로 지난 날은 빈 배열입니다. */
 export function getSelectableHours(date: Date, now: Date) {
+  const earliest = getEarliestDeadline(now);
   return Array.from({ length: LAST_HOUR + 1 }, (_, hour) => hour).filter(
-    hour => toDateTime({ date, hour }) > now,
+    hour => toDateTime({ date, hour }) >= earliest,
+  );
+}
+
+/**
+ * 고를 수 있는 가장 빠른 마감: 지금을 시 단위로 반올림한 시각의 1시간 뒤.
+ * 예: 14:29 → 15시, 14:30 → 16시. 창을 열어 둔 사이 고른 시각이 지나지 않게 여유를 둡니다.
+ */
+function getEarliestDeadline(now: Date) {
+  const roundedHour = now.getHours() + (now.getMinutes() >= 30 ? 1 : 0);
+  return new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate(),
+    roundedHour + 1,
   );
 }
 
