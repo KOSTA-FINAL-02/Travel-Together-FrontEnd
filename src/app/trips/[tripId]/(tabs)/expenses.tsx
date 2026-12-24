@@ -212,7 +212,7 @@ export default function ExpensesScreen() {
                 <View style={styles.actions}>
                   <View style={styles.action}>
                     <Button
-                      title="수정하기"
+                      title="수정"
                       variant="outline"
                       size="lg"
                       onPress={() => {
@@ -230,7 +230,7 @@ export default function ExpensesScreen() {
                       }}
                       asChild
                     >
-                      <Button title="정산하기" variant="navy" size="lg" />
+                      <Button title="정산" variant="navy" size="lg" />
                     </Link>
                   </View>
                 </View>

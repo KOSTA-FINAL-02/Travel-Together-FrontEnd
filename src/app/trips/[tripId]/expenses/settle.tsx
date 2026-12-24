@@ -8,7 +8,7 @@ import { Button } from '@/components/button';
 import { formatWon } from '@/components/expense/format-won';
 import { InvalidTripNotice } from '@/components/expense/invalid-trip-notice';
 import { isAccountMissing } from '@/components/expense/is-account-missing';
-import { SettlementItem } from '@/components/expense/settlement-item';
+import { SettlementSection } from '@/components/expense/settlement-section';
 import { SpentSummaryCard } from '@/components/expense/spent-summary-card';
 import { sumItems } from '@/components/expense/sum-items';
 import { TripAccessRefusedNotice } from '@/components/expense/trip-access-refused-notice';
@@ -49,11 +49,14 @@ export default function SettleScreen() {
       0,
     );
 
-  // 완료 API 가 상대 한 명 단위라서 카드도 상대마다 하나만 둡니다.
   const settlements = data ?? [];
   const receiveAmount = sumOpen('RECEIVE');
   const sendAmount = sumOpen('SEND');
-  const doneCount = settlements.filter(item => item.completed).length;
+  // 화면의 줄과 같은 기준으로, 상대와 방향마다 한 건으로 셉니다.
+  const sums = settlements
+    .flatMap(item => [sumItems(item, 'SEND'), sumItems(item, 'RECEIVE')])
+    .filter(sum => sum.totalAmount > 0);
+  const doneCount = sums.filter(sum => sum.openAmount === 0).length;
 
   const animatedSendAmount = useCountUp(sendAmount, focusCount);
   const animatedDoneCount = useCountUp(doneCount, focusCount);
@@ -117,14 +120,14 @@ export default function SettleScreen() {
         <SpentSummaryCard
           title="받을 금액"
           amount={receiveAmount}
-          progress={settlements.length > 0 ? doneCount / settlements.length : 0}
+          progress={sums.length > 0 ? doneCount / sums.length : 0}
           animationTrigger={focusCount}
         >
           <AppText style={styles.sendText}>
             보낼 금액 {formatWon(animatedSendAmount)}
           </AppText>
           <AppText style={styles.progressText}>
-            {settlements.length}건 중 {animatedDoneCount}건 완료
+            {sums.length}건 중 {animatedDoneCount}건 완료
           </AppText>
         </SpentSummaryCard>
         {isError && (
@@ -159,25 +162,29 @@ export default function SettleScreen() {
             </Link>
           </View>
         )}
-        {settlements.length === 0 ? (
+        {sums.length === 0 ? (
           <AppText style={styles.message}>정산할 내역이 없어요.</AppText>
         ) : (
-          settlements.map(settlement => (
-            <SettlementItem
-              key={settlement.member_id}
-              settlement={settlement}
-              // 재조회 중이거나 오류가 있을 때, 또는 해당 구성원의 요청이 진행 중일 때 조작을 막습니다.
-              isDisabled={
-                isFetching ||
-                isError ||
-                pendingMemberIds.includes(settlement.member_id)
-              }
+          <>
+            <SettlementSection
+              title="정산하기"
+              direction="SEND"
+              settlements={settlements}
+              isDisabled={isFetching || isError}
               isStale={isError}
-              onToggleDone={completed =>
-                handleToggleDone(settlement.member_id, completed)
-              }
+              pendingMemberIds={pendingMemberIds}
+              onToggleDone={handleToggleDone}
             />
-          ))
+            <SettlementSection
+              title="정산받기"
+              direction="RECEIVE"
+              settlements={settlements}
+              isDisabled={isFetching || isError}
+              isStale={isError}
+              pendingMemberIds={pendingMemberIds}
+              onToggleDone={handleToggleDone}
+            />
+          </>
         )}
       </ScrollView>
     </SafeAreaView>
