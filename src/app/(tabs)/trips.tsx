@@ -21,6 +21,7 @@ import {
 import { UpcomingTripCard } from '@/components/trip/upcoming-trip-card';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 import { useRefreshTripsOnFocus, useTrips } from '@/hooks/use-trip';
+import { usePullToRefresh } from '@/hooks/use-pull-to-refresh';
 import { useAuthStore } from '@/stores/auth-store';
 
 export default function TripsScreen() {
@@ -47,9 +48,10 @@ export default function TripsScreen() {
 
 /** 내 여행 전체. 다가오는 여행과 다녀온 여행을 나눠 보여줍니다. */
 function TripSections() {
-  const { data, isPending, isError, error, refetch, isRefetching } = useTrips();
+  const { data, isPending, isError, error, refetch } = useTrips();
   // 여행 탭은 닫히지 않으므로, 다시 보일 때마다 받아 다른 구성원이 바꾼 여행 이름·날짜를 맞춥니다.
   useRefreshTripsOnFocus();
+  const { isPulling, handleRefresh } = usePullToRefresh(refetch);
   const insets = useSafeAreaInsets();
 
   if (isPending) {
@@ -93,10 +95,7 @@ function TripSections() {
       ]}
       stickySectionHeadersEnabled={false}
       refreshControl={
-        <RefreshControl
-          refreshing={isRefetching}
-          onRefresh={() => void refetch()}
-        />
+        <RefreshControl refreshing={isPulling} onRefresh={handleRefresh} />
       }
       ListHeaderComponent={
         isError ? (

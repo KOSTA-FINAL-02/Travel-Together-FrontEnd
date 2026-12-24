@@ -15,6 +15,7 @@ import {
 } from '@/components/trip/trip-schedule';
 import { UpcomingTripCard } from '@/components/trip/upcoming-trip-card';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
+import { usePullToRefresh } from '@/hooks/use-pull-to-refresh';
 import { useRefreshTripsOnFocus, useTrips } from '@/hooks/use-trip';
 import { useAuthStore } from '@/stores/auth-store';
 import type { TripListItem } from '@/types/trip';
@@ -26,14 +27,13 @@ function getGreeting(nickname: string | null, trips: TripListItem[]) {
   if (!first) return `${name}님, 새로운 여행을\n시작해보세요`;
 
   const { dDay, start } = getTripSchedule(first.start_date, first.end_date);
-  // 지역이 있으면 "제주 여행", 없으면 입력한 여행 이름을 그대로 보여줍니다.
-  const { region_name: region, trip_name: tripName } = first;
-  const subject = region ? `${region} 여행을` : `${tripName},`;
+  // 지역이 아니라 입력한 여행 이름으로 부릅니다. 이름 끝 글자에 따라 조사가 달라지지 않게 쉼표로 끊습니다.
+  const tripName = first.trip_name;
+  const subject = `${tripName},`;
 
   if (dDay === 0) return `${name}님, ${subject}\n오늘 떠나요`;
   if (dDay !== undefined) {
-    const until = region ? `${region}까지` : `${tripName},`;
-    return `${name}님, ${until}\n${dDay}일 남았어요`;
+    return `${name}님, ${tripName}까지\n${dDay}일 남았어요`;
   }
   if (start) return `${name}님, ${subject}\n즐기는 중이에요`;
   return `${name}님, ${subject}\n준비해볼까요`;
@@ -45,6 +45,7 @@ export function HomeTripList() {
   const insets = useSafeAreaInsets();
   const { data, isPending, isError, error, refetch, isRefetching } = useTrips();
   const [isJoining, setIsJoining] = useState(false);
+  const { isPulling, handleRefresh } = usePullToRefresh(refetch);
   // 홈 탭은 닫히지 않으므로, 다시 보일 때마다 받아 다른 구성원이 바꾼 여행 이름·날짜를 맞춥니다.
   useRefreshTripsOnFocus();
 
@@ -85,8 +86,8 @@ export function HomeTripList() {
           // 하단 탭 바에 마지막 요소가 가리지 않게 그만큼 더 스크롤합니다.
           { paddingBottom: Spacing.md + insets.bottom },
         ]}
-        refreshing={isRefetching}
-        onRefresh={() => void refetch()}
+        refreshing={isPulling}
+        onRefresh={handleRefresh}
         ListHeaderComponent={
           <View style={styles.header}>
             {isError ? (

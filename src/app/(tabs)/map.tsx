@@ -1,10 +1,10 @@
-import { router } from 'expo-router';
 import { LocateFixed } from 'lucide-react-native';
-import { useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
   FlatList,
+  type FlatListProps,
   Linking,
   Platform,
   Pressable,
@@ -21,6 +21,7 @@ import {
   type PlaceCategoryFilter,
   PlaceCategoryChips,
 } from '@/components/place-category-chips';
+import { getDetailHeight } from '@/components/place/place-detail-sheet';
 import { PlaceSearchBar } from '@/components/place/place-search-bar';
 import { PlaceSearchItem } from '@/components/place/place-search-item';
 import { PEEK_HEIGHT, PlaceSearchSheet } from '@/components/place-search-sheet';
@@ -28,14 +29,20 @@ import { PLACE_CATEGORIES } from '@/constants/place-category';
 import { Colors, FontSize, Radius, Shadow, Spacing } from '@/constants/theme';
 import { useMyLocation } from '@/hooks/use-my-location';
 import { useSearchPlaces } from '@/hooks/use-place';
+import { usePlaceDetailSheet } from '@/hooks/use-place-detail-sheet';
 
 /** 펼친 바텀시트의 높이(화면 높이 대비) */
 const SHEET_HEIGHT_RATIO = 0.35;
 /** 검색창 줄 + 카테고리 칩 줄의 높이 */
 const SEARCH_AREA_HEIGHT = 48 + 40;
 
+/** 목록을 스크롤할 때 줄이 이만큼 보여야 맨 위 장소로 칩니다. */
+const VIEWABILITY_CONFIG = { itemVisiblePercentThreshold: 60 };
+
 export default function MapScreen() {
   const insets = useSafeAreaInsets();
+  const { openedPlaceId, openPlaceDetail, closePlaceDetail } =
+    usePlaceDetailSheet();
   const { height: windowHeight } = useWindowDimensions();
   const sheetHeight =
     Math.round(windowHeight * SHEET_HEIGHT_RATIO) + insets.bottom;
@@ -49,6 +56,15 @@ export default function MapScreen() {
   const [recenterKey, setRecenterKey] = useState(0);
   const [focus, setFocus] = useState<MapFocus | null>(null);
   const listRef = useRef<FlatList<MapPlace>>(null);
+  // 목록에서 지금 맨 위에 보이는 장소. 스크롤이 멈추면 지도를 그곳으로 옮깁니다.
+  const firstVisibleRef = useRef<MapPlace | null>(null);
+  // 손으로 넘긴 스크롤만 따라갑니다. 마커를 눌러 목록이 저절로 움직일 때는 고른 장소를 바꾸지 않습니다.
+  const isUserScrollRef = useRef(false);
+  const handleViewableItemsChanged = useCallback<
+    NonNullable<FlatListProps<MapPlace>['onViewableItemsChanged']>
+  >(({ viewableItems }) => {
+    firstVisibleRef.current = viewableItems[0]?.item ?? null;
+  }, []);
   const categoryId =
     PLACE_CATEGORIES.find(item => item.code === category)?.id ?? null;
   const categoryLabel =
@@ -89,18 +105,21 @@ export default function MapScreen() {
   function handleSearch() {
     const trimmed = keyword.trim();
     setHighlightedId(null);
+    closePlaceDetail();
     setSearchedKeyword(trimmed);
     setIsSheetExpanded(true);
   }
 
   function handleSelectCategory(next: PlaceCategoryFilter) {
     setHighlightedId(null);
+    closePlaceDetail();
     setCategory(next);
     setIsSheetExpanded(true);
   }
 
   /** 장소를 고르면 검색창과 시트 사이의 보이는 영역 가운데로 지도를 옮깁니다. */
   function handleSelectPlace(placeId: string) {
+    isUserScrollRef.current = false;
     setHighlightedId(placeId);
     const coveredTop = searchTop + SEARCH_AREA_HEIGHT;
     setFocus({ id: placeId, offsetY: (coveredBottom - coveredTop) / 2 });
@@ -108,6 +127,37 @@ export default function MapScreen() {
     if (index >= 0) {
       listRef.current?.scrollToIndex({ index, animated: true });
     }
+  }
+
+  /** 목록의 맨 위에 보이는 장소의 마커를 지도 가운데로 옮깁니다. 확대 단계는 그대로 둡니다. */
+  function handleScrollStop() {
+    const place = firstVisibleRef.current;
+    if (!isUserScrollRef.current || place === null) return;
+    setHighlightedId(place.id);
+    const coveredTop = searchTop + SEARCH_AREA_HEIGHT;
+    setFocus({
+      id: place.id,
+      offsetY: (coveredBottom - coveredTop) / 2,
+      isZoomKept: true,
+    });
+  }
+
+  /** 장소 상세를 시트로 열고, 검색창과 상세 시트 사이에 그 장소를 둡니다. */
+  function handleOpenPlace(placeId: string) {
+    setHighlightedId(placeId);
+    openPlaceDetail(
+      { placeId },
+      { startHeight: coveredBottom, headerHeight: 0 },
+    );
+    const coveredTop = searchTop + SEARCH_AREA_HEIGHT;
+    const detailHeight = getDetailHeight(coveredBottom, windowHeight);
+    setFocus({ id: placeId, offsetY: (detailHeight - coveredTop) / 2 });
+  }
+
+  /** 마커를 누르면 목록에서 보여 줍니다. 상세를 보는 중이면 누른 장소의 상세로 바꿉니다. */
+  function handlePressMarker(placeId: string) {
+    if (openedPlaceId === null) handleSelectPlace(placeId);
+    else handleOpenPlace(placeId);
   }
 
   async function handlePressMyLocation() {
@@ -135,18 +185,20 @@ export default function MapScreen() {
     <View style={styles.screen}>
       <PlaceMap
         places={mapPlaces}
-        // 검색해도 결과에 맞춰 옮기거나 확대하지 않습니다. 시트를 접고 펼 때는 보던 곳을 가운데에 둡니다.
+        // 검색해도 결과에 맞춰 옮기거나 확대하지 않습니다. 시트를 접고 펴도 지도는 그대로 둡니다.
         fitToPlaces={false}
         coveredBottom={coveredBottom}
+        isCenterFixed
         myLocation={location}
         recenterKey={recenterKey}
         selectedIds={highlightedId === null ? undefined : [highlightedId]}
         focus={focus}
-        onMarkerPress={handleSelectPlace}
+        onMarkerPress={handlePressMarker}
       />
 
-      {/* 펼친 시트 밖(지도)을 누르면 시트를 접습니다. */}
-      {isSheetOpen && isSheetExpanded && (
+      {/* 펼친 시트 밖(지도)을 누르면 시트를 접습니다.
+          상세를 보는 동안에는 목록이 숨겨지므로 두지 않아, 다른 마커가 한 번에 눌리게 합니다. */}
+      {isSheetOpen && isSheetExpanded && openedPlaceId === null && (
         <Pressable
           accessibilityLabel="검색 결과 접기"
           style={StyleSheet.absoluteFill}
@@ -189,6 +241,7 @@ export default function MapScreen() {
 
       {isSheetOpen && (
         <PlaceSearchSheet
+          isHidden={openedPlaceId !== null}
           expandedHeight={sheetHeight}
           bottomInset={insets.bottom}
           isExpanded={isSheetExpanded}
@@ -226,6 +279,17 @@ export default function MapScreen() {
               ref={listRef}
               data={mapPlaces}
               keyExtractor={place => place.id}
+              viewabilityConfig={VIEWABILITY_CONFIG}
+              onViewableItemsChanged={handleViewableItemsChanged}
+              onScrollBeginDrag={() => {
+                isUserScrollRef.current = true;
+              }}
+              onMomentumScrollEnd={handleScrollStop}
+              // 튕기지 않고 손을 뗀 경우에는 onMomentumScrollEnd 가 오지 않습니다.
+              onScrollEndDrag={event => {
+                const speed = Math.abs(event.nativeEvent.velocity?.y ?? 0);
+                if (speed < 0.1) handleScrollStop();
+              }}
               extraData={highlightedId}
               contentContainerStyle={styles.listContent}
               // 끝에 가까워지면 다음 쪽을 받습니다. 실패한 뒤에는 버튼으로만 다시 시도합니다.
@@ -283,12 +347,7 @@ export default function MapScreen() {
                     detail={place.detail}
                     address={place.address}
                     isHighlighted={item.id === highlightedId}
-                    onPress={() =>
-                      router.push({
-                        pathname: '/places/[placeId]',
-                        params: { placeId: item.id },
-                      })
-                    }
+                    onPress={() => handleOpenPlace(item.id)}
                     onPressMap={() => handleSelectPlace(item.id)}
                   />
                 );

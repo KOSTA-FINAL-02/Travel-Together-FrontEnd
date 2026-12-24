@@ -1,10 +1,12 @@
-import { router, Stack, useIsFocused, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { useHeaderHeight } from 'expo-router/react-navigation';
 import { Search } from 'lucide-react-native';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
   FlatList,
+  type FlatListProps,
   Pressable,
   StyleSheet,
   TextInput,
@@ -16,6 +18,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { AddPlaceItem } from '@/components/course/add-place-item';
+import { getDetailHeight } from '@/components/place/place-detail-sheet';
 import {
   PlaceCategoryChips,
   type PlaceCategoryFilter,
@@ -26,10 +29,7 @@ import {
   PlaceMap,
   type RoutePlace,
 } from '@/components/place-map';
-import {
-  PEEK_HEIGHT_WITH_LINE,
-  PlaceSearchSheet,
-} from '@/components/place-search-sheet';
+import { PEEK_HEIGHT, PlaceSearchSheet } from '@/components/place-search-sheet';
 import { PLACE_CATEGORIES } from '@/constants/place-category';
 import {
   Colors,
@@ -58,6 +58,7 @@ import {
   useToggledBookmarkIds,
   useTripPlaces,
 } from '@/hooks/use-place';
+import { usePlaceDetailSheet } from '@/hooks/use-place-detail-sheet';
 import { useTrip } from '@/hooks/use-trip';
 import {
   createSelectionId,
@@ -75,6 +76,8 @@ const SEARCH_AREA_HEIGHT = 120;
 const NO_SELECTION: number[] = [];
 /** 지도에서 코스 마커(경로 층)의 id 앞에 붙이는 글자. 검색 결과 마커 id(place_id)와 구분합니다. */
 const COURSE_MARKER_PREFIX = 'course-';
+/** 목록을 스크롤할 때 줄이 이만큼 보여야 맨 위 장소로 칩니다. */
+const VIEWABILITY_CONFIG = { itemVisiblePercentThreshold: 60 };
 /** 아직 못 받았을 때 쓰는 빈 목록 */
 const NO_PLACES: TripPlaceSummary[] = [];
 
@@ -87,17 +90,19 @@ export default function CourseAddScreen() {
   }>();
   const isSelectable = day !== undefined;
   const insets = useSafeAreaInsets();
+  // 상세 시트를 끝까지 올려도 가리지 않을 화면 헤더의 높이
+  const headerHeight = useHeaderHeight();
   const { height: windowHeight } = useWindowDimensions();
   const sheetHeight =
     Math.round(windowHeight * SHEET_HEIGHT_RATIO) + insets.bottom;
-  // 지도를 먼저 넓게 보여 주도록 접힌 채로 시작합니다.
-  const [isSheetExpanded, setIsSheetExpanded] = useState(false);
+  // 목록이 바로 보이도록 펼친 채로 시작합니다.
+  const [isSheetExpanded, setIsSheetExpanded] = useState(true);
   // 시트가 지도 아래쪽을 덮는 높이. 끄는 동안에는 그대로 있다가 손을 떼면 바뀝니다.
   const coveredBottom = isSheetExpanded
     ? sheetHeight
-    : PEEK_HEIGHT_WITH_LINE + insets.bottom;
+    : PEEK_HEIGHT + insets.bottom;
   const { mutate: toggleBookmark } = useToggleBookmark(Number(tripId));
-  // 목록 맨 위에 둘 장소와, 여행 지역이 없을 때 지도에 보여 주고 맞출 곳(담긴 장소)을 정하는 데 씁니다.
+  // 목록 맨 위에 둘 장소와, 여행 지역이 없을 때 지도에 함께 보여 줄 곳(담긴 장소)을 정하는 데 씁니다.
   const {
     data: bookmarks,
     isLoading: isBookmarksLoading,
@@ -108,7 +113,6 @@ export default function CourseAddScreen() {
   // 담긴 일차 배지와 담을 일차(course_id)는 코스 데이터에서 가져옵니다.
   const {
     data: courses,
-    isLoading: isCoursesLoading,
     isError: hasCoursesError,
     isFetching: isFetchingCourses,
     refetch: refetchCourses,
@@ -251,10 +255,13 @@ export default function CourseAddScreen() {
   // 보이지 않는 채로 담기거나 뺄 수 없는 장소가 없게 합니다.
   // 체크를 켜고 꺼도 줄이 움직이지 않게 조건이 바뀔 때만 다시 정하고, 검색 중에는 검색 결과만 보이도록 비웁니다.
   const [topPlaceIds, setTopPlaceIds] = useState(NO_SELECTION);
+  // 지도가 보고 있는 장소. 아직 옮긴 적이 없으면(null) 처음 지도를 맞춘 목록의 첫 장소입니다.
+  const [focusedPlaceId, setFocusedPlaceId] = useState<number | null>(null);
   const [lastConditionKey, setLastConditionKey] = useState(conditionKey);
   if (conditionKey !== lastConditionKey) {
     setLastConditionKey(conditionKey);
     setFixedBookmarks(null);
+    setFocusedPlaceId(null);
     setTopPlaceIds(
       isSearching ? NO_SELECTION : [...selectedPlaceIds].reverse(),
     );
@@ -262,14 +269,20 @@ export default function CourseAddScreen() {
   // 지도의 핀으로 아직 고르지 않은 장소를 열었으면 true. 돌아왔을 때 골랐는지 봅니다.
   const [isPickPending, setIsPickPending] = useState(false);
   const [mapFocus, setMapFocus] = useState<MapFocus | null>(null);
-  const isFocused = useIsFocused();
-  const [wasFocused, setWasFocused] = useState(isFocused);
-  if (isFocused !== wasFocused) {
-    setWasFocused(isFocused);
-    if (isFocused && isPickPending) {
+  // 지도의 핀에서 고르고 돌아온 횟수. 그때는 목록을 맨 위로 올립니다.
+  const [pinCount, setPinCount] = useState(0);
+  const { openedPlaceId: detailPlaceId, openPlaceDetail } =
+    usePlaceDetailSheet();
+  const isDetailOpen = detailPlaceId !== null;
+  const [wasDetailOpen, setWasDetailOpen] = useState(isDetailOpen);
+  if (isDetailOpen !== wasDetailOpen) {
+    setWasDetailOpen(isDetailOpen);
+    if (!isDetailOpen && isPickPending) {
       setIsPickPending(false);
       // 고르고 돌아왔으면 시트를 올려 고른 장소의 줄을 보여 주고, 핀은 시트에 가리지 않게 가운데로 옮깁니다.
       if (openedPlaceId !== null && selectedPlaceIds.includes(openedPlaceId)) {
+        setPinCount(count => count + 1);
+        setFocusedPlaceId(openedPlaceId);
         setTopPlaceIds(current => [
           openedPlaceId,
           ...current.filter(id => id !== openedPlaceId),
@@ -302,16 +315,23 @@ export default function CourseAddScreen() {
       [...topRows, ...places].map(place => [place.place_id, place]),
     ).values(),
   ];
+  // 목록에서 지금 맨 위에 보이는 장소. 스크롤이 멈추면 지도를 그곳으로 옮깁니다.
+  const firstVisibleRef = useRef<TripPlaceSummary | null>(null);
+  const handleViewableItemsChanged = useCallback<
+    NonNullable<FlatListProps<TripPlaceSummary>['onViewableItemsChanged']>
+  >(({ viewableItems }) => {
+    firstVisibleRef.current = viewableItems[0]?.item ?? null;
+  }, []);
   // 목록을 내려 둔 채로 검색 조건을 바꾸거나 핀을 골라도 맨 위의 줄이 보이게 합니다.
   // (안드로이드는 목록의 내용이 바뀌어도 스크롤 위치를 그대로 둡니다)
   const listRef = useRef<FlatList<TripPlaceSummary>>(null);
   useEffect(() => {
     listRef.current?.scrollToOffset({ offset: 0, animated: false });
-  }, [conditionKey, mapFocus]);
+  }, [conditionKey, pinCount]);
 
   const listMapPlaces = places.map(toMapPlace);
   // 여행 지역도 검색 조건도 없는 첫 화면에서는 이 여행에 담긴 장소(모든 일차와 북마크)를 지도에 함께
-  // 보여 주고 그곳에 맞춥니다. 이때 받은 목록은 전국 장소의 앞부분이라 여행과 관련이 없습니다.
+  // 보여 줍니다. 이때 받은 목록은 전국 장소의 앞부분이라 여행과 관련이 없습니다.
   const canShowSaved = trip?.region_id === null && !isSearching;
   const savedMapPlaces = canShowSaved
     ? [
@@ -336,6 +356,7 @@ export default function CourseAddScreen() {
     course?.places.map((coursePlace, index) => ({
       id: `${COURSE_MARKER_PREFIX}${coursePlace.course_place_id}`,
       order: index + 1,
+      name: coursePlace.place.place_name,
       latitude: coursePlace.place.y,
       longitude: coursePlace.place.x,
     })) ?? [];
@@ -344,17 +365,13 @@ export default function CourseAddScreen() {
   // 고른 목록은 지우지 않습니다(무엇을 뺄지는 사용자가 정함).
   const overCount = selectedPlaceIds.length - addableCount;
 
-  // 지도를 맞출 곳. 첫 화면에 보여 주는 담긴 장소가 있으면 그곳에, 없으면 받은 목록에 맞춥니다.
-  // 지역이 있으면 받은 목록이 곧 그 지역 장소입니다. (서버가 지역의 범위를 주면 그 값으로 바꿉니다)
-  // 빈 배열이면 지도를 그대로 둡니다: 아직 받는 중이거나 검색 결과가 없을 때
+  // 지도를 맞출 곳: 목록의 첫 장소 하나. 모든 마커에 맞추지 않고 그 주변을 확대해 보여 줍니다.
+  // 검색 조건이 바뀔 때만 다시 맞춥니다(fitKey). 빈 배열이면 지도를 그대로 둡니다: 아직 받는 중이거나 결과가 없을 때
   const isFitPending =
-    (canShowSaved && (isCoursesLoading || isBookmarksLoading)) ||
-    (savedMapPlaces.length === 0 && (isPlacesPending || isPlaceholderData));
-  const fitPlaces = isFitPending
-    ? []
-    : savedMapPlaces.length > 0
-      ? savedMapPlaces
-      : listMapPlaces;
+    isPlacesPending ||
+    isPlaceholderData ||
+    (isSelectable && isBookmarksLoading);
+  const fitPlaces = isFitPending ? [] : rows.slice(0, 1).map(toMapPlace);
 
   /** 체크박스: 고를 수 있는 수를 넘으면 고르지 않고 안내합니다. */
   function handleToggleSelect(placeId: number) {
@@ -383,6 +400,29 @@ export default function CourseAddScreen() {
   /** 상한으로 막혔을 때 최신 일정을 받아 상한을 다시 계산합니다(다른 멤버가 장소를 뺐을 수 있음). */
   function handleRefetchCourses() {
     void refetchCoursesOrAlert(refetchCourses);
+  }
+
+  /** 장소의 마커 id. 담을 일차에 이미 있는 장소는 번호 마커(코스)로 그려져 있습니다. */
+  function getMarkerId(placeId: number) {
+    const coursePlace = course?.places.find(
+      row => row.place.place_id === placeId,
+    );
+    return coursePlace === undefined
+      ? String(placeId)
+      : `${COURSE_MARKER_PREFIX}${coursePlace.course_place_id}`;
+  }
+
+  /** 목록의 맨 위에 보이는 장소의 마커를 지도 가운데로 옮깁니다. 확대 단계는 그대로 둡니다. */
+  function handleScrollStop() {
+    const place = firstVisibleRef.current;
+    if (place === null) return;
+    // 담을 일차에 이미 있는 장소는 번호 마커(코스)로 그려져 있습니다.
+    setFocusedPlaceId(place.place_id);
+    setMapFocus({
+      id: getMarkerId(place.place_id),
+      offsetY: (sheetHeight + Spacing.lg - SEARCH_AREA_HEIGHT) / 2,
+      isZoomKept: true,
+    });
   }
 
   function handleSearch() {
@@ -436,16 +476,23 @@ export default function CourseAddScreen() {
         isFromMap && !selectedPlaceIds.includes(Number(placeId)),
       );
     }
-    router.push({
-      pathname: '/places/[placeId]',
-      // 일차로 들어왔으면 장소 상세에 [선택하기]가, 아니면(북마크만 하는 화면) 추가 버튼이 없습니다.
-      // [선택하기]가 이 화면의 칸을 바꾸도록 칸 이름도 넘깁니다.
-      params: {
+    // 일차로 들어왔으면 장소 상세에 [선택하기]가, 아니면(북마크만 하는 화면) 추가 버튼이 없습니다.
+    // [선택하기]가 이 화면의 칸을 바꾸도록 칸 이름도 넘깁니다.
+    // day 는 장소 상세의 [선택하기]가 같은 상한(그 일차 기준)을 계산하는 데 씁니다.
+    openPlaceDetail(
+      {
         placeId,
         tripId,
-        // day 는 장소 상세의 [선택하기]가 같은 상한(그 일차 기준)을 계산하는 데 씁니다.
         ...(isSelectable && { from: 'add', selectionId, day }),
       },
+      { startHeight: coveredBottom, headerHeight },
+    );
+    // 상세 시트 위의 보이는 지도에 그 장소를 둡니다.
+    setFocusedPlaceId(Number(placeId));
+    setMapFocus({
+      id: getMarkerId(Number(placeId)),
+      offsetY:
+        (getDetailHeight(coveredBottom, windowHeight) - SEARCH_AREA_HEIGHT) / 2,
     });
   }
 
@@ -478,7 +525,10 @@ export default function CourseAddScreen() {
           fitKey={conditionKey}
           // 위쪽은 검색창·칩이, 아래쪽은 바텀시트가 덮으므로 그 사이의 보이는 지도에 맞춥니다.
           topInset={SEARCH_AREA_HEIGHT}
-          bottomInset={coveredBottom + Spacing.lg}
+          // 시트를 접고 펴도 지도가 움직이지 않게, 늘 펼친 시트 기준으로 가운데를 잡습니다.
+          bottomInset={sheetHeight + Spacing.lg}
+          isCenterFixed
+          isClustered
           coveredBottom={coveredBottom}
           // 고른 장소의 마커는 노란색으로 보입니다.
           selectedIds={selectedPlaceIds.map(String)}
@@ -514,9 +564,9 @@ export default function CourseAddScreen() {
       </View>
 
       <PlaceSearchSheet
+        isHidden={isDetailOpen}
         expandedHeight={sheetHeight}
         bottomInset={insets.bottom}
-        peekHeight={PEEK_HEIGHT_WITH_LINE}
         isExpanded={isSheetExpanded}
         onExpandedChange={setIsSheetExpanded}
         header={
@@ -537,8 +587,16 @@ export default function CourseAddScreen() {
           data={rows}
           keyExtractor={place => String(place.place_id)}
           keyboardShouldPersistTaps="handled"
+          viewabilityConfig={VIEWABILITY_CONFIG}
+          onViewableItemsChanged={handleViewableItemsChanged}
+          onMomentumScrollEnd={handleScrollStop}
+          // 튕기지 않고 손을 뗀 경우에는 onMomentumScrollEnd 가 오지 않습니다.
+          onScrollEndDrag={event => {
+            const speed = Math.abs(event.nativeEvent.velocity?.y ?? 0);
+            if (speed < 0.1) handleScrollStop();
+          }}
           // 고른 장소·담긴 일차는 data 밖의 값이라 바뀌면 다시 그리도록 알려 줍니다.
-          extraData={[selectedPlaceIds, courses]}
+          extraData={[selectedPlaceIds, courses, focusedPlaceId]}
           contentContainerStyle={styles.listContent}
           // 끝에 가까워지면 다음 쪽을 받습니다. 실패한 뒤에는 버튼으로만 다시 시도합니다.
           onEndReachedThreshold={0.5}
@@ -599,6 +657,9 @@ export default function CourseAddScreen() {
               isSelectable={isSelectable}
               isSelected={selectedPlaceIds.includes(item.place_id)}
               isBookmarked={item.is_bookmarked}
+              isHighlighted={
+                item.place_id === (focusedPlaceId ?? rows[0]?.place_id)
+              }
               isDisabled={isAdding}
               onPress={() => handlePressPlace(String(item.place_id))}
               onToggleSelect={() => handleToggleSelect(item.place_id)}
@@ -680,8 +741,14 @@ function toMapPlace(place: {
   place_id: number;
   x: number;
   y: number;
+  place_name: string;
 }): MapPlace {
-  return { id: String(place.place_id), latitude: place.y, longitude: place.x };
+  return {
+    id: String(place.place_id),
+    latitude: place.y,
+    longitude: place.x,
+    name: place.place_name,
+  };
 }
 
 /** 같은 장소가 여러 번 있으면 하나만 남깁니다. (지도의 마커 id 는 겹치면 안 됩니다) */
@@ -768,7 +835,12 @@ const styles = StyleSheet.create({
     paddingTop: Spacing.sm,
     paddingBottom: Spacing.md,
   },
-  listContent: { padding: Spacing.md, gap: Spacing.md },
+  listContent: {
+    padding: Spacing.md,
+    // 나머지 왼쪽 여백은 줄의 체크박스 버튼이 가져, 그만큼 눌리는 영역이 넓어집니다.
+    paddingLeft: Spacing.sm,
+    gap: Spacing.md,
+  },
   footer: {
     gap: Spacing.sm,
     padding: Spacing.md,

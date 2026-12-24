@@ -38,6 +38,8 @@ export type MapFocus = {
   offsetY: number;
   /** true 면 지금 확대 단계를 그대로 두고 옮기기만 합니다. 기본은 멀리서 보고 있으면 확대합니다. */
   isZoomKept?: boolean;
+  /** true 면 focus 를 null 로 바꿀 때 옮기기 전의 위치와 확대로 돌아갑니다. */
+  isTemporary?: boolean;
 };
 
 /** 지도에 그릴 장소 하나(일반 마커) */
@@ -46,6 +48,8 @@ export type MapPlace = {
   id: string;
   latitude: number;
   longitude: number;
+  /** 있으면 마커 아래에 적습니다. */
+  name?: string;
   /** true면 회색 마커로 흐리게 그립니다. (예: 북마크를 푼 장소) */
   isMuted?: boolean;
 };
@@ -94,6 +98,10 @@ type PlaceMapProps = {
    * 값이 바뀌면(시트를 접고 펼 때) 보이는 지도의 한가운데에 있던 곳을 새로 보이는 지도의 한가운데로 옮깁니다.
    */
   coveredBottom?: number;
+  /** true 면 덮는 높이가 바뀌어도 지도를 옮기지 않고 로고만 옮깁니다. */
+  isCenterFixed?: boolean;
+  /** true 면 가까운 일반 마커를 묶음 마커로 보여 줍니다. */
+  isClustered?: boolean;
   /** 있으면 내 위치를 파란 점으로 그립니다. 마커가 없으면 처음 한 번 그 위치로 엽니다. */
   myLocation?: MapLocation | null;
   /** 값이 바뀔 때마다 지도를 내 위치로 옮깁니다. (내 위치 버튼) */
@@ -119,6 +127,8 @@ export function PlaceMap({
   fitKey,
   bottomInset = MAP_EDGE_PADDING,
   coveredBottom = 0,
+  isCenterFixed = false,
+  isClustered = false,
   myLocation = null,
   recenterKey = 0,
   focus = null,
@@ -160,7 +170,7 @@ export function PlaceMap({
       left: MAP_EDGE_PADDING,
     };
     webViewRef.current?.injectJavaScript(
-      `window.drawPlaces(${placesJson}, ${routePlacesJson}, { fit: ${shouldFit}, fitPoints: ${fitPointsJson}, padding: ${JSON.stringify(padding)} }); true;`,
+      `window.drawPlaces(${placesJson}, ${routePlacesJson}, { fit: ${shouldFit}, fitPoints: ${fitPointsJson}, padding: ${JSON.stringify(padding)}, cluster: ${isClustered} }); true;`,
     );
   });
 
@@ -169,9 +179,9 @@ export function PlaceMap({
   useEffect(() => {
     if (!isReady) return;
     webViewRef.current?.injectJavaScript(
-      `window.setCoveredBottom(${coveredBottom}); true;`,
+      `window.setCoveredBottom(${coveredBottom}, ${isCenterFixed}); true;`,
     );
-  }, [isReady, coveredBottom]);
+  }, [isReady, coveredBottom, isCenterFixed]);
 
   // 지도가 준비됐거나 장소의 내용이 바뀌면 지도에 다시 그리라고 명령합니다. (RN → 지도)
   useEffect(() => {
@@ -205,9 +215,11 @@ export function PlaceMap({
 
   // 목록에서 장소를 고르면 그 마커로 옮깁니다.
   useEffect(() => {
-    if (!isReady || focus === null) return;
+    if (!isReady) return;
     webViewRef.current?.injectJavaScript(
-      `window.focusPlace(${JSON.stringify(focus.id)}, ${focus.offsetY}, ${focus.isZoomKept === true}); true;`,
+      focus === null
+        ? 'window.restoreView(); true;'
+        : `window.focusPlace(${JSON.stringify(focus.id)}, ${focus.offsetY}, ${focus.isZoomKept === true}, ${focus.isTemporary === true}); true;`,
     );
   }, [isReady, focus]);
 
@@ -259,13 +271,14 @@ export function PlaceMap({
 
 /**
  * 지도(WebView)로 넘길 값을 마커를 그리는 데 필요한 것만 남깁니다.
- * WebView 는 외부 지도 스크립트를 불러오는 환경이라, 이름 같은 나머지 값은 넘기지 않습니다.
+ * WebView 는 외부 지도 스크립트를 불러오는 환경이라, 마커 아래에 적을 장소 이름 말고 나머지 값은 넘기지 않습니다.
  */
 function pickMarkerFields(place: MapPlace | RoutePlace) {
   return {
     id: place.id,
     latitude: place.latitude,
     longitude: place.longitude,
+    name: place.name,
     isMuted: place.isMuted,
     order: 'order' in place ? place.order : undefined,
   };

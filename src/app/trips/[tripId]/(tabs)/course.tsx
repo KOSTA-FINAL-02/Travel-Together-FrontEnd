@@ -5,11 +5,14 @@ import {
   useIsFocused,
   useLocalSearchParams,
 } from 'expo-router';
+import { useHeaderHeight } from 'expo-router/react-navigation';
 import { useCallback, useReducer, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Animated,
   type LayoutChangeEvent,
   StyleSheet,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import ReorderableList from 'react-native-reorderable-list';
@@ -33,15 +36,14 @@ import {
 } from '@/components/course/day-chip-list';
 import { CourseSectionHeader } from '@/components/course-section-header';
 import { DayPickerSheet } from '@/components/day-picker-sheet';
+import { getDetailHeight } from '@/components/place/place-detail-sheet';
 import {
+  type MapFocus,
   type MapPlace,
   PlaceMap,
   type RoutePlace,
 } from '@/components/place-map';
-import {
-  PEEK_HEIGHT_WITH_LINE,
-  PlaceSearchSheet,
-} from '@/components/place-search-sheet';
+import { PEEK_HEIGHT, PlaceSearchSheet } from '@/components/place-search-sheet';
 import { getCategoryLabel } from '@/constants/category';
 import { MAX_PLACES_PER_DAY } from '@/constants/course';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
@@ -63,6 +65,7 @@ import {
 } from '@/hooks/use-course';
 import { useCourseRealtime } from '@/hooks/use-course-realtime';
 import { useBookmarks, useToggleBookmark } from '@/hooks/use-place';
+import { usePlaceDetailSheet } from '@/hooks/use-place-detail-sheet';
 import { useTrip } from '@/hooks/use-trip';
 import { useAuthStore } from '@/stores/auth-store';
 import type { Course, CoursePlace } from '@/types/course';
@@ -75,10 +78,20 @@ const SHEET_HEIGHT_RATIO = 0.6;
 export default function CourseScreen() {
   const { tripId } = useLocalSearchParams<{ tripId: string }>();
   const insets = useSafeAreaInsets();
+  // 상세 시트를 끝까지 올려도 가리지 않을 화면 헤더의 높이
+  const headerHeight = useHeaderHeight();
+  const { height: windowHeight } = useWindowDimensions();
+  const { openedPlaceId, openPlaceDetail, closePlaceDetail } =
+    usePlaceDetailSheet();
+  const [mapFocus, setMapFocus] = useState<MapFocus | null>(null);
   // 헤더와 위 탭을 뺀 이 화면의 높이. 그려진 뒤에 알 수 있어, 그 전에는 시트를 그리지 않습니다.
   const [screenHeight, setScreenHeight] = useState(0);
-  // 지도를 먼저 넓게 보여 주도록 접힌 채로 시작합니다. 칩을 바꿔도 접거나 펼친 상태는 그대로 둡니다.
-  const [isSheetExpanded, setIsSheetExpanded] = useState(false);
+  // 목록이 바로 보이도록 펼친 채로 시작합니다. 칩을 바꿔도 접거나 펼친 상태는 그대로 둡니다.
+  const [isSheetExpanded, setIsSheetExpanded] = useState(true);
+  // 목록을 지도 끝까지 올린 상태. 일차 칩 줄은 남아 시트의 머리가 됩니다.
+  const [isSheetFull, setIsSheetFull] = useState(false);
+  // 시트가 올라가는 만큼(0~1) 칩 줄 뒤의 배경이 나타납니다.
+  const [sheetFullProgress] = useState(() => new Animated.Value(0));
   const {
     data: courses,
     isPending,
@@ -227,15 +240,21 @@ export default function CourseScreen() {
     id: String(place.place_id),
     latitude: place.y,
     longitude: place.x,
+    name: place.place_name,
     // 북마크를 푼 장소는 줄처럼 마커도 남기되 회색으로 구분합니다.
     isMuted: !place.is_bookmarked,
   }));
+
+  // 북마크 탭에서 보고 있는 장소. 아직 누르거나 스크롤하지 않았으면 목록의 첫 장소입니다.
+  const bookmarkFocusKey = pressedPlaceKey ?? bookmarkMapPlaces[0]?.id ?? null;
+  const highlightedKey =
+    selectedTab === 'BOOKMARK' ? bookmarkFocusKey : pressedPlaceKey;
 
   const sheetHeight = Math.round(screenHeight * SHEET_HEIGHT_RATIO);
   // 시트가 지도 아래쪽을 덮는 높이. 끄는 동안에는 그대로 있다가 손을 떼면 바뀝니다.
   const coveredBottom = isSheetExpanded
     ? sheetHeight
-    : PEEK_HEIGHT_WITH_LINE + insets.bottom;
+    : PEEK_HEIGHT + insets.bottom;
 
   function handleLayout(event: LayoutChangeEvent) {
     const { height } = event.nativeEvent.layout;
@@ -261,6 +280,8 @@ export default function CourseScreen() {
     // 다른 날의 장소가 강조된 채로 남지 않게 지웁니다.
     setPressedPlaceKey(null);
     setDeleteReadyKey(null);
+    closePlaceDetail();
+    setMapFocus(null);
     // 북마크를 푼 장소는 다음에 북마크 칩을 고를 때 목록에서 빠집니다.
     setUnpinnedPlaces([]);
     // 끄는 중에 다른 칩으로 바꾸면(특히 북마크 칩은 드래그 목록이 사라짐) 라이브러리가 놓았다는 신호를
@@ -275,6 +296,24 @@ export default function CourseScreen() {
   function handleMarkerPress(key: string) {
     setPressedPlaceKey(key);
     setDeleteReadyKey(null);
+    // 상세를 보는 중이면 누른 마커의 장소로 바꿉니다.
+    if (openedPlaceId === null) return;
+    if (selectedTab === 'BOOKMARK') {
+      openPlace(Number(key), true, key);
+      return;
+    }
+    const place = places.find(item => getCoursePlaceKey(item) === key);
+    if (place !== undefined) openPlace(place.place.place_id, false, key);
+  }
+
+  /** 북마크 목록을 스크롤하면 맨 위 장소의 마커를 지도 가운데로 옮깁니다. 확대 단계는 그대로 둡니다. */
+  function handleScrollToBookmark(placeId: number) {
+    setPressedPlaceKey(String(placeId));
+    setMapFocus({
+      id: String(placeId),
+      offsetY: (sheetHeight - CHIP_ROW_HEIGHT) / 2,
+      isZoomKept: true,
+    });
   }
 
   function handleToggleBookmark(placeId: number) {
@@ -324,14 +363,29 @@ export default function CourseScreen() {
   }
 
   /** 장소 상세 열기. 북마크에서 열면 상세에 [일정 추가](일차 고르기)가 있고, 일차에서 열면 없습니다. */
-  function openPlace(placeId: number, isFromBookmark: boolean) {
-    router.push({
-      pathname: '/places/[placeId]',
-      params: {
+  function openPlace(
+    placeId: number,
+    isFromBookmark: boolean,
+    markerKey: string,
+  ) {
+    openPlaceDetail(
+      {
         placeId: String(placeId),
         tripId,
         ...(isFromBookmark && { from: 'bookmark' }),
       },
+      { startHeight: coveredBottom, headerHeight },
+    );
+    // 끝까지 올린 목록에서 열면, 지도에서 그 장소를 볼 수 있게 목록을 내려 둡니다.
+    setIsSheetFull(false);
+    setPressedPlaceKey(markerKey);
+    // 상세 시트와 위의 칩 줄 사이에 그 장소를 둡니다.
+    setMapFocus({
+      id: markerKey,
+      // 상세를 닫으면 보던 지도로 돌아갑니다.
+      isTemporary: true,
+      offsetY:
+        (getDetailHeight(coveredBottom, windowHeight) - CHIP_ROW_HEIGHT) / 2,
     });
   }
 
@@ -437,7 +491,7 @@ export default function CourseScreen() {
         onPress={() => handlePressCard(row.key)}
         onLongPress={() => {
           setDeleteReadyKey(null);
-          openPlace(place.place.place_id, false);
+          openPlace(place.place.place_id, false, row.key);
         }}
         onPressTrash={() => handlePressTrash(row.key)}
         onConfirmDelete={() => handleConfirmDelete(course, place)}
@@ -458,15 +512,36 @@ export default function CourseScreen() {
           // 일차 탭은 번호·경로 선으로, 북마크 탭은 선 없이 마커만 그립니다.
           routePlaces={selectedTab === 'BOOKMARK' ? undefined : courseMapPlaces}
           places={selectedTab === 'BOOKMARK' ? bookmarkMapPlaces : undefined}
+          // 북마크는 일정 추가 화면처럼 모두 보이게 줄이지 않고 첫 장소를 확대해 보여 줍니다.
+          // 일차 탭은 그 일차의 경로가 다 보이게 맞춥니다.
+          fitPlaces={
+            selectedTab === 'BOOKMARK'
+              ? bookmarkMapPlaces.slice(0, 1)
+              : undefined
+          }
+          fitKey={selectedTab === 'BOOKMARK' ? 'BOOKMARK' : undefined}
+          isClustered={selectedTab === 'BOOKMARK'}
           // 위쪽은 칩 줄이, 아래쪽은 시트가 덮으므로 그 사이의 보이는 지도에 맞춥니다.
           topInset={CHIP_ROW_HEIGHT + Spacing.lg}
-          bottomInset={coveredBottom + Spacing.lg}
+          // 시트를 접고 펴도 지도가 움직이지 않게, 늘 펼친 시트 기준으로 가운데를 잡습니다.
+          bottomInset={sheetHeight + Spacing.lg}
+          isCenterFixed
           coveredBottom={coveredBottom}
+          // 상세용으로 옮긴 것(isTemporary)은 상세를 닫으면 null 을 넘겨 되돌립니다.
+          focus={
+            openedPlaceId === null && mapFocus?.isTemporary ? null : mapFocus
+          }
           // 누른 마커는 노란색으로, 목록의 그 카드는 하늘색으로 강조합니다.
-          selectedIds={pressedPlaceKey === null ? [] : [pressedPlaceKey]}
+          selectedIds={highlightedKey === null ? [] : [highlightedKey]}
           onMarkerPress={handleMarkerPress}
         />
       )}
+      {/* 시트를 끝까지 올릴수록 지도를 덮어, 칩 줄과 시트가 한 화면처럼 보입니다. */}
+      <Animated.View
+        style={[styles.sheetBackdrop, { opacity: sheetFullProgress }]}
+        // 다 덮인 동안에는 보이지 않는 지도가 움직이지 않게 막습니다.
+        pointerEvents={isSheetFull ? 'auto' : 'none'}
+      />
       <View style={styles.chipOverlay}>
         <DayChipList
           courses={courses}
@@ -484,12 +559,17 @@ export default function CourseScreen() {
 
       {screenHeight > 0 && (
         <PlaceSearchSheet
+          isHidden={openedPlaceId !== null}
           expandedHeight={sheetHeight}
           // 안드로이드 하단 바, 아이폰 홈 인디케이터
           bottomInset={insets.bottom}
-          peekHeight={PEEK_HEIGHT_WITH_LINE}
           isExpanded={isSheetExpanded}
           onExpandedChange={setIsSheetExpanded}
+          // 칩 줄 바로 아래까지 올라갑니다.
+          fullHeight={screenHeight - CHIP_ROW_HEIGHT - Spacing.xs}
+          isFull={isSheetFull}
+          onFullChange={setIsSheetFull}
+          fullProgress={sheetFullProgress}
           header={
             selectedCourse === null ? (
               <PanelHeader title="북마크">
@@ -527,10 +607,13 @@ export default function CourseScreen() {
               onRetry={() => void refetchBookmarks()}
               // 북마크 칩의 지도 마커 id 는 place_id 입니다.
               highlightedPlaceId={
-                pressedPlaceKey === null ? null : Number(pressedPlaceKey)
+                bookmarkFocusKey === null ? null : Number(bookmarkFocusKey)
               }
+              onScrollToPlace={handleScrollToBookmark}
               isUpdatingCourse={isUpdating}
-              onPressPlace={placeId => openPlace(placeId, true)}
+              onPressPlace={placeId =>
+                openPlace(placeId, true, String(placeId))
+              }
               onAddPlace={handleOpenDayPicker}
               onToggleBookmark={handleToggleBookmark}
             />
@@ -600,7 +683,7 @@ export default function CourseScreen() {
       {pickingPlace !== null && (
         <DayPickerSheet
           placeName={pickingPlace.place_name}
-          days={courses.map(course => course.day)}
+          days={courses}
           addedDays={getCourseDays(courses, pickingPlace.place_id)}
           fullDays={getFullDays(courses)}
           onSubmit={day => handlePickDay(pickingPlace, day)}
@@ -641,9 +724,17 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
     textAlign: 'center',
   },
+  sheetBackdrop: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: Colors.surface,
+  },
   chipOverlay: {
     position: 'absolute',
-    top: Spacing.md,
+    top: Spacing.xs,
     left: 0,
     right: 0,
   },

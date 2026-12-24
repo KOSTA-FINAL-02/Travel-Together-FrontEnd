@@ -4,9 +4,6 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/app-text';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 
-/** 일정 추가 버튼 모서리의 "담긴 일차 수" 원의 지름 */
-const COUNT_BADGE_SIZE = FontSize.xs + Spacing.xs * 1.5;
-
 type BookmarkPlaceItemProps = {
   name: string;
   /** 소분류. 없으면 표시하지 않습니다. */
@@ -28,7 +25,7 @@ type BookmarkPlaceItemProps = {
 /**
  * 북마크 목록의 장소 한 줄: 첫 줄은 이름·소분류, 둘째 줄은 주소. 오른쪽에 일정 추가 버튼, 북마크 핀
  * 담긴 일차는 글자 대신 일정 추가 버튼이 보여 줍니다.
- * 담긴 장소는 버튼이 채워진 달력(체크)으로 바뀌고 모서리에 담긴 일차 수가 뜹니다.
+ * 담긴 장소는 버튼이 채워진 달력(체크)으로 바뀝니다.
  * 몇 일차인지는 버튼을 눌러 여는 일차 고르기 창에서 확인합니다.
  */
 export function BookmarkPlaceItem({
@@ -95,11 +92,6 @@ export function BookmarkPlaceItem({
             ) : (
               <CalendarPlus size={FontSize.title} color={Colors.blue} />
             )}
-            {isInCourse && (
-              <View style={styles.countBadge}>
-                <AppText style={styles.countLabel}>{days.length}</AppText>
-              </View>
-            )}
           </View>
         )}
       </Pressable>
@@ -129,6 +121,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Spacing.sm,
     padding: Spacing.xs,
+    // 강조 배경 안에서 글자가 왼쪽 끝에 붙어 보이지 않게 띄웁니다. (일정 추가 목록과 같은 여백)
+    paddingLeft: Spacing.md,
     borderRadius: Radius.sm,
   },
   highlighted: { backgroundColor: Colors.highlight },
@@ -163,25 +157,5 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.lightBlue,
   },
   addedButton: { backgroundColor: Colors.blue },
-  // 버튼 오른쪽 위 모서리에 걸쳐 놓습니다. (줄의 안쪽 여백 안에 들어갑니다)
-  countBadge: {
-    position: 'absolute',
-    top: -Spacing.xs,
-    right: -Spacing.xs,
-    minWidth: COUNT_BADGE_SIZE,
-    height: COUNT_BADGE_SIZE,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: Spacing.xs / 2,
-    borderWidth: 1,
-    borderColor: Colors.blue,
-    borderRadius: Radius.pill,
-    backgroundColor: Colors.surface,
-  },
-  countLabel: {
-    fontSize: FontSize.xs,
-    fontWeight: '700',
-    color: Colors.blue,
-  },
   pressed: { opacity: 0.6 },
 });
