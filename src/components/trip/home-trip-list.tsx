@@ -32,16 +32,15 @@ function getGreeting(nickname: string | null, trips: TripListItem[]) {
   if (!first) return `${name}님, 새로운 여행을\n시작해 보세요`;
 
   const { dDay, start } = getTripSchedule(first.start_date, first.end_date);
-  // 지역이 아니라 입력한 여행 이름으로 부릅니다. 이름 끝 글자에 따라 조사가 달라지지 않게 쉼표로 끊습니다.
+  // 지역이 아니라 입력한 여행 이름으로 부릅니다. 이름 끝 글자에 따라 조사가 달라지지 않게 조사 없이 줄을 바꿉니다.
   const tripName = first.trip_name;
-  const subject = `${tripName},`;
 
-  if (dDay === 0) return `${name}님, ${subject}\n오늘 떠나요`;
+  if (dDay === 0) return `${name}님, ${tripName}\n오늘 떠나요`;
   if (dDay !== undefined) {
     return `${name}님, ${tripName}까지\n${dDay}일 남았어요`;
   }
-  if (start) return `${name}님, ${subject}\n즐기는 중이에요`;
-  return `${name}님, ${subject}\n준비해 볼까요`;
+  if (start) return `${name}님, ${tripName}\n즐기는 중이에요`;
+  return `${name}님, ${tripName}\n준비해 볼까요`;
 }
 
 /** 로그인한 사람의 홈. 내 여행 목록을 조회해 다가오는 여행을 보여줍니다. */
