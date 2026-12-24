@@ -30,11 +30,12 @@ export function useCountUp(
     if (!isTriggerChanged && from === target) return;
 
     let frameId = 0;
-    const startTime = performance.now();
+    // requestAnimationFrame 타임스탬프와 performance.now() 기준이 다를 수 있어 첫 프레임 시각을 기준으로 삼습니다.
+    let startTime: number | null = null;
 
     const tick = (now: number) => {
+      if (startTime === null) startTime = now;
       const elapsed = now - startTime;
-      // 첫 프레임의 시각이 startTime 보다 앞설 수 있어 0 밑으로 내려가지 않게 합니다.
       const progress =
         from === target ? 1 : Math.min(Math.max(elapsed / durationMs, 0), 1);
       // ease-out cubic: 초반에 빠르게 오르고 목표 값 근처에서 부드럽게 감속합니다.

@@ -22,6 +22,8 @@ type SettlementItemProps = {
   isDisabled: boolean;
   /** 최신 내역을 받지 못한 상태. 옛 금액으로 송금하지 않게 계좌를 숨깁니다. */
   isStale: boolean;
+  /** 화면에서 카카오페이 송금 완료로 표시한 항목 id 집합 */
+  localDoneIds?: ReadonlySet<number>;
   onToggleDone: (completed: boolean) => void;
 };
 
@@ -31,6 +33,7 @@ export function SettlementItem({
   direction,
   isDisabled,
   isStale,
+  localDoneIds,
   onToggleDone,
 }: SettlementItemProps) {
   const { nickname } = settlement;
@@ -38,9 +41,23 @@ export function SettlementItem({
   const accountNum = settlement.account_num;
   const [notice, setNotice] = useState<string | null>(null);
 
-  const { openAmount, totalAmount } = sumItems(settlement, direction);
+  const { openAmount, totalAmount } = sumItems(
+    settlement,
+    direction,
+    localDoneIds,
+  );
   const isSend = direction === 'SEND';
   const isDone = openAmount === 0;
+  // 이 화면에서 '카카오페이로 보내기'로 완료 처리한 미정산 항목이 있는지 확인합니다.
+  const hasLocalDone =
+    isSend &&
+    localDoneIds !== undefined &&
+    settlement.items.some(
+      item =>
+        item.direction === 'SEND' &&
+        item.ended_at === null &&
+        localDoneIds.has(item.settlement_id),
+    );
 
   // 다시 눌렀을 때도 안내가 새로 보이도록 잠시 뒤에 지웁니다.
   useEffect(() => {
@@ -98,9 +115,9 @@ export function SettlementItem({
             hitSlop={Spacing.md}
             style={({ pressed }) => (pressed || isDisabled) && styles.dimmed}
             onPress={() => {
-              // 서버는 내가 받을 내역만 되돌립니다. 보낸 쪽에서 요청하면
-              // 같은 상대에게서 받은 내역이 대신 풀리므로 보내지 않고 안내합니다.
-              if (isSend) {
+              // 서버에서 이미 완료된 보낼 내역은 받은 사람만 되돌릴 수 있습니다.
+              // 이 화면에서 카카오페이로 보내기를 눌러 완료한 항목은 되돌릴 수 있습니다.
+              if (isSend && !hasLocalDone) {
                 setNotice(
                   `돈을 받은 사람만 되돌릴 수 있어요. ${nickname}님에게 요청해 주세요.`,
                 );
@@ -129,12 +146,12 @@ export function SettlementItem({
       )}
       {!isDone && isSend && (
         <View style={styles.actionGroup}>
-          {/* 송금 기능을 연결하기 전까지 막아 둡니다. */}
           <Button
-            title="카카오페이 송금 준비 중"
+            title="카카오페이로 보내기"
             variant="kakao"
             size="lg"
-            disabled
+            disabled={isDisabled}
+            onPress={() => onToggleDone(true)}
           />
           {isStale ? (
             <AppText style={styles.sub}>
