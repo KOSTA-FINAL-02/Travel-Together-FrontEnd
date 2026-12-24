@@ -5,6 +5,7 @@ import { AppText } from '@/components/app-text';
 import { FormSheet } from '@/components/form-sheet';
 import { Input } from '@/components/input';
 import { OptionChip } from '@/components/option-chip';
+import { getReviewChipIcon } from '@/constants/review-chip';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 import { useReviewChips } from '@/hooks/use-place';
 import type { CreateReviewRequest, Review } from '@/types/place';
@@ -94,6 +95,7 @@ export function ReviewSheet({
               <OptionChip
                 key={chip.review_chip_id}
                 label={chip.label}
+                icon={getReviewChipIcon(chip.code)}
                 isSelected={selectedChipIds.includes(chip.review_chip_id)}
                 onPress={() => toggleChip(chip.review_chip_id)}
               />
