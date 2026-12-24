@@ -50,6 +50,8 @@ export const Colors = {
   divider: '#F0F0F0',
   /** 지도에서 고른 마커. main 파랑처럼 채도를 낮춘 부드러운 노랑 */
   mapSelected: '#F7C85C',
+  /** 로고 지도의 땅 */
+  mapLand: '#BFE3D1',
 } as const;
 
 /** 프로필 이미지가 없을 때 아바타 배경색. 회원마다 하나로 정해집니다. */
@@ -118,4 +120,6 @@ export const Motion = {
   pulse: 800,
   /** 처음에 빠르고 끝에서 부드럽게 멈춥니다. */
   easeOut: [0.23, 1, 0.32, 1],
+  /** 화면 안에서 움직이거나 선이 그려질 때 */
+  easeInOut: [0.77, 0, 0.175, 1],
 } as const;

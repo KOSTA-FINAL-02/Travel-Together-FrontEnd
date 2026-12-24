@@ -7,6 +7,7 @@ import { StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { queryClient } from '@/api/query-client';
+import { AnimatedSplash } from '@/components/animated-splash';
 import { PlaceDetailSheet } from '@/components/place/place-detail-sheet';
 import { ASSISTANT_TITLE } from '@/constants/assistant';
 import { Colors, FontFamily } from '@/constants/theme';
@@ -129,6 +130,8 @@ export default function RootLayout() {
           </Stack>
           {/* 화면의 헤더와 탭까지 덮어야 해서 화면들 바깥에 둡니다. */}
           <PlaceDetailSheet />
+          {/* 앱을 켤 때 한 번, 모든 화면을 덮고 나왔다가 사라집니다. */}
+          <AnimatedSplash />
         </ThemeProvider>
       </QueryClientProvider>
     </GestureHandlerRootView>
