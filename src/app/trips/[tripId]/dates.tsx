@@ -9,7 +9,10 @@ import {
   AvailabilityCalendar,
   type Availability,
 } from '@/components/trip/availability-calendar';
-import { DateCandidateSection } from '@/components/trip/date-candidate-section';
+import { MemberDateStatus } from '@/components/trip/member-date-status';
+import { TextLink } from '@/components/trip/text-link';
+import { getTodayKey } from '@/components/trip/trip-date-candidates';
+import { TripDatePicker } from '@/components/trip/trip-date-picker';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 import {
   isTripAccessRefused,
@@ -74,21 +77,25 @@ export default function DatesScreen() {
   const clearTripCache = useClearTripCache(tripId);
   // 아직 고르지 않았으면 서버에 저장된 내 날짜를 보여줍니다.
   const [editedDates, setEditedDates] = useState<string[] | null>(null);
+  // 방장이 여행 날짜를 정하다가 '내 날짜 수정'을 눌렀는지
+  const [isEditingMine, setIsEditingMine] = useState(false);
   // 내 날짜를 저장했는지. 이동은 저장한 순간의 값이 아니라 역할을 확인한 뒤 정합니다(아래 effect).
   const [hasSaved, setHasSaved] = useState(false);
+  // 방장이 여행 날짜를 정했는지. 정하면 돌아갑니다(아래 effect).
+  const [hasConfirmed, setHasConfirmed] = useState(false);
   // 내 역할. 여행 정보를 받기 전에는 모름(null)이고, 모르는 동안은 구성원으로 처리하지 않습니다.
   const myRole =
     trip?.trip_members.find(member => member.member_id === memberId)?.role ??
     null;
 
   // 저장 뒤 구성원으로 확인되면 돌아갑니다(구성원은 여행 날짜를 정하지 않음).
-  // 방장이거나 아직 모르면 화면에 남습니다. 저장 중에 여행 정보가 도착해도 그때 맞게 정해집니다.
+  // 방장이거나 아직 모르면 화면에 남고, 방장은 여행 날짜까지 정하면 돌아갑니다. 저장 중에 여행 정보가 도착해도 그때 맞게 정해집니다.
   // 이 화면이 보일 때만 돌아갑니다. useFocusEffect 는 보이는 동안 의존값이 바뀌면 다시 실행되고,
   // 다른 화면에 가려진 동안에는 실행되지 않다가 다시 보일 때 실행됩니다. 그래서 위에 올라온 화면을 닫지 않습니다.
   useFocusEffect(
     useCallback(() => {
-      if (hasSaved && myRole === 'GUEST') router.back();
-    }, [hasSaved, myRole]),
+      if (hasConfirmed || (hasSaved && myRole === 'GUEST')) router.back();
+    }, [hasConfirmed, hasSaved, myRole]),
   );
 
   if (isPending) {
@@ -145,6 +152,15 @@ export default function DatesScreen() {
   const savedDates =
     data.find(member => member.member_id === memberId)?.dates ?? [];
   const selectedDates = editedDates ?? savedDates;
+  const availability = getAvailability(data, memberId, selectedDates);
+  // 달력을 처음 열 달. 저장한 내 날짜가 없으면 다른 구성원이 고른 첫 날의 달로 엽니다.
+  const todayKey = getTodayKey();
+  const initialDate =
+    savedDates.find(date => date >= todayKey) ??
+    data
+      .flatMap(member => member.dates)
+      .filter(date => date >= todayKey)
+      .sort()[0];
 
   // 받아 둔 값은 있는데, 마지막으로 서버에서 받은 뒤에 다시 받기가 실패한 상태(네트워크·서버 오류).
   // 조회 상태(isError) 대신 "받은 시각 < 마지막 실패 시각"으로 봅니다. 내 날짜 저장은 캐시를 직접 바꿔 isError 를 지우지만
@@ -172,8 +188,13 @@ export default function DatesScreen() {
     );
   };
 
-  // 방장만 여행 날짜를 정합니다. 후보는 서버에 저장된 구성원 날짜로 계산합니다.
-  const isHost = myRole === 'HOST';
+  // 방장은 내 날짜를 저장하고 나면 같은 자리의 달력에서 여행 날짜를 정합니다.
+  // 내 날짜를 고르는 중(editedDates)이면 여행 정보가 늦게 와도 달력을 바꾸지 않습니다.
+  const isPickingTripDate =
+    myRole === 'HOST' &&
+    !isEditingMine &&
+    editedDates === null &&
+    (savedDates.length > 0 || trip?.start_date != null);
 
   const handleSubmit = () => {
     if (update.isPending || hasDatesRefetchFailed) return;
@@ -185,6 +206,7 @@ export default function DatesScreen() {
         // 방장은 화면에 남아 방금 저장한 날짜가 반영된 후보로 바로 여행 날짜를 정하고, 구성원은 위 effect 가 돌려보냅니다.
         onSuccess: () => {
           setEditedDates(null);
+          setIsEditingMine(false);
           setHasSaved(true);
         },
       },
@@ -197,31 +219,65 @@ export default function DatesScreen() {
     !hasDatesRefetchFailed &&
     (selectedDates.length > 0 || savedDates.length > 0);
 
+  const outdatedNotice = isOutdated ? (
+    <View style={styles.refetchError}>
+      <AppText accessibilityRole="alert" style={styles.refetchErrorText}>
+        최신 정보를 불러오지 못했어요. 지금 보이는 날짜와 구성원이 최신이 아닐
+        수 있어요.
+      </AppText>
+      <Button
+        title={isRefetchingAny ? '다시 불러오는 중...' : '다시 불러오기'}
+        variant="secondary"
+        disabled={isRefetchingAny}
+        onPress={handleRefetch}
+      />
+    </View>
+  ) : null;
+
+  if (isPickingTripDate && trip !== undefined) {
+    return (
+      <SafeAreaView style={styles.safeArea} edges={['bottom']}>
+        <TripDatePicker
+          tripId={tripId}
+          duration={trip.duration}
+          tripMembers={trip.trip_members}
+          availableDates={data}
+          availability={availability}
+          confirmedStart={trip.start_date}
+          isOutdated={isOutdated}
+          notice={outdatedNotice}
+          onEditMine={() => {
+            setHasSaved(false);
+            setIsEditingMine(true);
+          }}
+          onConfirmed={() => setHasConfirmed(true)}
+        />
+      </SafeAreaView>
+    );
+  }
+
   return (
     <SafeAreaView style={styles.safeArea} edges={['bottom']}>
       <ScrollView contentContainerStyle={styles.content}>
-        <AppText style={styles.guide}>
-          갈 수 있는 날을 모두 선택해 주세요.
-        </AppText>
-        {isOutdated ? (
-          <View style={styles.refetchError}>
-            <AppText accessibilityRole="alert" style={styles.refetchErrorText}>
-              최신 정보를 불러오지 못했어요. 지금 보이는 날짜와 구성원이 최신이
-              아닐 수 있어요.
-            </AppText>
-            <Button
-              title={isRefetchingAny ? '다시 불러오는 중...' : '다시 불러오기'}
-              variant="secondary"
-              disabled={isRefetchingAny}
-              onPress={handleRefetch}
-            />
-          </View>
-        ) : null}
+        <View style={styles.heading}>
+          <AppText accessibilityRole="header" style={styles.title}>
+            언제 갈 수 있나요?
+          </AppText>
+          <AppText style={styles.guide}>
+            갈 수 있는 날을 모두 눌러 주세요.
+          </AppText>
+        </View>
+        {outdatedNotice}
         <AvailabilityCalendar
           selectedDates={selectedDates}
-          availability={getAvailability(data, memberId, selectedDates)}
-          onToggle={handleToggle}
+          availability={availability}
+          initialDate={initialDate}
+          onPressDate={handleToggle}
           isDisabled={update.isPending}
+        />
+        <MemberDateStatus
+          members={trip?.trip_members ?? data}
+          availableDates={data}
         />
         {/* 여행 정보를 받는 동안·실패했을 때도 달력과 고른 날짜는 그대로 두고 이 영역만 안내합니다. */}
         {isTripPending ? (
@@ -238,16 +294,6 @@ export default function DatesScreen() {
               onPress={() => void refetchTrip()}
             />
           </View>
-        ) : isHost && trip !== undefined ? (
-          <DateCandidateSection
-            tripId={tripId}
-            duration={trip.duration}
-            tripMembers={trip.trip_members}
-            availableDates={data}
-            confirmedStart={trip.start_date}
-            confirmedEnd={trip.end_date}
-            isOutdated={isOutdated}
-          />
         ) : null}
       </ScrollView>
 
@@ -268,10 +314,27 @@ export default function DatesScreen() {
       ) : null}
       <View style={styles.actions}>
         <Button
-          title={update.isPending ? '저장하는 중...' : '가능한 날짜 선택'}
+          title={
+            update.isPending
+              ? '저장하는 중...'
+              : selectedDates.length > 0
+                ? `${selectedDates.length}일 저장`
+                : '저장'
+          }
           disabled={!canSubmit}
           onPress={handleSubmit}
         />
+        {isEditingMine ? (
+          <TextLink
+            title="수정 취소"
+            disabled={update.isPending}
+            onPress={() => {
+              update.reset();
+              setEditedDates(null);
+              setIsEditingMine(false);
+            }}
+          />
+        ) : null}
       </View>
     </SafeAreaView>
   );
@@ -287,6 +350,8 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.background,
   },
   content: { padding: Spacing.md, gap: Spacing.md },
+  heading: { gap: Spacing.xs },
+  title: { fontSize: FontSize.xl, fontWeight: '700', color: Colors.text },
   guide: { fontSize: FontSize.body, color: Colors.textSecondary },
   error: {
     paddingHorizontal: Spacing.md,
@@ -298,7 +363,7 @@ const styles = StyleSheet.create({
     fontSize: FontSize.body,
     color: Colors.textSecondary,
   },
-  actions: { padding: Spacing.md },
+  actions: { padding: Spacing.md, gap: Spacing.xs },
   tripError: { gap: Spacing.sm },
   refetchError: { gap: Spacing.sm },
   refetchErrorText: { fontSize: FontSize.body, color: Colors.errorText },
