@@ -9,7 +9,7 @@ import { Colors, FontSize, Spacing } from '@/constants/theme';
 const NAVER_MAP_CLIENT_ID = process.env.EXPO_PUBLIC_NAVER_MAP_CLIENT_ID ?? '';
 const MAP_HTML = createNaverMapHtml(NAVER_MAP_CLIENT_ID);
 /** 네이버 클라우드 콘솔 Maps Application 의 [Web 서비스 URL]과 같아야 지도가 뜹니다. */
-const MAP_BASE_URL = 'http://localhost';
+const MAP_BASE_URL = 'https://localhost';
 
 /**
  * react-native-webview 14 의 타입은 props 를 `WebViewProps & undefined` 로 선언해서
