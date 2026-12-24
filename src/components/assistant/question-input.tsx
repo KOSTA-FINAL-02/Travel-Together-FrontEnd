@@ -11,7 +11,7 @@ import {
   Spacing,
 } from '@/constants/theme';
 
-const PLACEHOLDER = '궁금한 것을 물어보세요';
+const PLACEHOLDER = '어떤 여행을 하고 싶으세요?';
 /** 서버가 받는 질문의 최대 길이 */
 const MAX_QUESTION_LENGTH = 1000;
 
