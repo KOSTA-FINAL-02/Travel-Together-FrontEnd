@@ -643,7 +643,7 @@ const styles = StyleSheet.create({
   },
   chipOverlay: {
     position: 'absolute',
-    top: Spacing.md,
+    top: Spacing.xs,
     left: 0,
     right: 0,
   },

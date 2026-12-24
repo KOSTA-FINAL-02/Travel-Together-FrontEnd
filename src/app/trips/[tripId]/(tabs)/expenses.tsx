@@ -297,7 +297,9 @@ const styles = StyleSheet.create({
   noticeText: { fontSize: FontSize.body, color: Colors.errorText },
   content: {
     gap: Spacing.lg,
-    paddingVertical: Spacing.md,
+    // 일차 칩의 그림자 여유(xs)를 더해 상단 탭과 8 떨어집니다.
+    paddingTop: Spacing.xs,
+    paddingBottom: Spacing.md,
     paddingHorizontal: Spacing.md,
   },
   message: {
