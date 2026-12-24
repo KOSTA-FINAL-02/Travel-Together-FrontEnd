@@ -1,18 +1,11 @@
 import { useState } from 'react';
-import {
-  KeyboardAvoidingView,
-  Modal,
-  Pressable,
-  StyleSheet,
-  View,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
+import { BottomSheet } from '@/components/bottom-sheet';
 import { Button } from '@/components/button';
 import { Input } from '@/components/input';
-import { KeyboardFill } from '@/components/keyboard-fill';
-import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
+import { Colors, FontSize, Spacing } from '@/constants/theme';
 import { useUpdateTrip } from '@/hooks/use-trip';
 
 type RenameTripSheetProps = {
@@ -38,53 +31,43 @@ export function RenameTripSheet({
   };
 
   return (
-    <Modal transparent animationType="fade" onRequestClose={onClose}>
-      <KeyboardAvoidingView style={styles.container} behavior="padding">
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="닫기"
-          style={styles.backdrop}
-          onPress={onClose}
-        />
-        <SafeAreaView style={styles.sheet} edges={['bottom']}>
-          <KeyboardFill />
-          <View style={styles.content}>
-            <AppText accessibilityRole="header" style={styles.title}>
-              여행 이름 수정
-            </AppText>
-            <Input
-              autoFocus
-              value={tripName}
-              maxLength={20}
-              returnKeyType="done"
-              onChangeText={setTripName}
-              onSubmitEditing={handleSubmit}
-              error={error?.message}
-            />
-            <Button
-              title={isPending ? '저장하는 중...' : '저장하기'}
-              disabled={!canSave}
-              onPress={handleSubmit}
-            />
-          </View>
-        </SafeAreaView>
-      </KeyboardAvoidingView>
-    </Modal>
+    <BottomSheet
+      onClose={onClose}
+      header={() => (
+        <View style={styles.heading}>
+          <AppText accessibilityRole="header" style={styles.title}>
+            여행 이름 수정
+          </AppText>
+        </View>
+      )}
+    >
+      {() => (
+        <View style={styles.content}>
+          <Input
+            autoFocus
+            value={tripName}
+            maxLength={20}
+            returnKeyType="done"
+            onChangeText={setTripName}
+            onSubmitEditing={handleSubmit}
+            error={error?.message}
+          />
+          <Button
+            title={isPending ? '저장하는 중...' : '저장하기'}
+            disabled={!canSave}
+            onPress={handleSubmit}
+          />
+        </View>
+      )}
+    </BottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, justifyContent: 'flex-end' },
-  backdrop: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: Colors.text,
-    opacity: 0.4,
-  },
-  sheet: {
-    backgroundColor: Colors.surface,
-    borderTopLeftRadius: Radius.lg,
-    borderTopRightRadius: Radius.lg,
-  },
   content: { padding: Spacing.md, gap: Spacing.md },
+  heading: {
+    paddingTop: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+  },
   title: { fontSize: FontSize.lg, fontWeight: '700', color: Colors.text },
 });

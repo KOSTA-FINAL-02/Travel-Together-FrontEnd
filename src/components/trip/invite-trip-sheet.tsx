@@ -1,10 +1,10 @@
 import * as Clipboard from 'expo-clipboard';
 import { useState } from 'react';
-import { Modal, Pressable, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { StyleSheet, View } from 'react-native';
 
 import { shareInvite } from '@/api/kakao-share';
 import { AppText } from '@/components/app-text';
+import { BottomSheet } from '@/components/bottom-sheet';
 import { Button } from '@/components/button';
 import { KakaoButton } from '@/components/kakao-button';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
@@ -47,65 +47,53 @@ export function InviteTripSheet({
   };
 
   return (
-    <Modal transparent animationType="fade" onRequestClose={onClose}>
-      <View style={styles.container}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="닫기"
-          style={styles.backdrop}
-          onPress={onClose}
-        />
-        <SafeAreaView style={styles.sheet} edges={['bottom']}>
-          <View style={styles.content}>
-            <View style={styles.heading}>
-              <AppText accessibilityRole="header" style={styles.title}>
-                친구 초대하기
-              </AppText>
-              <AppText style={styles.description}>
-                {`초대 코드를 받은 친구는 코드를 입력해 '${tripName}'에 참여해요.`}
-              </AppText>
-            </View>
-
-            <View style={styles.codeBox}>
-              <AppText selectable style={styles.code}>
-                {inviteCode}
-              </AppText>
-            </View>
-
-            <View style={styles.actions}>
-              <KakaoButton
-                title="카카오톡으로 친구 초대하기"
-                onPress={handleShare}
-              />
-              <Button
-                title={isCopied ? '복사했어요' : '코드 복사하기'}
-                onPress={handleCopy}
-              />
-              {errorMessage ? (
-                <AppText style={styles.error}>{errorMessage}</AppText>
-              ) : null}
-            </View>
+    <BottomSheet
+      onClose={onClose}
+      header={() => (
+        <View style={styles.heading}>
+          <AppText accessibilityRole="header" style={styles.title}>
+            친구 초대하기
+          </AppText>
+          <AppText style={styles.description}>
+            {`초대 코드를 받은 친구는 코드를 입력해 '${tripName}'에 참여해요.`}
+          </AppText>
+        </View>
+      )}
+    >
+      {() => (
+        <View style={styles.content}>
+          <View style={styles.codeBox}>
+            <AppText selectable style={styles.code}>
+              {inviteCode}
+            </AppText>
           </View>
-        </SafeAreaView>
-      </View>
-    </Modal>
+
+          <View style={styles.actions}>
+            <KakaoButton
+              title="카카오톡으로 친구 초대하기"
+              onPress={handleShare}
+            />
+            <Button
+              title={isCopied ? '복사했어요' : '코드 복사하기'}
+              onPress={handleCopy}
+            />
+            {errorMessage ? (
+              <AppText style={styles.error}>{errorMessage}</AppText>
+            ) : null}
+          </View>
+        </View>
+      )}
+    </BottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, justifyContent: 'flex-end' },
-  backdrop: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: Colors.text,
-    opacity: 0.4,
-  },
-  sheet: {
-    backgroundColor: Colors.surface,
-    borderTopLeftRadius: Radius.lg,
-    borderTopRightRadius: Radius.lg,
-  },
   content: { padding: Spacing.md, gap: Spacing.md },
-  heading: { gap: Spacing.xs },
+  heading: {
+    gap: Spacing.xs,
+    paddingTop: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+  },
   title: { fontSize: FontSize.lg, fontWeight: '700', color: Colors.text },
   description: { fontSize: FontSize.body, color: Colors.textSecondary },
   codeBox: {

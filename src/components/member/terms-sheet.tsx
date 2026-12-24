@@ -1,8 +1,8 @@
 import { X } from 'lucide-react-native';
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
+import { BottomSheet } from '@/components/bottom-sheet';
 import { Button } from '@/components/button';
 import type { Terms } from '@/constants/terms';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
@@ -16,29 +16,26 @@ type TermsSheetProps = {
 /** 약관 전문을 보여주는 하단 창. 열 때만 렌더링합니다. */
 export function TermsSheet({ terms, onAgree, onClose }: TermsSheetProps) {
   return (
-    <Modal transparent animationType="fade" onRequestClose={onClose}>
-      <View style={styles.container}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="닫기"
-          style={styles.backdrop}
-          onPress={onClose}
-        />
-        <SafeAreaView style={styles.sheet} edges={['bottom']}>
-          <View style={styles.header}>
-            <AppText accessibilityRole="header" style={styles.title}>
-              {terms.title}
-            </AppText>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="약관 닫기"
-              hitSlop={Spacing.sm}
-              onPress={onClose}
-            >
-              <X color={Colors.textStrong} size={22} />
-            </Pressable>
-          </View>
-
+    <BottomSheet
+      onClose={onClose}
+      header={close => (
+        <View style={styles.header}>
+          <AppText accessibilityRole="header" style={styles.title}>
+            {terms.title}
+          </AppText>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="약관 닫기"
+            hitSlop={Spacing.sm}
+            onPress={close}
+          >
+            <X color={Colors.textStrong} size={22} />
+          </Pressable>
+        </View>
+      )}
+    >
+      {() => (
+        <>
           <ScrollView
             style={styles.scroll}
             contentContainerStyle={styles.content}
@@ -67,31 +64,21 @@ export function TermsSheet({ terms, onAgree, onClose }: TermsSheetProps) {
           <View style={styles.footer}>
             <Button size="lg" title="동의하기" onPress={onAgree} />
           </View>
-        </SafeAreaView>
-      </View>
-    </Modal>
+        </>
+      )}
+    </BottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, justifyContent: 'flex-end' },
-  backdrop: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: Colors.black,
-    opacity: 0.3,
-  },
-  sheet: {
-    maxHeight: '85%',
-    backgroundColor: Colors.surface,
-    borderTopLeftRadius: Radius.lg,
-    borderTopRightRadius: Radius.lg,
-  },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: Spacing.sm,
-    padding: Spacing.md,
+    paddingTop: Spacing.sm,
+    paddingBottom: Spacing.md,
+    paddingHorizontal: Spacing.md,
   },
   title: {
     flexShrink: 1,

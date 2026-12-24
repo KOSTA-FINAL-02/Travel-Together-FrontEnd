@@ -1,16 +1,16 @@
 import { X } from 'lucide-react-native';
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
+import { BottomSheet } from '@/components/bottom-sheet';
 import { Button } from '@/components/button';
 import {
   type Agreements,
   NO_AGREEMENTS,
   TermsAgreementList,
 } from '@/components/member/terms-agreement-list';
-import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
+import { Colors, FontSize, Spacing } from '@/constants/theme';
 
 type KakaoConsentSheetProps = {
   isVisible: boolean;
@@ -45,34 +45,28 @@ export function KakaoConsentSheet({
   }
 
   return (
-    <Modal
-      transparent
-      visible={isVisible}
-      animationType="fade"
-      onRequestClose={handleClose}
+    <BottomSheet
+      isVisible={isVisible}
       onDismiss={onDismiss}
+      onClose={handleClose}
+      header={close => (
+        <View style={styles.header}>
+          <AppText accessibilityRole="header" style={styles.title}>
+            카카오로 시작하기
+          </AppText>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="동의 창 닫기"
+            hitSlop={Spacing.sm}
+            onPress={close}
+          >
+            <X color={Colors.textStrong} size={22} />
+          </Pressable>
+        </View>
+      )}
     >
-      <View style={styles.container}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="닫기"
-          style={styles.backdrop}
-          onPress={handleClose}
-        />
-        <SafeAreaView style={styles.sheet} edges={['bottom']}>
-          <View style={styles.header}>
-            <AppText accessibilityRole="header" style={styles.title}>
-              카카오로 시작하기
-            </AppText>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="동의 창 닫기"
-              hitSlop={Spacing.sm}
-              onPress={handleClose}
-            >
-              <X color={Colors.textStrong} size={22} />
-            </Pressable>
-          </View>
+      {() => (
+        <>
           <ScrollView
             style={styles.scroll}
             contentContainerStyle={styles.content}
@@ -90,31 +84,21 @@ export function KakaoConsentSheet({
               onPress={handleAgree}
             />
           </View>
-        </SafeAreaView>
-      </View>
-    </Modal>
+        </>
+      )}
+    </BottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, justifyContent: 'flex-end' },
-  backdrop: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: Colors.black,
-    opacity: 0.3,
-  },
-  sheet: {
-    maxHeight: '85%',
-    backgroundColor: Colors.surface,
-    borderTopLeftRadius: Radius.lg,
-    borderTopRightRadius: Radius.lg,
-  },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: Spacing.sm,
-    padding: Spacing.md,
+    paddingTop: Spacing.sm,
+    paddingBottom: Spacing.md,
+    paddingHorizontal: Spacing.md,
   },
   title: {
     flexShrink: 1,
