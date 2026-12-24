@@ -200,6 +200,14 @@ export default function ExpensesScreen() {
                 />
               </View>
             )}
+            {/* 저장 중에 시트를 닫았으면 실패를 시트에서 볼 수 없어 여기에 보여 줍니다. */}
+            {!isBudgetOpen && budgetError !== null && (
+              <View style={styles.notice}>
+                <AppText accessibilityRole="alert" style={styles.noticeText}>
+                  {budgetError}
+                </AppText>
+              </View>
+            )}
             <View style={styles.headerCard}>
               <SpentSummaryCard
                 title="내가 쓴 돈"
@@ -219,7 +227,7 @@ export default function ExpensesScreen() {
                       // 저장 중에 닫고 다시 열면 앞선 저장의 결과가 새 시트를 닫으므로 끝날 때까지 막습니다.
                       disabled={updateBudget.isPending}
                       onPress={() => {
-                        // 저장 중에 닫은 뒤 실패했으면 이전 에러가 남아 있을 수 있습니다.
+                        // 저장 중에 닫은 뒤 실패한 안내는 화면에서 이미 봤으므로 지웁니다.
                         setBudgetError(null);
                         setIsBudgetOpen(true);
                       }}

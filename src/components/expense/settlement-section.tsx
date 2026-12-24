@@ -15,8 +15,6 @@ type SettlementSectionProps = {
   isStale: boolean;
   /** 완료·되돌리기 요청이 진행 중인 상대 */
   pendingMemberIds: number[];
-  /** 화면에서 카카오페이 송금 완료로 표시한 항목 id 집합 */
-  localDoneIds?: ReadonlySet<number>;
   onToggleDone: (memberId: number, completed: boolean) => void;
 };
 
@@ -28,7 +26,6 @@ export function SettlementSection({
   isDisabled,
   isStale,
   pendingMemberIds,
-  localDoneIds,
   onToggleDone,
 }: SettlementSectionProps) {
   const rows = settlements.filter(
@@ -53,7 +50,6 @@ export function SettlementSection({
               isDisabled || pendingMemberIds.includes(settlement.member_id)
             }
             isStale={isStale}
-            localDoneIds={localDoneIds}
             onToggleDone={completed =>
               onToggleDone(settlement.member_id, completed)
             }

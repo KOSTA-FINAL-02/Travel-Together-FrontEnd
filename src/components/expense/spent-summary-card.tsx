@@ -1,12 +1,11 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Animated, Easing, StyleSheet, View } from 'react-native';
+import type { ReactNode } from 'react';
+import { Animated, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { formatWon } from '@/components/expense/format-won';
+import { useBarWidth } from '@/components/expense/use-bar-width';
 import { useCountUp } from '@/components/expense/use-count-up';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
-
-const BAR_DURATION_MS = 650;
 
 type SpentSummaryCardProps = {
   title: string;
@@ -28,41 +27,8 @@ export function SpentSummaryCard({
   children,
 }: SpentSummaryCardProps) {
   const clampedProgress = Math.min(Math.max(progress, 0), 1);
-  const isAnimated = animationTrigger !== undefined;
-  const displayAmount = useCountUp(amount, animationTrigger, BAR_DURATION_MS);
-  const [barProgress] = useState(
-    () => new Animated.Value(isAnimated ? 0 : clampedProgress),
-  );
-  const prevTriggerRef = useRef(animationTrigger);
-
-  useEffect(() => {
-    if (!isAnimated) {
-      barProgress.setValue(clampedProgress);
-      return;
-    }
-
-    const isTriggerChanged = prevTriggerRef.current !== animationTrigger;
-    prevTriggerRef.current = animationTrigger;
-
-    if (isTriggerChanged) {
-      barProgress.setValue(0);
-    }
-
-    const animation = Animated.timing(barProgress, {
-      toValue: clampedProgress,
-      duration: BAR_DURATION_MS,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: false,
-    });
-    animation.start();
-
-    return () => animation.stop();
-  }, [barProgress, clampedProgress, animationTrigger, isAnimated]);
-
-  const animatedWidth = barProgress.interpolate({
-    inputRange: [0, 1],
-    outputRange: ['0%', '100%'],
-  });
+  const displayAmount = useCountUp(amount, animationTrigger);
+  const animatedWidth = useBarWidth(clampedProgress, animationTrigger);
 
   return (
     <View style={styles.card}>

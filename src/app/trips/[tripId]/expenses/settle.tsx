@@ -1,5 +1,5 @@
 import { Link, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -28,12 +28,6 @@ export default function SettleScreen() {
   const [actionError, setActionError] = useState<string | null>(null);
   // 구성원별로 요청 대기 상태를 추적해 다른 카드의 완료·되돌리기 요청을 막지 않습니다.
   const [pendingMemberIds, setPendingMemberIds] = useState<number[]>([]);
-  // 이 화면에서 '카카오페이로 보내기'로 완료 처리한 보낼 항목 id 목록입니다.
-  const [sentSettlementIds, setSentSettlementIds] = useState<number[]>([]);
-  const sentSettlementIdSet = useMemo(
-    () => new Set(sentSettlementIds),
-    [sentSettlementIds],
-  );
   const [focusCount, setFocusCount] = useState(0);
   // 내 정보를 받기 전이거나 받지 못하면 안내하지 않고 정산 내역은 그대로 보여 줍니다.
   const { data: member } = useMember();
@@ -52,17 +46,10 @@ export default function SettleScreen() {
   const settlements = data ?? [];
 
   /** 방향별 전체 금액과 미정산 금액의 합. 받을 돈과 보낼 돈을 상계하지 않습니다. */
-  const sumDirection = (
-    direction: SettlementDirection,
-    extraDoneIds?: ReadonlySet<number>,
-  ) =>
+  const sumDirection = (direction: SettlementDirection) =>
     settlements.reduce(
       (acc, settlement) => {
-        const { openAmount, totalAmount } = sumItems(
-          settlement,
-          direction,
-          extraDoneIds,
-        );
+        const { openAmount, totalAmount } = sumItems(settlement, direction);
         return {
           openAmount: acc.openAmount + openAmount,
           totalAmount: acc.totalAmount + totalAmount,
@@ -71,7 +58,7 @@ export default function SettleScreen() {
       { openAmount: 0, totalAmount: 0 },
     );
 
-  const sendSummary = sumDirection('SEND', sentSettlementIdSet);
+  const sendSummary = sumDirection('SEND');
   const receiveSummary = sumDirection('RECEIVE');
   const sendProgress =
     sendSummary.totalAmount > 0
@@ -121,23 +108,6 @@ export default function SettleScreen() {
       </View>
     );
   }
-
-  /** 정산하기에서 '카카오페이로 보내기'·되돌리기 시 해당 상대의 보낼 항목 완료 상태를 반영합니다. */
-  const handleToggleSendDone = (memberId: number, completed: boolean) => {
-    if (isFetching || isError) return;
-    const target = settlements.find(item => item.member_id === memberId);
-    if (!target) return;
-    const itemIds = target.items
-      .filter(item => item.direction === 'SEND' && item.ended_at === null)
-      .map(item => item.settlement_id);
-    if (itemIds.length === 0) return;
-
-    setSentSettlementIds(current =>
-      completed
-        ? Array.from(new Set([...current, ...itemIds]))
-        : current.filter(itemId => !itemIds.includes(itemId)),
-    );
-  };
 
   const handleToggleDone = async (memberId: number, completed: boolean) => {
     if (isFetching || isError || pendingMemberIds.includes(memberId)) return;
@@ -209,8 +179,7 @@ export default function SettleScreen() {
               isDisabled={isFetching || isError}
               isStale={isError}
               pendingMemberIds={pendingMemberIds}
-              localDoneIds={sentSettlementIdSet}
-              onToggleDone={handleToggleSendDone}
+              onToggleDone={handleToggleDone}
             />
             <SettlementSection
               title="정산받기"
