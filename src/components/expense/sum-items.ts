@@ -2,17 +2,18 @@ import type { Settlement, SettlementDirection } from '@/types/expense';
 
 /**
  * 상대 한 명과의 내역을 상계하지 않고 방향별로 더합니다.
- * 백엔드의 순액과 같은 기준: 미완료면 남은 항목만, 모두 완료면 전체 항목.
+ * 받을 돈과 보낼 돈은 따로 완료되므로 남은 금액과 전체 금액을 함께 돌려줍니다.
  */
 export function sumItems(
   settlement: Settlement,
   direction: SettlementDirection,
 ) {
-  return settlement.items
-    .filter(
-      item =>
-        (settlement.completed || item.ended_at === null) &&
-        item.direction === direction,
-    )
-    .reduce((sum, item) => sum + item.amount, 0);
+  let openAmount = 0;
+  let totalAmount = 0;
+  for (const item of settlement.items) {
+    if (item.direction !== direction) continue;
+    totalAmount += item.amount;
+    if (item.ended_at === null) openAmount += item.amount;
+  }
+  return { openAmount, totalAmount };
 }

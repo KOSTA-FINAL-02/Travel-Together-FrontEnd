@@ -30,19 +30,32 @@ export function SettlementItem({
   isStale,
   onToggleDone,
 }: SettlementItemProps) {
-  const { nickname, completed } = settlement;
+  const { nickname } = settlement;
   const { member_name: name, bank_code: bankCode } = settlement;
   const accountNum = settlement.account_num;
   const [copyMessage, setCopyMessage] = useState<string | null>(null);
 
-  const sendTotal = sumItems(settlement, 'SEND');
-  const receiveTotal = sumItems(settlement, 'RECEIVE');
-  const hasSend = sendTotal > 0;
-  // 완료·되돌리기는 상계하지 않고 내가 받을 내역에만 적용됩니다. 받을 내역이 없으면 서버가 거절합니다.
-  const hasReceive = receiveTotal > 0;
+  // 받을 돈은 내가, 보낼 돈은 상대가 받은 뒤 완료하므로 방향마다 상태가 다릅니다.
+  const send = sumItems(settlement, 'SEND');
+  const receive = sumItems(settlement, 'RECEIVE');
+  const hasOpenSend = send.openAmount > 0;
+  const hasOpenReceive = receive.openAmount > 0;
+  const isReceiveDone = receive.totalAmount > 0 && !hasOpenReceive;
+  const isSendDone = send.totalAmount > 0 && !hasOpenSend;
+  // 끝난 방향도 숨기지 않습니다. 숨기면 나머지를 완료할 때 금액이 갑자기 나타납니다.
   const rows = [
-    { label: '받을 금액', value: receiveTotal },
-    { label: '보낼 금액', value: sendTotal },
+    {
+      key: 'RECEIVE',
+      label: isReceiveDone ? '받은 금액' : '받을 금액',
+      value: isReceiveDone ? receive.totalAmount : receive.openAmount,
+      isDone: isReceiveDone,
+    },
+    {
+      key: 'SEND',
+      label: isSendDone ? '보낸 금액' : '보낼 금액',
+      value: isSendDone ? send.totalAmount : send.openAmount,
+      isDone: isSendDone,
+    },
   ].filter(row => row.value > 0);
 
   // 다시 복사했을 때도 안내가 새로 보이도록 잠시 뒤에 지웁니다.
@@ -80,9 +93,9 @@ export function SettlementItem({
 
       <View style={styles.amounts}>
         {rows.map(row => (
-          <View key={row.label} style={styles.row}>
+          <View key={row.key} style={styles.row}>
             <AppText style={styles.label}>{row.label}</AppText>
-            <AppText style={[styles.amount, completed && styles.doneAmount]}>
+            <AppText style={[styles.amount, row.isDone && styles.doneAmount]}>
               {formatWon(row.value)}
             </AppText>
           </View>
@@ -92,15 +105,19 @@ export function SettlementItem({
         )}
       </View>
 
-      {completed ? (
+      {(isReceiveDone || (isSendDone && !hasOpenReceive)) && (
         <View style={styles.row}>
           <View style={styles.doneRow}>
             <Check color={Colors.blue} size={18} />
             <AppText style={styles.done}>
-              {!hasReceive ? '보냈어요' : hasSend ? '완료했어요' : '받았어요'}
+              {!isReceiveDone
+                ? '보냈어요'
+                : isSendDone
+                  ? '완료했어요'
+                  : '받았어요'}
             </AppText>
           </View>
-          {hasReceive && (
+          {isReceiveDone && (
             <Pressable
               accessibilityRole="button"
               accessibilityState={{ disabled: isDisabled }}
@@ -113,9 +130,10 @@ export function SettlementItem({
             </Pressable>
           )}
         </View>
-      ) : (
+      )}
+      {(hasOpenSend || hasOpenReceive) && (
         <View style={styles.actionGroup}>
-          {hasSend && (
+          {hasOpenSend && (
             // 송금 기능을 연결하기 전까지 막아 둡니다.
             <Button
               title="카카오페이 송금 준비 중"
@@ -124,7 +142,7 @@ export function SettlementItem({
               disabled
             />
           )}
-          {hasReceive && (
+          {hasOpenReceive && (
             <Button
               title="완료"
               variant="outline"
@@ -133,7 +151,7 @@ export function SettlementItem({
               onPress={() => onToggleDone(true)}
             />
           )}
-          {hasSend &&
+          {hasOpenSend &&
             (isStale ? (
               <AppText style={styles.sub}>
                 최신 내역을 불러온 뒤 계좌를 볼 수 있어요.

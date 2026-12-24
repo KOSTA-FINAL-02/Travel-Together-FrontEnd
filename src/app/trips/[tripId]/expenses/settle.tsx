@@ -44,9 +44,10 @@ export default function SettleScreen() {
 
   /** 아직 완료하지 않은 금액의 합. 받을 돈과 보낼 돈을 상계하지 않습니다. */
   const sumOpen = (direction: SettlementDirection) =>
-    (data ?? [])
-      .filter(settlement => !settlement.completed)
-      .reduce((sum, settlement) => sum + sumItems(settlement, direction), 0);
+    (data ?? []).reduce(
+      (sum, settlement) => sum + sumItems(settlement, direction).openAmount,
+      0,
+    );
 
   // 완료 API 가 상대 한 명 단위라서 카드도 상대마다 하나만 둡니다.
   const settlements = data ?? [];
