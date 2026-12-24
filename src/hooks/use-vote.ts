@@ -36,6 +36,8 @@ export function useVotes(tripId: number) {
     queryFn: ({ signal }) => getVotes(tripId, signal),
     // 주소의 tripId 가 숫자가 아니면(NaN) 요청하지 않습니다.
     enabled: Number.isInteger(tripId),
+    // 화면을 열면 투표 알림이 읽음 처리되므로, 새 투표를 놓치지 않게 들어올 때마다 다시 받습니다.
+    refetchOnMount: 'always',
   });
 }
 
