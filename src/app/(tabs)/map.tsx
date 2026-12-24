@@ -158,9 +158,10 @@ export default function MapScreen() {
     <View style={styles.screen}>
       <PlaceMap
         places={mapPlaces}
-        // 검색해도 결과에 맞춰 옮기거나 확대하지 않습니다. 시트를 접고 펼 때는 보던 곳을 가운데에 둡니다.
+        // 검색해도 결과에 맞춰 옮기거나 확대하지 않습니다. 시트를 접고 펴도 지도는 그대로 둡니다.
         fitToPlaces={false}
         coveredBottom={coveredBottom}
+        isCenterFixed
         myLocation={location}
         recenterKey={recenterKey}
         selectedIds={highlightedId === null ? undefined : [highlightedId]}
