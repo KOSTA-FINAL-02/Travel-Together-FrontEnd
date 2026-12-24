@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "skills": {
+    "vercel-react-native-skills": {
+      "source": "vercel-labs/agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/react-native-skills/SKILL.md",
+      "computedHash": "ea057cb6a634e97cdec303a3e5462e4945107368d6105ecffc66ce05483b3840"
+    }
+  }
+}
