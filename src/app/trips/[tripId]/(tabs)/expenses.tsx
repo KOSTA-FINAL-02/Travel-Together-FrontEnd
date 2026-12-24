@@ -1,10 +1,5 @@
-import {
-  Link,
-  router,
-  useFocusEffect,
-  useLocalSearchParams,
-} from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { Link, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -16,6 +11,7 @@ import { ExpenseGroup } from '@/components/expense/expense-group';
 import { formatWon } from '@/components/expense/format-won';
 import { InvalidTripNotice } from '@/components/expense/invalid-trip-notice';
 import { SpentSummaryCard } from '@/components/expense/spent-summary-card';
+import { TripAccessRefusedNotice } from '@/components/expense/trip-access-refused-notice';
 import { useCountUp } from '@/components/expense/use-count-up';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 import { useCourses } from '@/hooks/use-course';
@@ -26,11 +22,7 @@ import {
   useUpdateBudget,
 } from '@/hooks/use-expense';
 import { useReadNotificationsOnFocus } from '@/hooks/use-notification';
-import {
-  isTripAccessRefused,
-  isTripNotFound,
-  useClearTripCache,
-} from '@/hooks/use-trip';
+import { isTripAccessRefused, isTripNotFound } from '@/hooks/use-trip';
 
 const ALL_KEY = 'ALL';
 /** 목록 끝이 '지출 등록' 버튼에 가리지 않게 비워 두는 높이 */
@@ -49,7 +41,6 @@ export default function ExpensesScreen() {
   const [isBudgetOpen, setIsBudgetOpen] = useState(false);
   const [budgetError, setBudgetError] = useState<string | null>(null);
   const [focusCount, setFocusCount] = useState(0);
-  const clearTripCache = useClearTripCache(tripId);
   useRefreshExpenseOnFocus(id);
   useReadNotificationsOnFocus(id, 'EXPENSE_CREATED');
 
@@ -72,11 +63,6 @@ export default function ExpensesScreen() {
   ];
   const isAccessRefused = queryErrors.some(isTripAccessRefused);
 
-  // 접근이 거절된 여행은 화면을 벗어나는 즉시 지출·정산·여행 캐시를 폐기합니다.
-  useEffect(() => {
-    if (isAccessRefused) clearTripCache();
-  }, [isAccessRefused, clearTripCache]);
-
   const options: DayChipOption[] = [
     { key: ALL_KEY, label: '전체' },
     ...courses.map(course => ({
@@ -93,9 +79,10 @@ export default function ExpensesScreen() {
   const refetchExpenses = () => {
     expensesQuery.refetch();
     summaryQuery.refetch();
+    if (coursesQuery.isError) coursesQuery.refetch();
   };
 
-  if (!Number.isInteger(id)) return <InvalidTripNotice />;
+  if (!Number.isInteger(id) || id <= 0) return <InvalidTripNotice />;
 
   // 지출의 일차는 날짜를 일정과 맞춰 정하므로, 일정도 받은 뒤에 목록을 그립니다.
   if (
@@ -114,21 +101,10 @@ export default function ExpensesScreen() {
   // 받아 둔 지출·합계도 숨기고 접근 거절 안내를 보여 줍니다.
   if (isAccessRefused) {
     return (
-      <View style={styles.center}>
-        <AppText style={styles.message}>
-          {queryErrors.some(isTripNotFound)
-            ? '삭제된 여행이에요.'
-            : '여행에서 나갔거나 강퇴되었어요.'}
-        </AppText>
-        <Button
-          title="홈으로"
-          variant="secondary"
-          onPress={() => {
-            router.dismissTo('/');
-            clearTripCache();
-          }}
-        />
-      </View>
+      <TripAccessRefusedNotice
+        tripId={tripId}
+        isDeleted={queryErrors.some(isTripNotFound)}
+      />
     );
   }
 
@@ -168,6 +144,8 @@ export default function ExpensesScreen() {
     .filter(day => activeKey === ALL_KEY || String(day) === activeKey)
     .map(day => ({
       key: String(day),
+      // 기타에는 여러 날짜가 섞이므로 지출마다 날짜를 보여 줍니다.
+      hasMixedDates: day === null,
       label: day === null ? noDayLabel : `${day}일차`,
       expenses: expenses
         .filter(item => item.day === day)
@@ -237,10 +215,16 @@ export default function ExpensesScreen() {
                 <View style={styles.actions}>
                   <View style={styles.action}>
                     <Button
-                      title="수정하기"
+                      title="수정"
                       variant="outline"
                       size="lg"
-                      onPress={() => setIsBudgetOpen(true)}
+                      // 저장 중에 닫고 다시 열면 앞선 저장의 결과가 새 시트를 닫으므로 끝날 때까지 막습니다.
+                      disabled={updateBudget.isPending}
+                      onPress={() => {
+                        // 저장 중에 닫은 뒤 실패했으면 이전 에러가 남아 있을 수 있습니다.
+                        setBudgetError(null);
+                        setIsBudgetOpen(true);
+                      }}
                     />
                   </View>
                   <View style={styles.action}>
@@ -251,7 +235,7 @@ export default function ExpensesScreen() {
                       }}
                       asChild
                     >
-                      <Button title="정산하기" variant="navy" size="lg" />
+                      <Button title="정산" variant="navy" size="lg" />
                     </Link>
                   </View>
                 </View>
@@ -263,7 +247,11 @@ export default function ExpensesScreen() {
           <AppText style={styles.message}>아직 등록한 지출이 없어요.</AppText>
         }
         renderItem={({ item }) => (
-          <ExpenseGroup label={item.label} expenses={item.expenses} />
+          <ExpenseGroup
+            label={item.label}
+            expenses={item.expenses}
+            isDateVisible={item.hasMixedDates}
+          />
         )}
       />
       <View style={[styles.fab, { bottom: insets.bottom + Spacing.md }]}>

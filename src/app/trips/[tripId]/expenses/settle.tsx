@@ -1,5 +1,5 @@
-import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { Link, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -7,19 +7,17 @@ import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { formatWon } from '@/components/expense/format-won';
 import { InvalidTripNotice } from '@/components/expense/invalid-trip-notice';
-import { SettlementItem } from '@/components/expense/settlement-item';
+import { isAccountMissing } from '@/components/expense/is-account-missing';
+import { SettlementSection } from '@/components/expense/settlement-section';
 import { SpentSummaryCard } from '@/components/expense/spent-summary-card';
 import { sumItems } from '@/components/expense/sum-items';
+import { TripAccessRefusedNotice } from '@/components/expense/trip-access-refused-notice';
 import { useCountUp } from '@/components/expense/use-count-up';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 import { useSettlements, useUpdateSettlement } from '@/hooks/use-expense';
 import { useMember } from '@/hooks/use-member';
 import { useReadNotificationsOnFocus } from '@/hooks/use-notification';
-import {
-  isTripAccessRefused,
-  isTripNotFound,
-  useClearTripCache,
-} from '@/hooks/use-trip';
+import { isTripAccessRefused, isTripNotFound } from '@/hooks/use-trip';
 import type { SettlementDirection } from '@/types/expense';
 
 export default function SettleScreen() {
@@ -28,14 +26,8 @@ export default function SettleScreen() {
   const { data, isPending, isError, error, isFetching, refetch } =
     useSettlements(id);
   const updateSettlement = useUpdateSettlement(id);
-  const clearTripCache = useClearTripCache(tripId);
   const isAccessRefused = isTripAccessRefused(error);
   useReadNotificationsOnFocus(id, 'SETTLEMENT_COMPLETED');
-
-  // 접근이 거절된 여행은 화면을 벗어나는 즉시 지출·정산·여행 캐시를 폐기합니다.
-  useEffect(() => {
-    if (isAccessRefused) clearTripCache();
-  }, [isAccessRefused, clearTripCache]);
   // 웹에서는 Alert 가 보이지 않아 화면에 표시합니다.
   const [actionError, setActionError] = useState<string | null>(null);
   // 구성원별로 요청 대기 상태를 추적해 다른 카드의 완료·되돌리기 요청을 막지 않습니다.
@@ -43,31 +35,38 @@ export default function SettleScreen() {
   const [focusCount, setFocusCount] = useState(0);
   // 내 정보를 받기 전이거나 받지 못하면 안내하지 않고 정산 내역은 그대로 보여 줍니다.
   const { data: member } = useMember();
-  const needsAccount = member?.account_num === null;
+  const needsAccount = member !== undefined && isAccountMissing(member);
 
   // 정산하기 페이지에 들어올 때마다 숫자와 막대 그래프 모션을 다시 재생합니다.
+  // 계좌 등록 화면에서 돌아올 때는 이 화면이 새로 열리지 않으므로 내역도 다시 받습니다.
   useFocusEffect(
     useCallback(() => {
       setFocusCount(count => count + 1);
-    }, []),
+      // 처음 열 때 이미 보낸 요청이 있으면 그 요청을 그대로 씁니다.
+      if (Number.isInteger(id) && id > 0) refetch({ cancelRefetch: false });
+    }, [id, refetch]),
   );
 
   /** 아직 완료하지 않은 금액의 합. 받을 돈과 보낼 돈을 상계하지 않습니다. */
   const sumOpen = (direction: SettlementDirection) =>
-    (data ?? [])
-      .filter(settlement => !settlement.completed)
-      .reduce((sum, settlement) => sum + sumItems(settlement, direction), 0);
+    (data ?? []).reduce(
+      (sum, settlement) => sum + sumItems(settlement, direction).openAmount,
+      0,
+    );
 
-  // 완료 API 가 상대 한 명 단위라서 카드도 상대마다 하나만 둡니다.
   const settlements = data ?? [];
   const receiveAmount = sumOpen('RECEIVE');
   const sendAmount = sumOpen('SEND');
-  const doneCount = settlements.filter(item => item.completed).length;
+  // 화면의 줄과 같은 기준으로, 상대와 방향마다 한 건으로 셉니다.
+  const sums = settlements
+    .flatMap(item => [sumItems(item, 'SEND'), sumItems(item, 'RECEIVE')])
+    .filter(sum => sum.totalAmount > 0);
+  const doneCount = sums.filter(sum => sum.openAmount === 0).length;
 
   const animatedSendAmount = useCountUp(sendAmount, focusCount);
   const animatedDoneCount = useCountUp(doneCount, focusCount);
 
-  if (!Number.isInteger(id)) return <InvalidTripNotice />;
+  if (!Number.isInteger(id) || id <= 0) return <InvalidTripNotice />;
 
   if (isPending) {
     return (
@@ -81,21 +80,10 @@ export default function SettleScreen() {
   // 받아 둔 구성원 이름과 금액을 숨기고 접근 거절 안내를 보여 줍니다.
   if (isAccessRefused) {
     return (
-      <View style={styles.center}>
-        <AppText style={styles.message}>
-          {isTripNotFound(error)
-            ? '삭제된 여행이에요.'
-            : '여행에서 나갔거나 강퇴되었어요.'}
-        </AppText>
-        <Button
-          title="홈으로"
-          variant="secondary"
-          onPress={() => {
-            router.dismissTo('/');
-            clearTripCache();
-          }}
-        />
-      </View>
+      <TripAccessRefusedNotice
+        tripId={tripId}
+        isDeleted={isTripNotFound(error)}
+      />
     );
   }
 
@@ -137,14 +125,14 @@ export default function SettleScreen() {
         <SpentSummaryCard
           title="받을 금액"
           amount={receiveAmount}
-          progress={settlements.length > 0 ? doneCount / settlements.length : 0}
+          progress={sums.length > 0 ? doneCount / sums.length : 0}
           animationTrigger={focusCount}
         >
           <AppText style={styles.sendText}>
             보낼 금액 {formatWon(animatedSendAmount)}
           </AppText>
           <AppText style={styles.progressText}>
-            {settlements.length}건 중 {animatedDoneCount}건 완료
+            {sums.length}건 중 {animatedDoneCount}건 완료
           </AppText>
         </SpentSummaryCard>
         {isError && (
@@ -166,27 +154,42 @@ export default function SettleScreen() {
           </AppText>
         )}
         {needsAccount && (
-          <AppText style={styles.hint}>계좌번호를 등록해주세요</AppText>
+          <View style={styles.notice}>
+            <AppText style={styles.hint}>계좌번호를 등록해주세요</AppText>
+            <Link
+              href={{
+                pathname: '/profile/edit',
+                params: { returnTripId: tripId },
+              }}
+              asChild
+            >
+              <Button title="계좌 등록하기" variant="secondary" />
+            </Link>
+          </View>
         )}
-        {settlements.length === 0 ? (
+        {sums.length === 0 ? (
           <AppText style={styles.message}>정산할 내역이 없어요.</AppText>
         ) : (
-          settlements.map(settlement => (
-            <SettlementItem
-              key={settlement.member_id}
-              settlement={settlement}
-              // 재조회 중이거나 오류가 있을 때, 또는 해당 구성원의 요청이 진행 중일 때 조작을 막습니다.
-              isDisabled={
-                isFetching ||
-                isError ||
-                pendingMemberIds.includes(settlement.member_id)
-              }
+          <>
+            <SettlementSection
+              title="정산하기"
+              direction="SEND"
+              settlements={settlements}
+              isDisabled={isFetching || isError}
               isStale={isError}
-              onToggleDone={completed =>
-                handleToggleDone(settlement.member_id, completed)
-              }
+              pendingMemberIds={pendingMemberIds}
+              onToggleDone={handleToggleDone}
             />
-          ))
+            <SettlementSection
+              title="정산받기"
+              direction="RECEIVE"
+              settlements={settlements}
+              isDisabled={isFetching || isError}
+              isStale={isError}
+              pendingMemberIds={pendingMemberIds}
+              onToggleDone={handleToggleDone}
+            />
+          </>
         )}
       </ScrollView>
     </SafeAreaView>
