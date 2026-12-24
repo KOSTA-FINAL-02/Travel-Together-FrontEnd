@@ -10,6 +10,7 @@ import { BankSelect } from '@/components/member/bank-select';
 import { TermsAgreement } from '@/components/member/terms-agreement';
 import { ACCOUNT_TERMS } from '@/constants/terms';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
+import { BANKS } from '@/constants/bank';
 import {
   useDeleteMember,
   useDeleteMemberAccount,
@@ -27,7 +28,12 @@ type ProfileFormProps = {
 export function ProfileForm({ member, returnTripId }: ProfileFormProps) {
   const [nickname, setNickname] = useState(member.nickname);
   const [memberName, setMemberName] = useState(member.member_name ?? '');
-  const [bankCode, setBankCode] = useState(member.bank_code);
+  // 지원 목록에서 빠진 은행으로 저장한 계좌는 비워 두어 다시 고르게 합니다.
+  const [bankCode, setBankCode] = useState(
+    BANKS.some(bank => bank.code === member.bank_code)
+      ? member.bank_code
+      : null,
+  );
   const [accountNum, setAccountNum] = useState(member.account_num ?? '');
   const [isAccountAgreed, setIsAccountAgreed] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
