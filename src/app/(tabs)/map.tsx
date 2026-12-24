@@ -1,9 +1,10 @@
 import { LocateFixed } from 'lucide-react-native';
-import { useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
   FlatList,
+  type FlatListProps,
   Linking,
   Platform,
   Pressable,
@@ -35,6 +36,9 @@ const SHEET_HEIGHT_RATIO = 0.35;
 /** 검색창 줄 + 카테고리 칩 줄의 높이 */
 const SEARCH_AREA_HEIGHT = 48 + 40;
 
+/** 목록을 스크롤할 때 줄이 이만큼 보여야 맨 위 장소로 칩니다. */
+const VIEWABILITY_CONFIG = { itemVisiblePercentThreshold: 60 };
+
 export default function MapScreen() {
   const insets = useSafeAreaInsets();
   const { openedPlaceId, openPlaceDetail, closePlaceDetail } =
@@ -52,6 +56,15 @@ export default function MapScreen() {
   const [recenterKey, setRecenterKey] = useState(0);
   const [focus, setFocus] = useState<MapFocus | null>(null);
   const listRef = useRef<FlatList<MapPlace>>(null);
+  // 목록에서 지금 맨 위에 보이는 장소. 스크롤이 멈추면 지도를 그곳으로 옮깁니다.
+  const firstVisibleRef = useRef<MapPlace | null>(null);
+  // 손으로 넘긴 스크롤만 따라갑니다. 마커를 눌러 목록이 저절로 움직일 때는 고른 장소를 바꾸지 않습니다.
+  const isUserScrollRef = useRef(false);
+  const handleViewableItemsChanged = useCallback<
+    NonNullable<FlatListProps<MapPlace>['onViewableItemsChanged']>
+  >(({ viewableItems }) => {
+    firstVisibleRef.current = viewableItems[0]?.item ?? null;
+  }, []);
   const categoryId =
     PLACE_CATEGORIES.find(item => item.code === category)?.id ?? null;
   const categoryLabel =
@@ -106,6 +119,7 @@ export default function MapScreen() {
 
   /** 장소를 고르면 검색창과 시트 사이의 보이는 영역 가운데로 지도를 옮깁니다. */
   function handleSelectPlace(placeId: string) {
+    isUserScrollRef.current = false;
     setHighlightedId(placeId);
     const coveredTop = searchTop + SEARCH_AREA_HEIGHT;
     setFocus({ id: placeId, offsetY: (coveredBottom - coveredTop) / 2 });
@@ -113,6 +127,19 @@ export default function MapScreen() {
     if (index >= 0) {
       listRef.current?.scrollToIndex({ index, animated: true });
     }
+  }
+
+  /** 목록의 맨 위에 보이는 장소의 마커를 지도 가운데로 옮깁니다. 확대 단계는 그대로 둡니다. */
+  function handleScrollStop() {
+    const place = firstVisibleRef.current;
+    if (!isUserScrollRef.current || place === null) return;
+    setHighlightedId(place.id);
+    const coveredTop = searchTop + SEARCH_AREA_HEIGHT;
+    setFocus({
+      id: place.id,
+      offsetY: (coveredBottom - coveredTop) / 2,
+      isZoomKept: true,
+    });
   }
 
   /** 장소 상세를 시트로 열고, 검색창과 상세 시트 사이에 그 장소를 둡니다. */
@@ -252,6 +279,17 @@ export default function MapScreen() {
               ref={listRef}
               data={mapPlaces}
               keyExtractor={place => place.id}
+              viewabilityConfig={VIEWABILITY_CONFIG}
+              onViewableItemsChanged={handleViewableItemsChanged}
+              onScrollBeginDrag={() => {
+                isUserScrollRef.current = true;
+              }}
+              onMomentumScrollEnd={handleScrollStop}
+              // 튕기지 않고 손을 뗀 경우에는 onMomentumScrollEnd 가 오지 않습니다.
+              onScrollEndDrag={event => {
+                const speed = Math.abs(event.nativeEvent.velocity?.y ?? 0);
+                if (speed < 0.1) handleScrollStop();
+              }}
               extraData={highlightedId}
               contentContainerStyle={styles.listContent}
               // 끝에 가까워지면 다음 쪽을 받습니다. 실패한 뒤에는 버튼으로만 다시 시도합니다.
