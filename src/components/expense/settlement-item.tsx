@@ -1,46 +1,53 @@
 import * as Clipboard from 'expo-clipboard';
 import { Check } from 'lucide-react-native';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { formatWon } from '@/components/expense/format-won';
+import { isAccountMissing } from '@/components/expense/is-account-missing';
 import { sumItems } from '@/components/expense/sum-items';
 import { MemberAvatar } from '@/components/member-avatar';
 import { BANKS } from '@/constants/bank';
-import { Colors, FontSize, Radius, Shadow, Spacing } from '@/constants/theme';
+import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 import type { Settlement } from '@/types/expense';
+
+/** 복사·되돌리기 안내를 보여 주는 시간 */
+const NOTICE_MS = 3000;
 
 type SettlementItemProps = {
   settlement: Settlement;
+  direction: 'SEND' | 'RECEIVE';
   isDisabled: boolean;
   /** 최신 내역을 받지 못한 상태. 옛 금액으로 송금하지 않게 계좌를 숨깁니다. */
   isStale: boolean;
   onToggleDone: (completed: boolean) => void;
 };
 
-/** 상대 한 명의 정산 카드: 금액, 보낼 계좌, 카카오페이 버튼, 완료·되돌리기 */
+/** 상대 한 명과 한 방향의 정산: 보낼 돈은 카카오페이 버튼과 계좌, 받을 돈은 완료·되돌리기 */
 export function SettlementItem({
   settlement,
+  direction,
   isDisabled,
   isStale,
   onToggleDone,
 }: SettlementItemProps) {
-  const { nickname, direction, completed } = settlement;
+  const { nickname } = settlement;
   const { member_name: name, bank_code: bankCode } = settlement;
   const accountNum = settlement.account_num;
-  const [copyMessage, setCopyMessage] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
-  // 완료·되돌리기는 받는 사람(또는 0원)만 할 수 있습니다. 보낼 쪽이 누르면 서버가 거절합니다.
-  const isSender = direction === 'SEND';
-  const sendTotal = sumItems(settlement, 'SEND');
-  const receiveTotal = sumItems(settlement, 'RECEIVE');
-  const hasSend = sendTotal > 0;
-  const rows = [
-    { label: '받을 금액', value: receiveTotal },
-    { label: '보낼 금액', value: sendTotal },
-  ].filter(row => row.value > 0);
+  const { openAmount, totalAmount } = sumItems(settlement, direction);
+  const isSend = direction === 'SEND';
+  const isDone = openAmount === 0;
+
+  // 다시 눌렀을 때도 안내가 새로 보이도록 잠시 뒤에 지웁니다.
+  useEffect(() => {
+    if (notice === null) return;
+    const timer = setTimeout(() => setNotice(null), NOTICE_MS);
+    return () => clearTimeout(timer);
+  }, [notice]);
 
   const handleCopy = async (text: string) => {
     // 웹에서는 실패해도 예외 없이 false 를 돌려줄 수 있습니다.
@@ -52,115 +59,117 @@ export function SettlementItem({
     } catch {
       isSuccess = false;
     }
-    setCopyMessage(
+    setNotice(
       isSuccess ? '계좌번호를 복사했어요.' : '계좌번호를 복사하지 못했어요.',
     );
   };
 
   return (
-    <View style={styles.card}>
-      <View style={styles.person}>
-        <MemberAvatar
-          memberId={settlement.member_id}
-          nickname={nickname}
-          size={35}
-        />
-        <AppText style={styles.nickname}>{nickname}</AppText>
+    <View style={styles.item}>
+      <View style={styles.row}>
+        <View style={styles.person}>
+          <MemberAvatar
+            memberId={settlement.member_id}
+            nickname={nickname}
+            size={35}
+          />
+          <AppText style={styles.nickname}>
+            {nickname}
+            {isSend ? '에게' : '에게서'}
+          </AppText>
+        </View>
+        <AppText style={[styles.amount, isDone && styles.doneAmount]}>
+          {formatWon(isDone ? totalAmount : openAmount)}
+        </AppText>
       </View>
 
-      <View style={styles.amounts}>
-        {rows.map(row => (
-          <View key={row.label} style={styles.row}>
-            <AppText style={styles.label}>{row.label}</AppText>
-            <AppText style={[styles.amount, completed && styles.doneAmount]}>
-              {formatWon(row.value)}
-            </AppText>
-          </View>
-        ))}
-        {rows.length === 0 && (
-          <AppText style={styles.label}>주고받을 금액이 없어요.</AppText>
-        )}
-      </View>
-
-      {completed ? (
+      {isDone && (
         <View style={styles.row}>
           <View style={styles.doneRow}>
             <Check color={Colors.blue} size={18} />
             <AppText style={styles.done}>
-              {isSender
-                ? '보냈어요'
-                : direction === 'RECEIVE'
-                  ? '받았어요'
-                  : '완료했어요'}
+              {isSend ? '보냈어요' : '받았어요'}
             </AppText>
           </View>
-          {!isSender && (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ disabled: isDisabled }}
-              disabled={isDisabled}
-              hitSlop={Spacing.md}
-              style={({ pressed }) => (pressed || isDisabled) && styles.dimmed}
-              onPress={() => onToggleDone(false)}
-            >
-              <AppText style={styles.undo}>되돌리기</AppText>
-            </Pressable>
-          )}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ disabled: isDisabled }}
+            disabled={isDisabled}
+            hitSlop={Spacing.md}
+            style={({ pressed }) => (pressed || isDisabled) && styles.dimmed}
+            onPress={() => {
+              // 서버는 내가 받을 내역만 되돌립니다. 보낸 쪽에서 요청하면
+              // 같은 상대에게서 받은 내역이 대신 풀리므로 보내지 않고 안내합니다.
+              if (isSend) {
+                setNotice(
+                  `돈을 받은 사람만 되돌릴 수 있어요. ${nickname}님에게 요청해 주세요.`,
+                );
+              } else {
+                onToggleDone(false);
+              }
+            }}
+          >
+            <AppText style={styles.undo}>되돌리기</AppText>
+          </Pressable>
         </View>
-      ) : (
+      )}
+      {isDone && notice !== null && (
+        <AppText accessibilityRole="alert" style={styles.sub}>
+          {notice}
+        </AppText>
+      )}
+      {!isDone && !isSend && (
+        <Button
+          title="완료"
+          variant="outline"
+          size="lg"
+          disabled={isDisabled}
+          onPress={() => onToggleDone(true)}
+        />
+      )}
+      {!isDone && isSend && (
         <View style={styles.actionGroup}>
-          {hasSend && (
-            <Button
-              title="카카오페이로 보내기"
-              variant="kakao"
-              size="lg"
-              onPress={() => undefined}
-            />
-          )}
-          {!isSender && (
-            <Button
-              title="완료"
-              variant="outline"
-              size="lg"
-              disabled={isDisabled}
-              onPress={() => onToggleDone(true)}
-            />
-          )}
-          {hasSend &&
-            (isStale ? (
-              <AppText style={styles.sub}>
-                최신 내역을 불러온 뒤 계좌를 볼 수 있어요.
-              </AppText>
-            ) : bankCode === null || accountNum === null ? (
-              <AppText style={styles.sub}>
-                상대가 아직 계좌를 등록하지 않았어요.
-              </AppText>
-            ) : (
-              <View style={styles.account}>
-                <View style={styles.row}>
-                  <View style={styles.accountText}>
-                    <AppText selectable style={styles.accountNum}>
-                      {BANKS.find(bank => bank.code === bankCode)?.label ??
-                        bankCode}{' '}
-                      {accountNum}
-                    </AppText>
-                    {name !== null && (
-                      <AppText style={styles.sub}>예금주 {name}</AppText>
-                    )}
-                  </View>
-                  <Button
-                    title="복사"
-                    variant="secondary"
-                    onPress={() => handleCopy(accountNum)}
-                  />
-                </View>
-                {copyMessage !== null && (
-                  <AppText accessibilityRole="alert" style={styles.sub}>
-                    {copyMessage}
+          {/* 송금 기능을 연결하기 전까지 막아 둡니다. */}
+          <Button
+            title="카카오페이 송금 준비 중"
+            variant="kakao"
+            size="lg"
+            disabled
+          />
+          {isStale ? (
+            <AppText style={styles.sub}>
+              최신 내역을 불러온 뒤 계좌를 볼 수 있어요.
+            </AppText>
+          ) : isAccountMissing(settlement) || accountNum === null ? (
+            <AppText style={styles.sub}>
+              상대가 아직 계좌를 등록하지 않았어요.
+            </AppText>
+          ) : (
+            <View style={styles.account}>
+              <View style={styles.row}>
+                <View style={styles.accountText}>
+                  <AppText selectable style={styles.accountNum}>
+                    {BANKS.find(bank => bank.code === bankCode)?.label ??
+                      bankCode}{' '}
+                    {accountNum}
                   </AppText>
-                )}
+                  {name !== null && (
+                    <AppText style={styles.sub}>예금주 {name}</AppText>
+                  )}
+                </View>
+                <Button
+                  title="복사"
+                  variant="secondary"
+                  onPress={() => handleCopy(accountNum)}
+                />
               </View>
-            ))}
+              {notice !== null && (
+                <AppText accessibilityRole="alert" style={styles.sub}>
+                  {notice}
+                </AppText>
+              )}
+            </View>
+          )}
         </View>
       )}
     </View>
@@ -168,28 +177,14 @@ export function SettlementItem({
 }
 
 const styles = StyleSheet.create({
-  card: {
-    gap: Spacing.md,
-    padding: Spacing.md,
-    borderRadius: Radius.card,
-    backgroundColor: Colors.surface,
-    boxShadow: Shadow.card,
-  },
-  person: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
-  avatar: { width: 35, height: 35, borderRadius: Radius.pill },
-  nickname: {
+  item: { gap: Spacing.md },
+  person: {
     flexShrink: 1,
-    fontSize: FontSize.title,
-    fontWeight: '700',
-    color: Colors.black,
-  },
-  amounts: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: Spacing.sm,
-    paddingVertical: Spacing.md,
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: Colors.divider,
   },
+  nickname: { flexShrink: 1, fontSize: FontSize.md, color: Colors.black },
   row: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -197,11 +192,10 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: Spacing.sm,
   },
-  label: { fontSize: FontSize.body, color: Colors.textSecondary },
-  amount: { fontSize: FontSize.lg, fontWeight: '700', color: Colors.black },
+  amount: { fontSize: FontSize.title, fontWeight: '700', color: Colors.black },
   doneAmount: { color: Colors.textSecondary },
   doneRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.xs },
-  done: { fontSize: FontSize.md, fontWeight: '600', color: Colors.brand },
+  done: { fontSize: FontSize.md, fontWeight: '600', color: Colors.blue },
   undo: {
     fontSize: FontSize.body,
     fontWeight: '600',

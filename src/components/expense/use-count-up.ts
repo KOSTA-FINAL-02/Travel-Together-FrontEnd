@@ -34,7 +34,9 @@ export function useCountUp(
 
     const tick = (now: number) => {
       const elapsed = now - startTime;
-      const progress = from === target ? 1 : Math.min(elapsed / durationMs, 1);
+      // 첫 프레임의 시각이 startTime 보다 앞설 수 있어 0 밑으로 내려가지 않게 합니다.
+      const progress =
+        from === target ? 1 : Math.min(Math.max(elapsed / durationMs, 0), 1);
       // ease-out cubic: 초반에 빠르게 오르고 목표 값 근처에서 부드럽게 감속합니다.
       const eased = 1 - Math.pow(1 - progress, 3);
       const next = Math.round(from + (target - from) * eased);

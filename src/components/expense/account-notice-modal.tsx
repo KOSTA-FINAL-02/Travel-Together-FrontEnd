@@ -2,6 +2,7 @@ import { X } from 'lucide-react-native';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
+import { Button } from '@/components/button';
 import { Colors, FontSize, Radius, Shadow, Spacing } from '@/constants/theme';
 
 type AccountNoticeModalProps = {
@@ -41,17 +42,9 @@ export function AccountNoticeModal({
               계좌를 등록하시면 정산 서비스를{'\n'}편리하게 이용할 수 있어요.
             </AppText>
           </View>
-          <Pressable
-            accessibilityRole="button"
-            style={styles.confirmWrapper}
-            onPress={onConfirm}
-          >
-            {({ pressed }) => (
-              <View style={[styles.confirm, pressed && styles.pressed]}>
-                <AppText style={styles.confirmText}>확인</AppText>
-              </View>
-            )}
-          </Pressable>
+          <View style={styles.confirmWrapper}>
+            <Button title="확인" size="lg" onPress={onConfirm} />
+          </View>
         </View>
       </View>
     </Modal>
@@ -129,17 +122,4 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   confirmWrapper: { width: '100%' },
-  confirm: {
-    minHeight: 48,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: Radius.md,
-    backgroundColor: Colors.main,
-  },
-  pressed: { opacity: 0.7 },
-  confirmText: {
-    fontSize: FontSize.title,
-    fontWeight: '700',
-    color: Colors.surface,
-  },
 });

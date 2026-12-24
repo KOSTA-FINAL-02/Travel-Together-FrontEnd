@@ -139,7 +139,7 @@ export function ProfileForm({ member, returnTripId }: ProfileFormProps) {
           }
           if (returnTripId) {
             router.replace({
-              pathname: '/trips/[tripId]/(tabs)/expenses',
+              pathname: '/trips/[tripId]/expenses',
               params: { tripId: returnTripId },
             });
           }

@@ -9,10 +9,16 @@ type ExpenseGroupProps = {
   /** 배지 글자. 예: 1일차, 기타 */
   label: string;
   expenses: Expense[];
+  /** 지출마다 날짜를 함께 보여 줄지 */
+  isDateVisible: boolean;
 };
 
 /** 일차 하나의 지출 묶음: 일차 배지, 합계, 지출 카드 */
-export function ExpenseGroup({ label, expenses }: ExpenseGroupProps) {
+export function ExpenseGroup({
+  label,
+  expenses,
+  isDateVisible,
+}: ExpenseGroupProps) {
   const total = expenses.reduce((sum, expense) => sum + expense.amount, 0);
 
   return (
@@ -36,6 +42,7 @@ export function ExpenseGroup({ label, expenses }: ExpenseGroupProps) {
               </AppText>
             </View>
             <AppText style={styles.meta}>
+              {isDateVisible && `${expense.date.slice(5).replace('-', '.')} · `}
               {expense.payer_nickname} 결제
               {expense.splits.length > 0 &&
                 ` · ${expense.splits.length}명에게 받을 지출`}

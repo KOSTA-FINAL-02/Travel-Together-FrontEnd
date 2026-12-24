@@ -20,14 +20,21 @@ import { AmountInput } from '@/components/expense/amount-input';
 import { DayChips, type DayChipOption } from '@/components/expense/day-chips';
 import { ExpenseDatePicker } from '@/components/expense/expense-date-picker';
 import { InvalidTripNotice } from '@/components/expense/invalid-trip-notice';
+import { isAccountMissing } from '@/components/expense/is-account-missing';
 import { ShareRow } from '@/components/expense/share-row';
 import { toDateKey } from '@/components/expense/to-date-key';
+import { TripAccessRefusedNotice } from '@/components/expense/trip-access-refused-notice';
 import { Input } from '@/components/input';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 import { isCoursePlaceNotFound, useCourses } from '@/hooks/use-course';
 import { useCreateExpense } from '@/hooks/use-expense';
 import { useMember } from '@/hooks/use-member';
-import { useTripAccess } from '@/hooks/use-trip';
+import { useRevealFocusedInput } from '@/hooks/use-reveal-focused-input';
+import {
+  isTripAccessRefused,
+  isTripNotFound,
+  useTripAccess,
+} from '@/hooks/use-trip';
 import type { CreateExpenseRequest } from '@/types/expense';
 
 const ETC_KEY = 'ETC';
@@ -37,6 +44,19 @@ type PlaceMode = 'PLACE' | 'FREE';
 
 export default function NewExpenseScreen() {
   const { tripId } = useLocalSearchParams<{ tripId: string }>();
+  const id = Number(tripId);
+
+  if (!Number.isInteger(id) || id <= 0) return <InvalidTripNotice />;
+
+  return <NewExpenseForm tripId={tripId} />;
+}
+
+type NewExpenseFormProps = {
+  tripId: string;
+};
+
+/** 주소의 여행 id 를 확인한 뒤에만 일정·구성원을 불러오고 폼을 보여 줍니다. */
+function NewExpenseForm({ tripId }: NewExpenseFormProps) {
   const id = Number(tripId);
   // 바뀐 일차 날짜로 등록할 수 있게, 화면에 들어올 때 일정도 다시 받습니다.
   const coursesQuery = useCourses(id, { refetchOnMount: 'always' });
@@ -50,12 +70,10 @@ export default function NewExpenseScreen() {
   const hasFreshMembers = tripQuery.dataUpdatedAt >= mountedAt;
   const createExpense = useCreateExpense(id);
   const { data: member } = useMember();
-  // 은행 코드나 계좌번호 중 하나라도 비어 있으면 계좌 미등록으로 봅니다.
-  const needsAccount =
-    member !== undefined &&
-    (!member.bank_code?.trim() || !member.account_num?.trim());
+  const needsAccount = member !== undefined && isAccountMissing(member);
   const [isNoticeDismissed, setIsNoticeDismissed] = useState(false);
   const headerHeight = useHeaderHeight();
+  const { scrollProps, contentRef, handleFocus } = useRevealFocusedInput();
   // 버튼이 비활성화되기 전의 연타와, 성공한 뒤 화면이 닫히는 동안의 누름을 막습니다.
   const isSubmitLockedRef = useRef(false);
 
@@ -76,7 +94,21 @@ export default function NewExpenseScreen() {
     message: string;
   } | null>(null);
 
-  if (!Number.isInteger(id)) return <InvalidTripNotice />;
+  // 나갔거나 강퇴됨(40300), 삭제됨(40403)은 다시 시도해도 같으므로 접근 거절 안내를 보여 줍니다.
+  // 지출 등록의 40300 은 구성원이 아니라는 뜻뿐이라 등록 응답도 함께 봅니다.
+  const accessErrors = [
+    coursesQuery.error,
+    tripQuery.error,
+    createExpense.error,
+  ];
+  if (accessErrors.some(isTripAccessRefused)) {
+    return (
+      <TripAccessRefusedNotice
+        tripId={tripId}
+        isDeleted={accessErrors.some(isTripNotFound)}
+      />
+    );
+  }
 
   // 일정·멤버를 받기 전에는 폼을 열지 않습니다. (기본 일차가 중간에 바뀌는 것을 막습니다.)
   // 일정·구성원은 캐시에 있어도 이번에 다시 받는 데 성공할 때까지 기다려,
@@ -196,6 +228,9 @@ export default function NewExpenseScreen() {
     date !== null &&
     checkedMembers.length > 0 &&
     isSharesMatched &&
+    // 구성원을 다시 받는 중이거나 받지 못했으면 옛 목록으로 등록하지 않게 합니다.
+    !tripQuery.isFetching &&
+    !tripQuery.isError &&
     !createExpense.isPending;
 
   const request: CreateExpenseRequest = {
@@ -241,14 +276,14 @@ export default function NewExpenseScreen() {
       return;
     }
     router.replace({
-      pathname: '/trips/[tripId]/(tabs)/expenses',
+      pathname: '/trips/[tripId]/expenses',
       params: { tripId },
     });
   };
 
+  // 안내만 닫고 입력 화면에 남습니다.
   const handleCloseAccountNotice = () => {
     setIsNoticeDismissed(true);
-    moveToExpenses();
   };
 
   const handleConfirmAccountNotice = () => {
@@ -279,7 +314,7 @@ export default function NewExpenseScreen() {
           setFailure({
             requestKey: null,
             message:
-              '지출을 등록하지 못했어요. 구성원이 바뀌어 다시 불러왔어요. 나눌 사람을 확인해 주세요.',
+              '지출을 등록하지 못했어요. 구성원이 바뀌었어요. 나눌 사람을 확인해 주세요.',
           });
           return;
         }
@@ -315,120 +350,132 @@ export default function NewExpenseScreen() {
             onSelect={handleSelectDay}
           />
         </View>
-        <ScrollView
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={styles.content}
-        >
-          <View style={styles.card}>
-            <AppText style={styles.cardTitle}>어디서 썼나요?</AppText>
-            {day !== null && (
-              <View style={styles.toggle}>
-                <Pressable
-                  accessibilityRole="button"
-                  style={[
-                    styles.toggleItem,
-                    mode === 'PLACE' && styles.toggleOn,
-                  ]}
-                  onPress={() => setChosenMode('PLACE')}
-                >
-                  <AppText style={styles.toggleLabel}>{day}일차 장소</AppText>
-                </Pressable>
-                <Pressable
-                  accessibilityRole="button"
-                  style={[
-                    styles.toggleItem,
-                    mode === 'FREE' && styles.toggleOn,
-                  ]}
-                  onPress={() => setChosenMode('FREE')}
-                >
-                  <AppText style={styles.toggleLabel}>장소 없이 기록</AppText>
-                </Pressable>
+        <ScrollView {...scrollProps} keyboardShouldPersistTaps="handled">
+          <View ref={contentRef} style={styles.content}>
+            <View style={styles.card}>
+              <AppText style={styles.cardTitle}>어디서 썼나요?</AppText>
+              {day !== null && (
+                <View style={styles.toggle}>
+                  <Pressable
+                    accessibilityRole="button"
+                    style={[
+                      styles.toggleItem,
+                      mode === 'PLACE' && styles.toggleOn,
+                    ]}
+                    onPress={() => setChosenMode('PLACE')}
+                  >
+                    <AppText style={styles.toggleLabel}>{day}일차 장소</AppText>
+                  </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    style={[
+                      styles.toggleItem,
+                      mode === 'FREE' && styles.toggleOn,
+                    ]}
+                    onPress={() => setChosenMode('FREE')}
+                  >
+                    <AppText style={styles.toggleLabel}>장소 없이 기록</AppText>
+                  </Pressable>
+                </View>
+              )}
+              {mode === 'FREE' ? (
+                <Input
+                  accessibilityLabel="장소 직접 입력"
+                  placeholder="장소나 항목을 입력해 주세요"
+                  value={freePlaceName}
+                  maxLength={MAX_TITLE_LENGTH}
+                  onChangeText={setFreePlaceName}
+                  onFocus={handleFocus}
+                />
+              ) : places.length === 0 ? (
+                <AppText style={styles.empty}>
+                  이 일차에 담은 장소가 없어요.
+                </AppText>
+              ) : (
+                places.map(({ course_place_id: itemId, place }) => (
+                  <Pressable
+                    key={itemId}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: itemId === coursePlaceId }}
+                    style={[
+                      styles.place,
+                      itemId === coursePlaceId && styles.placeOn,
+                    ]}
+                    onPress={() => setCoursePlaceId(itemId)}
+                  >
+                    <AppText style={styles.placeName}>
+                      {place.place_name}
+                    </AppText>
+                    {place.detail !== null && (
+                      <AppText style={styles.placeDetail}>
+                        {place.detail}
+                      </AppText>
+                    )}
+                  </Pressable>
+                ))
+              )}
+            </View>
+
+            {day === null && (
+              <View style={styles.card}>
+                <AppText style={styles.cardTitle}>언제 썼나요?</AppText>
+                <AppText style={styles.empty}>
+                  {date ?? '날짜를 선택해 주세요.'}
+                </AppText>
+                <ExpenseDatePicker value={etcDate} onChange={setEtcDate} />
               </View>
             )}
-            {mode === 'FREE' ? (
-              <Input
-                accessibilityLabel="장소 직접 입력"
-                placeholder="장소나 항목을 입력해 주세요"
-                value={freePlaceName}
-                maxLength={MAX_TITLE_LENGTH}
-                onChangeText={setFreePlaceName}
-              />
-            ) : places.length === 0 ? (
-              <AppText style={styles.empty}>
-                이 일차에 담은 장소가 없어요.
-              </AppText>
-            ) : (
-              places.map(({ course_place_id: itemId, place }) => (
-                <Pressable
-                  key={itemId}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected: itemId === coursePlaceId }}
-                  style={[
-                    styles.place,
-                    itemId === coursePlaceId && styles.placeOn,
-                  ]}
-                  onPress={() => setCoursePlaceId(itemId)}
-                >
-                  <AppText style={styles.placeName}>{place.place_name}</AppText>
-                  {place.detail !== null && (
-                    <AppText style={styles.placeDetail}>{place.detail}</AppText>
-                  )}
-                </Pressable>
-              ))
-            )}
-          </View>
 
-          {day === null && (
             <View style={styles.card}>
-              <AppText style={styles.cardTitle}>언제 썼나요?</AppText>
-              <AppText style={styles.empty}>
-                {date ?? '날짜를 선택해 주세요.'}
-              </AppText>
-              <ExpenseDatePicker value={etcDate} onChange={setEtcDate} />
-            </View>
-          )}
-
-          <View style={styles.card}>
-            <AppText style={styles.cardTitle}>얼마를 썼나요?</AppText>
-            <AmountInput
-              accessibilityLabel="지출 금액"
-              value={total}
-              onChange={handleChangeTotal}
-            />
-          </View>
-
-          <View style={styles.card}>
-            <View style={styles.cardHeader}>
-              <AppText style={styles.cardTitle}>정산</AppText>
-              <Pressable
-                accessibilityRole="button"
-                hitSlop={Spacing.sm}
-                onPress={() => setCustomShares({})}
-              >
-                <AppText style={styles.equalButton}>똑같이 나누기</AppText>
-              </Pressable>
-            </View>
-            {shares.map(share => (
-              <ShareRow
-                key={share.member_id}
-                memberId={share.member_id}
-                nickname={share.nickname}
-                amount={share.amount}
-                isChecked={!excludedIds.includes(share.member_id)}
-                onToggle={() => handleToggleMember(share.member_id)}
-                onChangeAmount={amount =>
-                  setCustomShares(current => ({
-                    ...current,
-                    [share.member_id]: Math.min(amount, total),
-                  }))
-                }
+              <AppText style={styles.cardTitle}>얼마를 썼나요?</AppText>
+              <AmountInput
+                accessibilityLabel="지출 금액"
+                value={total}
+                onChange={handleChangeTotal}
+                onFocus={handleFocus}
               />
-            ))}
-            {!isSharesMatched && total > 0 && (
-              <AppText style={styles.warning}>
-                사람별 금액의 합이 지출 금액과 달라요.
-              </AppText>
-            )}
+            </View>
+
+            <View style={styles.card}>
+              <View style={styles.cardHeader}>
+                <AppText style={styles.cardTitle}>정산</AppText>
+                <Pressable
+                  accessibilityRole="button"
+                  hitSlop={Spacing.sm}
+                  onPress={() => setCustomShares({})}
+                >
+                  <AppText style={styles.equalButton}>똑같이 나누기</AppText>
+                </Pressable>
+              </View>
+              {shares.map(share => (
+                <ShareRow
+                  key={share.member_id}
+                  memberId={share.member_id}
+                  nickname={share.nickname}
+                  amount={share.amount}
+                  isChecked={!excludedIds.includes(share.member_id)}
+                  isAmountDisabled={total === 0}
+                  onToggle={() => handleToggleMember(share.member_id)}
+                  onFocusAmount={handleFocus}
+                  onChangeAmount={amount =>
+                    setCustomShares(current => ({
+                      ...current,
+                      [share.member_id]: Math.min(amount, total),
+                    }))
+                  }
+                />
+              ))}
+              {total === 0 && (
+                <AppText style={styles.empty}>
+                  지출 금액을 입력하면 사람별 금액을 고칠 수 있어요.
+                </AppText>
+              )}
+              {!isSharesMatched && total > 0 && (
+                <AppText style={styles.warning}>
+                  사람별 금액의 합이 지출 금액과 달라요.
+                </AppText>
+              )}
+            </View>
           </View>
         </ScrollView>
         <View style={styles.footer}>
@@ -457,6 +504,18 @@ export default function NewExpenseScreen() {
               날짜를 골라 등록할 수 있어요.
             </AppText>
           )}
+          {tripQuery.isError && !tripQuery.isFetching && (
+            <>
+              <AppText style={styles.warning}>
+                최신 구성원을 불러오지 못했어요. 다시 시도해 주세요.
+              </AppText>
+              <Button
+                title="구성원 다시 불러오기"
+                variant="secondary"
+                onPress={() => tripQuery.refetch()}
+              />
+            </>
+          )}
           {errorMessage !== null && (
             <AppText accessibilityRole="alert" style={styles.warning}>
               {errorMessage}
@@ -470,7 +529,8 @@ export default function NewExpenseScreen() {
           />
         </View>
       </KeyboardAvoidingView>
-      {needsAccount && !isNoticeDismissed && (
+      {/* 등록을 한 번이라도 시도한 뒤에는 안내가 결과를 덮지 않게 띄우지 않습니다. */}
+      {needsAccount && !isNoticeDismissed && createExpense.isIdle && (
         <AccountNoticeModal
           onClose={handleCloseAccountNotice}
           onConfirm={handleConfirmAccountNotice}

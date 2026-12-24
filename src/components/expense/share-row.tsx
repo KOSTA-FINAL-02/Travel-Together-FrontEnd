@@ -1,5 +1,5 @@
 import { Square, SquareCheck } from 'lucide-react-native';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View, type TextInputProps } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { AmountInput } from '@/components/expense/amount-input';
@@ -11,8 +11,11 @@ type ShareRowProps = {
   nickname: string;
   amount: number;
   isChecked: boolean;
+  /** 지출 금액을 넣기 전에는 나눌 돈이 없어 금액을 고칠 수 없습니다. */
+  isAmountDisabled: boolean;
   onToggle: () => void;
   onChangeAmount: (amount: number) => void;
+  onFocusAmount: TextInputProps['onFocus'];
 };
 
 /** 정산 한 줄: 체크, 아바타, 이름, 부담 금액 */
@@ -21,8 +24,10 @@ export function ShareRow({
   nickname,
   amount,
   isChecked,
+  isAmountDisabled,
   onToggle,
   onChangeAmount,
+  onFocusAmount,
 }: ShareRowProps) {
   const Icon = isChecked ? SquareCheck : Square;
 
@@ -43,8 +48,9 @@ export function ShareRow({
         variant="small"
         accessibilityLabel={`${nickname} 부담 금액`}
         value={amount}
-        isDisabled={!isChecked}
+        isDisabled={!isChecked || isAmountDisabled}
         onChange={onChangeAmount}
+        onFocus={onFocusAmount}
       />
     </View>
   );
