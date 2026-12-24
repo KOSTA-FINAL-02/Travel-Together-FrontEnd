@@ -169,8 +169,9 @@ export default function MapScreen() {
         onMarkerPress={handlePressMarker}
       />
 
-      {/* 펼친 시트 밖(지도)을 누르면 시트를 접습니다. */}
-      {isSheetOpen && isSheetExpanded && (
+      {/* 펼친 시트 밖(지도)을 누르면 시트를 접습니다.
+          상세를 보는 동안에는 목록이 숨겨지므로 두지 않아, 다른 마커가 한 번에 눌리게 합니다. */}
+      {isSheetOpen && isSheetExpanded && openedPlaceId === null && (
         <Pressable
           accessibilityLabel="검색 결과 접기"
           style={StyleSheet.absoluteFill}
