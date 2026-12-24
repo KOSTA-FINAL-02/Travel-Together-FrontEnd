@@ -221,7 +221,7 @@ export default function ExpensesScreen() {
                 <View style={styles.actions}>
                   <View style={styles.action}>
                     <Button
-                      title="수정"
+                      title="예산 수정"
                       variant="outline"
                       size="lg"
                       // 저장 중에 닫고 다시 열면 앞선 저장의 결과가 새 시트를 닫으므로 끝날 때까지 막습니다.

@@ -17,6 +17,9 @@ import { useMember } from '@/hooks/use-member';
 import { isTripAccessRefused, isTripNotFound } from '@/hooks/use-trip';
 import type { SettlementDirection } from '@/types/expense';
 
+/** 정산하기 섹션은 서버 완료 요청을 보내지 않으므로 대기 목록을 빈 배열로 유지합니다. */
+const EMPTY_MEMBER_IDS: number[] = [];
+
 export default function SettleScreen() {
   const { tripId } = useLocalSearchParams<{ tripId: string }>();
   const id = Number(tripId);
@@ -45,33 +48,22 @@ export default function SettleScreen() {
 
   const settlements = data ?? [];
 
-  /** 방향별 전체 금액과 미정산 금액의 합. 받을 돈과 보낼 돈을 상계하지 않습니다. */
-  const sumDirection = (direction: SettlementDirection) =>
-    settlements.reduce(
-      (acc, settlement) => {
-        const { openAmount, totalAmount } = sumItems(settlement, direction);
-        return {
-          openAmount: acc.openAmount + openAmount,
-          totalAmount: acc.totalAmount + totalAmount,
-        };
-      },
-      { openAmount: 0, totalAmount: 0 },
-    );
+  /** 방향별 금액과 건수의 합. 화면의 줄과 같은 기준으로 상대마다 한 건으로 셉니다. */
+  const sumDirection = (direction: SettlementDirection) => {
+    const sums = settlements
+      .map(settlement => sumItems(settlement, direction))
+      .filter(sum => sum.totalAmount > 0);
+    return {
+      openAmount: sums.reduce((total, sum) => total + sum.openAmount, 0),
+      totalAmount: sums.reduce((total, sum) => total + sum.totalAmount, 0),
+      count: sums.length,
+      doneCount: sums.filter(sum => sum.openAmount === 0).length,
+    };
+  };
 
   const sendSummary = sumDirection('SEND');
   const receiveSummary = sumDirection('RECEIVE');
-  const sendProgress =
-    sendSummary.totalAmount > 0
-      ? (sendSummary.totalAmount - sendSummary.openAmount) /
-        sendSummary.totalAmount
-      : 0;
-  const receiveProgress =
-    receiveSummary.totalAmount > 0
-      ? (receiveSummary.totalAmount - receiveSummary.openAmount) /
-        receiveSummary.totalAmount
-      : 0;
-  const hasSettlements =
-    sendSummary.totalAmount > 0 || receiveSummary.totalAmount > 0;
+  const hasSettlements = sendSummary.count > 0 || receiveSummary.count > 0;
 
   if (!Number.isInteger(id) || id <= 0) return <InvalidTripNotice />;
 
@@ -130,10 +122,8 @@ export default function SettleScreen() {
     <SafeAreaView style={styles.screen} edges={['bottom']}>
       <ScrollView contentContainerStyle={styles.content}>
         <SettlementSummaryCard
-          sendAmount={sendSummary.openAmount}
-          sendProgress={sendProgress}
-          receiveAmount={receiveSummary.openAmount}
-          receiveProgress={receiveProgress}
+          send={sendSummary}
+          receive={receiveSummary}
           animationTrigger={focusCount}
         />
         {isError && (
@@ -173,16 +163,17 @@ export default function SettleScreen() {
         ) : (
           <>
             <SettlementSection
-              title="정산하기"
+              title="보낼 돈"
               direction="SEND"
               settlements={settlements}
-              isDisabled={isFetching || isError}
+              // 정산받기 완료·재조회 중에는 보낼 내역의 카카오페이 버튼이 흐려지며 깜빡이지 않게 합니다.
+              isDisabled={isError}
               isStale={isError}
-              pendingMemberIds={pendingMemberIds}
+              pendingMemberIds={EMPTY_MEMBER_IDS}
               onToggleDone={handleToggleDone}
             />
             <SettlementSection
-              title="정산받기"
+              title="받을 돈"
               direction="RECEIVE"
               settlements={settlements}
               isDisabled={isFetching || isError}

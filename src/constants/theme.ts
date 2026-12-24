@@ -42,14 +42,10 @@ export const Colors = {
   heroSubtitle: '#E1F0F4',
   /** 지출 진행 막대의 채워진 부분 */
   progress: '#F4C542',
-  /** 정산받기 진행 막대의 채워진 부분 */
-  progressReceive: '#31D73C',
   /** 파란 카드 위 진행 막대의 빈 부분 */
   progressTrack: '#FFFFFF33',
-  /** 정산 요약 카드 위 진행 막대의 빈 부분 */
-  settlementTrack: '#AECFFF',
   /** 정산 요약 카드 안 구분선 */
-  settlementDivider: '#9DC5FF',
+  settlementDivider: '#FFFFFF66',
   /** 목록 안 구분선 */
   divider: '#F0F0F0',
   /** 지도에서 고른 마커. main 파랑처럼 채도를 낮춘 부드러운 노랑 */
