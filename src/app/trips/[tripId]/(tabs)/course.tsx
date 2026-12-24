@@ -42,10 +42,7 @@ import {
   PlaceMap,
   type RoutePlace,
 } from '@/components/place-map';
-import {
-  PEEK_HEIGHT_WITH_LINE,
-  PlaceSearchSheet,
-} from '@/components/place-search-sheet';
+import { PEEK_HEIGHT, PlaceSearchSheet } from '@/components/place-search-sheet';
 import { getCategoryLabel } from '@/constants/category';
 import { MAX_PLACES_PER_DAY } from '@/constants/course';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
@@ -246,7 +243,7 @@ export default function CourseScreen() {
   // 시트가 지도 아래쪽을 덮는 높이. 끄는 동안에는 그대로 있다가 손을 떼면 바뀝니다.
   const coveredBottom = isSheetExpanded
     ? sheetHeight
-    : PEEK_HEIGHT_WITH_LINE + insets.bottom;
+    : PEEK_HEIGHT + insets.bottom;
 
   function handleLayout(event: LayoutChangeEvent) {
     const { height } = event.nativeEvent.layout;
@@ -524,7 +521,6 @@ export default function CourseScreen() {
           expandedHeight={sheetHeight}
           // 안드로이드 하단 바, 아이폰 홈 인디케이터
           bottomInset={insets.bottom}
-          peekHeight={PEEK_HEIGHT_WITH_LINE}
           isExpanded={isSheetExpanded}
           onExpandedChange={setIsSheetExpanded}
           header={

@@ -3,10 +3,10 @@ import { Animated, PanResponder, StyleSheet, View } from 'react-native';
 
 import { Colors, Radius, Shadow, Spacing } from '@/constants/theme';
 
-/** 접었을 때 보이는 높이 (손잡이 + 제목 줄) */
-export const PEEK_HEIGHT = 64;
-/** 접었을 때 제목 줄 아래의 한 줄(예: "추가된 장소가 없어요.")까지 보이는 높이 */
-export const PEEK_HEIGHT_WITH_LINE = PEEK_HEIGHT + 40;
+/** 접었을 때 보이는 높이 (손잡이 + 제목 줄). 버튼이 있는 제목 줄(PanelHeader)까지 다 보입니다. */
+export const PEEK_HEIGHT = 68;
+/** 접힌 위치에서 이 거리(px) 안으로 내려오면 아래 내용을 흐려 안 보이게 합니다. */
+const FADE_DISTANCE = 80;
 /** 이 속도(px/ms)보다 빠르게 밀면 거리와 상관없이 그 방향으로 갑니다. */
 const FLING_VELOCITY = 0.5;
 /** 손가락이 이만큼 움직여야 끌기로 봅니다. 탭과 구분합니다. */
@@ -60,8 +60,6 @@ type PlaceSearchSheetProps = {
   expandedHeight: number;
   /** 아래쪽을 하단 탭 바 같은 것이 가리는 높이. 접어도 그만큼은 더 올라와 있습니다. */
   bottomInset: number;
-  /** 접었을 때 보이는 높이 (아래 가림 영역 제외). 기본은 제목 줄까지입니다. */
-  peekHeight?: number;
   /** true 면 보이지 않게 둡니다(같은 자리에 장소 상세가 올라온 동안). 스크롤 위치는 그대로입니다. */
   isHidden?: boolean;
   /** 처음 그릴 때 false 면 접힌 채로 나타납니다. */
@@ -80,14 +78,13 @@ type PlaceSearchSheetProps = {
 export function PlaceSearchSheet({
   expandedHeight,
   bottomInset,
-  peekHeight = PEEK_HEIGHT,
   isHidden = false,
   isExpanded,
   onExpandedChange,
   header,
   children,
 }: PlaceSearchSheetProps) {
-  const collapsedOffset = expandedHeight - peekHeight - bottomInset;
+  const collapsedOffset = expandedHeight - PEEK_HEIGHT - bottomInset;
   // 0 이면 펼침, collapsedOffset 이면 접힘. 접힌 채로 시작하면 내려가는 모습 없이 처음부터 그 위치에 그립니다.
   const [initialY] = useState(isExpanded ? 0 : collapsedOffset);
   const [translateY] = useState(() => new Animated.Value(initialY));
@@ -138,6 +135,13 @@ export function PlaceSearchSheet({
     }),
   );
 
+  // 접으면 제목 줄만 남깁니다. 하단 가림 영역에 목록이 잘린 채 비치지 않게 합니다.
+  const contentOpacity = translateY.interpolate({
+    inputRange: [collapsedOffset - FADE_DISTANCE, collapsedOffset],
+    outputRange: [1, 0],
+    extrapolate: 'clamp',
+  });
+
   return (
     <Animated.View
       style={[
@@ -154,9 +158,16 @@ export function PlaceSearchSheet({
         {header}
       </View>
       {/* 목록 끝이 가려지지 않게 가려지는 만큼 비웁니다. */}
-      <View style={[styles.content, { paddingBottom: bottomInset }]}>
+      <Animated.View
+        style={[
+          styles.content,
+          { paddingBottom: bottomInset, opacity: contentOpacity },
+        ]}
+        // 안 보이는 동안에는 눌리지 않게 합니다.
+        pointerEvents={isExpanded ? 'auto' : 'none'}
+      >
         {children}
-      </View>
+      </Animated.View>
     </Animated.View>
   );
 }

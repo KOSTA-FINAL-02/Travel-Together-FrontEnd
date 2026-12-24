@@ -29,10 +29,7 @@ import {
   PlaceMap,
   type RoutePlace,
 } from '@/components/place-map';
-import {
-  PEEK_HEIGHT_WITH_LINE,
-  PlaceSearchSheet,
-} from '@/components/place-search-sheet';
+import { PEEK_HEIGHT, PlaceSearchSheet } from '@/components/place-search-sheet';
 import { PLACE_CATEGORIES } from '@/constants/place-category';
 import {
   Colors,
@@ -103,7 +100,7 @@ export default function CourseAddScreen() {
   // 시트가 지도 아래쪽을 덮는 높이. 끄는 동안에는 그대로 있다가 손을 떼면 바뀝니다.
   const coveredBottom = isSheetExpanded
     ? sheetHeight
-    : PEEK_HEIGHT_WITH_LINE + insets.bottom;
+    : PEEK_HEIGHT + insets.bottom;
   const { mutate: toggleBookmark } = useToggleBookmark(Number(tripId));
   // 목록 맨 위에 둘 장소와, 여행 지역이 없을 때 지도에 함께 보여 줄 곳(담긴 장소)을 정하는 데 씁니다.
   const {
@@ -570,7 +567,6 @@ export default function CourseAddScreen() {
         isHidden={isDetailOpen}
         expandedHeight={sheetHeight}
         bottomInset={insets.bottom}
-        peekHeight={PEEK_HEIGHT_WITH_LINE}
         isExpanded={isSheetExpanded}
         onExpandedChange={setIsSheetExpanded}
         header={
