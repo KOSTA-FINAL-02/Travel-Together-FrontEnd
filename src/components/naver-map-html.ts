@@ -165,12 +165,12 @@ export function createNaverMapHtml(clientId: string): string {
   }
 
   // RN 이 injectJavaScript 로 호출합니다. 지도가 아직 준비 중이면 값만 기억했다가 준비된 뒤 적용합니다.
-  window.setCoveredBottom = function (bottom) {
+  window.setCoveredBottom = function (bottom, keepsCenter) {
     var change = coveredBottom === null ? 0 : bottom - coveredBottom;
     coveredBottom = bottom;
     applyLogoBottom();
     // 덮인 높이가 바뀐 만큼의 절반이 보이는 지도의 한가운데가 움직인 거리입니다.
-    if (map && change !== 0) map.panBy(new naver.maps.Point(0, change / 2));
+    if (map && change !== 0 && !keepsCenter) map.panBy(new naver.maps.Point(0, change / 2));
   };
 
   // RN 이 injectJavaScript 로 호출합니다. 이전 마커와 선을 지우고 다시 그립니다.

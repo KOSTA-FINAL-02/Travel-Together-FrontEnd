@@ -90,8 +90,8 @@ export default function CourseAddScreen() {
   const { height: windowHeight } = useWindowDimensions();
   const sheetHeight =
     Math.round(windowHeight * SHEET_HEIGHT_RATIO) + insets.bottom;
-  // 지도를 먼저 넓게 보여 주도록 접힌 채로 시작합니다.
-  const [isSheetExpanded, setIsSheetExpanded] = useState(false);
+  // 목록이 바로 보이도록 펼친 채로 시작합니다.
+  const [isSheetExpanded, setIsSheetExpanded] = useState(true);
   // 시트가 지도 아래쪽을 덮는 높이. 끄는 동안에는 그대로 있다가 손을 떼면 바뀝니다.
   const coveredBottom = isSheetExpanded
     ? sheetHeight
@@ -478,7 +478,9 @@ export default function CourseAddScreen() {
           fitKey={conditionKey}
           // 위쪽은 검색창·칩이, 아래쪽은 바텀시트가 덮으므로 그 사이의 보이는 지도에 맞춥니다.
           topInset={SEARCH_AREA_HEIGHT}
-          bottomInset={coveredBottom + Spacing.lg}
+          // 시트를 접고 펴도 지도가 움직이지 않게, 늘 펼친 시트 기준으로 가운데를 잡습니다.
+          bottomInset={sheetHeight + Spacing.lg}
+          isCenterFixed
           coveredBottom={coveredBottom}
           // 고른 장소의 마커는 노란색으로 보입니다.
           selectedIds={selectedPlaceIds.map(String)}

@@ -77,8 +77,8 @@ export default function CourseScreen() {
   const insets = useSafeAreaInsets();
   // 헤더와 위 탭을 뺀 이 화면의 높이. 그려진 뒤에 알 수 있어, 그 전에는 시트를 그리지 않습니다.
   const [screenHeight, setScreenHeight] = useState(0);
-  // 지도를 먼저 넓게 보여 주도록 접힌 채로 시작합니다. 칩을 바꿔도 접거나 펼친 상태는 그대로 둡니다.
-  const [isSheetExpanded, setIsSheetExpanded] = useState(false);
+  // 목록이 바로 보이도록 펼친 채로 시작합니다. 칩을 바꿔도 접거나 펼친 상태는 그대로 둡니다.
+  const [isSheetExpanded, setIsSheetExpanded] = useState(true);
   const {
     data: courses,
     isPending,
@@ -460,7 +460,9 @@ export default function CourseScreen() {
           places={selectedTab === 'BOOKMARK' ? bookmarkMapPlaces : undefined}
           // 위쪽은 칩 줄이, 아래쪽은 시트가 덮으므로 그 사이의 보이는 지도에 맞춥니다.
           topInset={CHIP_ROW_HEIGHT + Spacing.lg}
-          bottomInset={coveredBottom + Spacing.lg}
+          // 시트를 접고 펴도 지도가 움직이지 않게, 늘 펼친 시트 기준으로 가운데를 잡습니다.
+          bottomInset={sheetHeight + Spacing.lg}
+          isCenterFixed
           coveredBottom={coveredBottom}
           // 누른 마커는 노란색으로, 목록의 그 카드는 하늘색으로 강조합니다.
           selectedIds={pressedPlaceKey === null ? [] : [pressedPlaceKey]}

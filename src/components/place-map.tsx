@@ -94,6 +94,8 @@ type PlaceMapProps = {
    * 값이 바뀌면(시트를 접고 펼 때) 보이는 지도의 한가운데에 있던 곳을 새로 보이는 지도의 한가운데로 옮깁니다.
    */
   coveredBottom?: number;
+  /** true 면 덮는 높이가 바뀌어도 지도를 옮기지 않고 로고만 옮깁니다. */
+  isCenterFixed?: boolean;
   /** 있으면 내 위치를 파란 점으로 그립니다. 마커가 없으면 처음 한 번 그 위치로 엽니다. */
   myLocation?: MapLocation | null;
   /** 값이 바뀔 때마다 지도를 내 위치로 옮깁니다. (내 위치 버튼) */
@@ -119,6 +121,7 @@ export function PlaceMap({
   fitKey,
   bottomInset = MAP_EDGE_PADDING,
   coveredBottom = 0,
+  isCenterFixed = false,
   myLocation = null,
   recenterKey = 0,
   focus = null,
@@ -169,9 +172,9 @@ export function PlaceMap({
   useEffect(() => {
     if (!isReady) return;
     webViewRef.current?.injectJavaScript(
-      `window.setCoveredBottom(${coveredBottom}); true;`,
+      `window.setCoveredBottom(${coveredBottom}, ${isCenterFixed}); true;`,
     );
-  }, [isReady, coveredBottom]);
+  }, [isReady, coveredBottom, isCenterFixed]);
 
   // 지도가 준비됐거나 장소의 내용이 바뀌면 지도에 다시 그리라고 명령합니다. (RN → 지도)
   useEffect(() => {
