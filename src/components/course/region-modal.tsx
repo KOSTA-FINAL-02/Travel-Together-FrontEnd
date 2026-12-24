@@ -200,7 +200,7 @@ export function RegionModal({ tripId, onPostpone }: RegionModalProps) {
                 </AppText>
               )}
               <Button
-                title="다음"
+                title="확인"
                 disabled={region === undefined}
                 onPress={() => setIsConfirming(true)}
               />

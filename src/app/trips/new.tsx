@@ -173,7 +173,7 @@ export default function NewTripScreen() {
           {stepKey === 'tripName' && (
             <ChatInput
               key="tripName"
-              placeholder="예: 제주도 여행"
+              placeholder="여행 이름을 입력해 주세요"
               maxLength={20}
               onSubmit={value => setAnswer('tripName', value)}
             />
