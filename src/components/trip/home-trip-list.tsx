@@ -15,6 +15,7 @@ import {
 } from '@/components/trip/trip-schedule';
 import { UpcomingTripCard } from '@/components/trip/upcoming-trip-card';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
+import { usePullToRefresh } from '@/hooks/use-pull-to-refresh';
 import { useRefreshTripsOnFocus, useTrips } from '@/hooks/use-trip';
 import { useAuthStore } from '@/stores/auth-store';
 import type { TripListItem } from '@/types/trip';
@@ -45,6 +46,7 @@ export function HomeTripList() {
   const insets = useSafeAreaInsets();
   const { data, isPending, isError, error, refetch, isRefetching } = useTrips();
   const [isJoining, setIsJoining] = useState(false);
+  const { isPulling, handleRefresh } = usePullToRefresh(refetch);
   // 홈 탭은 닫히지 않으므로, 다시 보일 때마다 받아 다른 구성원이 바꾼 여행 이름·날짜를 맞춥니다.
   useRefreshTripsOnFocus();
 
@@ -85,8 +87,8 @@ export function HomeTripList() {
           // 하단 탭 바에 마지막 요소가 가리지 않게 그만큼 더 스크롤합니다.
           { paddingBottom: Spacing.md + insets.bottom },
         ]}
-        refreshing={isRefetching}
-        onRefresh={() => void refetch()}
+        refreshing={isPulling}
+        onRefresh={handleRefresh}
         ListHeaderComponent={
           <View style={styles.header}>
             {isError ? (
