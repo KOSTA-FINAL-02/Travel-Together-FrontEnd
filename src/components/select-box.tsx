@@ -3,15 +3,22 @@ import { type ComponentRef, useRef, useState } from 'react';
 import {
   Modal,
   Pressable,
-  ScrollView,
   StyleSheet,
   useWindowDimensions,
   View,
 } from 'react-native';
+import Animated, { FadeIn, ReduceMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
-import { Colors, FontSize, Radius, Shadow, Spacing } from '@/constants/theme';
+import {
+  Colors,
+  FontSize,
+  Motion,
+  Radius,
+  Shadow,
+  Spacing,
+} from '@/constants/theme';
 
 export type SelectOption = {
   value: number;
@@ -111,7 +118,12 @@ export function SelectBox({
             style={StyleSheet.absoluteFill}
             onPress={handleClose}
           />
-          <ScrollView style={[styles.list, position]}>
+          <Animated.ScrollView
+            entering={FadeIn.duration(Motion.fast).reduceMotion(
+              ReduceMotion.Never,
+            )}
+            style={[styles.list, position]}
+          >
             {options.map(option => {
               const isSelected = option.value === value;
               return (
@@ -131,7 +143,7 @@ export function SelectBox({
                 </Pressable>
               );
             })}
-          </ScrollView>
+          </Animated.ScrollView>
         </Modal>
       )}
     </>
@@ -153,6 +165,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.stroke,
     borderRadius: Radius.md,
+    borderCurve: 'continuous',
     backgroundColor: Colors.surface,
   },
   disabled: { opacity: 0.4 },
@@ -164,6 +177,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.stroke,
     borderRadius: Radius.md,
+    borderCurve: 'continuous',
     backgroundColor: Colors.surface,
     boxShadow: Shadow.card,
   },

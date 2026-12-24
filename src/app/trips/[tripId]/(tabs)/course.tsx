@@ -8,7 +8,6 @@ import {
 import { useHeaderHeight } from 'expo-router/react-navigation';
 import { useCallback, useReducer, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   Animated,
   type LayoutChangeEvent,
   StyleSheet,
@@ -25,6 +24,7 @@ import {
   BookmarkPanel,
   type BookmarkRow,
 } from '@/components/course/bookmark-panel';
+import { CourseSkeleton } from '@/components/course/course-skeleton';
 import { CoursePlaceItem } from '@/components/course/course-place-item';
 import { PanelHeader } from '@/components/course/panel-header';
 import { RegionButton } from '@/components/course/region-button';
@@ -163,11 +163,7 @@ export default function CourseScreen() {
   useFocusEffect(useCallback(() => () => setDeleteReadyKey(null), []));
 
   if (isPending) {
-    return (
-      <View style={styles.center}>
-        <ActivityIndicator color={Colors.main} />
-      </View>
-    );
+    return <CourseSkeleton />;
   }
 
   // 처음 불러오기에 실패해 보여 줄 데이터가 없을 때만 에러 화면을 띄웁니다.

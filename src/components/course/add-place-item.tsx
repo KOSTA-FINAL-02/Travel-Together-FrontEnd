@@ -2,6 +2,7 @@ import { Pin, Square, SquareCheck } from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
+import { PressableScale } from '@/components/pressable-scale';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 
 type AddPlaceItemProps = {
@@ -55,31 +56,28 @@ export function AddPlaceItem({
       ]}
     >
       {isSelectable && (
-        <Pressable
+        <PressableScale
           accessibilityRole="checkbox"
           accessibilityLabel={`${name} 선택`}
           accessibilityState={{ checked: isSelected, disabled: isDisabled }}
           // 상자 없이 체크박스만 보이므로, 손가락이 닿는 영역은 넉넉히 둡니다.
           // 안드로이드는 부모 밖의 hitSlop 을 받지 않아, 줄 높이 전체와 좌우 여백을 버튼으로 만듭니다.
-          style={styles.checkbox}
+          containerStyle={styles.checkbox}
           hitSlop={Spacing.sm}
           disabled={isDisabled}
           onPress={onToggleSelect}
+          feedback="fade"
         >
-          {({ pressed }) => (
-            <View style={pressed && styles.pressed}>
-              {isSelected ? (
-                <SquareCheck
-                  size={FontSize.lg}
-                  color={Colors.surface}
-                  fill={Colors.blue}
-                />
-              ) : (
-                <Square size={FontSize.lg} color={Colors.textHint} />
-              )}
-            </View>
+          {isSelected ? (
+            <SquareCheck
+              size={FontSize.lg}
+              color={Colors.surface}
+              fill={Colors.blue}
+            />
+          ) : (
+            <Square size={FontSize.lg} color={Colors.textHint} />
           )}
-        </Pressable>
+        </PressableScale>
       )}
       <Pressable
         accessibilityRole="button"
@@ -104,23 +102,21 @@ export function AddPlaceItem({
           {address}
         </AppText>
       </Pressable>
-      <Pressable
+      <PressableScale
         accessibilityRole="button"
         accessibilityLabel={isBookmarked ? '북마크 해제' : '북마크'}
         accessibilityState={{ selected: isBookmarked, disabled: isDisabled }}
         disabled={isDisabled}
         onPress={onToggleBookmark}
+        feedback="fade"
+        style={styles.button}
       >
-        {({ pressed }) => (
-          <View style={[styles.button, pressed && styles.pressed]}>
-            <Pin
-              size={FontSize.title}
-              color={Colors.blue}
-              fill={isBookmarked ? Colors.blue : 'none'}
-            />
-          </View>
-        )}
-      </Pressable>
+        <Pin
+          size={FontSize.title}
+          color={Colors.blue}
+          fill={isBookmarked ? Colors.blue : 'none'}
+        />
+      </PressableScale>
     </View>
   );
 }
@@ -142,6 +138,7 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.sm,
     paddingRight: Spacing.sm,
     borderRadius: Radius.md,
+    borderCurve: 'continuous',
     backgroundColor: Colors.highlight,
   },
   info: { flex: 1, gap: Spacing.sm },
@@ -180,5 +177,4 @@ const styles = StyleSheet.create({
     borderRadius: Radius.sm,
     backgroundColor: Colors.lightBlue,
   },
-  pressed: { opacity: 0.6 },
 });

@@ -11,6 +11,7 @@ import { ApiError } from '@/api/client';
 import { ErrorCode } from '@/api/error-code';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
+import { PopInView } from '@/components/pop-in-view';
 import { SelectBox } from '@/components/select-box';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 import { useRegions } from '@/hooks/use-place';
@@ -107,7 +108,7 @@ export function RegionModal({ tripId, onPostpone }: RegionModalProps) {
     >
       <View style={styles.container}>
         <View style={styles.backdrop} />
-        <View accessibilityViewIsModal style={styles.card}>
+        <PopInView accessibilityViewIsModal style={styles.card}>
           {isConfirmStep ? (
             <>
               <View style={styles.confirmTexts}>
@@ -213,7 +214,7 @@ export function RegionModal({ tripId, onPostpone }: RegionModalProps) {
               </Pressable>
             </>
           )}
-        </View>
+        </PopInView>
       </View>
     </Modal>
   );
@@ -241,6 +242,7 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
     padding: Spacing.lg,
     borderRadius: Radius.card,
+    borderCurve: 'continuous',
     backgroundColor: Colors.surface,
   },
   title: {

@@ -1,6 +1,7 @@
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
+import { PressableScale } from '@/components/pressable-scale';
 import { Colors, FontSize, Radius, Shadow, Spacing } from '@/constants/theme';
 import type { Course } from '@/types/course';
 
@@ -74,36 +75,27 @@ type ChipProps = {
 /** 칩 하나. 이 파일 안에서만 씁니다. */
 function Chip({ label, subLabel = null, isSelected, onPress }: ChipProps) {
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="tab"
       accessibilityState={{ selected: isSelected }}
       onPress={onPress}
+      style={[styles.chip, isSelected && styles.selectedChip]}
     >
-      {({ pressed }) => (
-        <View
-          style={[
-            styles.chip,
-            isSelected && styles.selectedChip,
-            pressed && styles.pressed,
-          ]}
+      <AppText
+        maxFontSizeMultiplier={CHIP_MAX_FONT_SCALE}
+        style={[styles.label, isSelected && styles.selectedText]}
+      >
+        {label}
+      </AppText>
+      {subLabel !== null && (
+        <AppText
+          maxFontSizeMultiplier={CHIP_MAX_FONT_SCALE}
+          style={[styles.subLabel, isSelected && styles.selectedText]}
         >
-          <AppText
-            maxFontSizeMultiplier={CHIP_MAX_FONT_SCALE}
-            style={[styles.label, isSelected && styles.selectedText]}
-          >
-            {label}
-          </AppText>
-          {subLabel !== null && (
-            <AppText
-              maxFontSizeMultiplier={CHIP_MAX_FONT_SCALE}
-              style={[styles.subLabel, isSelected && styles.selectedText]}
-            >
-              {subLabel}
-            </AppText>
-          )}
-        </View>
+          {subLabel}
+        </AppText>
       )}
-    </Pressable>
+    </PressableScale>
   );
 }
 
@@ -132,11 +124,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: Radius.md,
+    borderCurve: 'continuous',
     backgroundColor: Colors.surface,
     boxShadow: Shadow.card,
   },
   selectedChip: { backgroundColor: Colors.main },
-  pressed: { opacity: 0.6 },
   label: { fontSize: FontSize.md, fontWeight: '600', color: Colors.text },
   subLabel: { fontSize: FontSize.xs, color: Colors.textSecondary },
   selectedText: { color: Colors.surface },
