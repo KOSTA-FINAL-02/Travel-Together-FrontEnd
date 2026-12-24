@@ -17,6 +17,7 @@ import {
   getUnavailableNicknames,
 } from '@/components/trip/trip-date-candidates';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
+import { useTodayKey } from '@/hooks/use-today-key';
 import { useUpdateTrip } from '@/hooks/use-trip';
 import type {
   GetAvailableDatesResponse,
@@ -63,20 +64,23 @@ export function TripDatePicker({
   onConfirmed,
 }: TripDatePickerProps) {
   const { mutate, isPending, error, reset } = useUpdateTrip(tripId);
-  // 방장이 직접 누른 출발일. 누르기 전에는 아래에서 정한 날짜나 추천을 씁니다.
+  const todayKey = useTodayKey();
+  // 방장이 직접 누르거나 정하기를 누른 출발일. 누르기 전에는 아래에서 정한 날짜나 추천을 씁니다.
   const [pickedStart, setPickedStart] = useState<string | null>(null);
 
   const { pendingNicknames, candidates } = getDateCandidates(
     tripMembers,
     availableDates,
     duration,
-    getTodayKey(),
+    todayKey,
   );
   const hasPending = pendingNicknames.length > 0;
   const start =
     pickedStart ?? confirmedStart ?? candidates[0]?.start_date ?? null;
   const end = start === null ? null : getEndDate(start, duration);
   const isConfirmed = start !== null && start === confirmedStart;
+  // 고른 뒤 자정이 지나 지난 날짜가 됐으면, 다른 날짜로 바꾸지 않고 다시 고르게 합니다.
+  const isPast = start !== null && !isConfirmed && start < todayKey;
   const unavailableNicknames =
     start === null
       ? []
@@ -84,11 +88,12 @@ export function TripDatePicker({
 
   // 잡아 둘 구간이 없을 때, 누군가 갈 수 있는 첫 날의 달로 엽니다.
   const firstAvailableDate = Object.keys(availability)
-    .filter(date => date >= getTodayKey())
+    .filter(date => date >= todayKey)
     .sort()[0];
 
   // 정한 날짜 그대로면 보내지 않습니다. 다른 기기에서 바꾼 날짜를 고르지도 않은 옛 날짜로 되돌리지 않게 합니다.
-  const canSubmit = start !== null && !isConfirmed && !isPending && !isOutdated;
+  const canSubmit =
+    start !== null && !isConfirmed && !isPast && !isPending && !isOutdated;
 
   function getStatusText() {
     if (start === null || end === null) {
@@ -97,6 +102,7 @@ export function TripDatePicker({
         : `모두가 갈 수 있는 ${duration}일이 없어요`;
     }
     const range = formatDateRange(start, end);
+    if (isPast) return `${range} · 지난 날짜예요. 다시 골라 주세요`;
     if (unavailableNicknames.length > 0) {
       return `${range} · ${unavailableNicknames.join(', ')}님은 못 가는 날이 있어요`;
     }
@@ -112,7 +118,10 @@ export function TripDatePicker({
   }
 
   function handleSubmit() {
-    if (!canSubmit) return;
+    // 서버는 지난 날짜도 저장합니다. 화면이 자정을 넘긴 순간 누를 수 있어 보내기 직전에 다시 확인합니다.
+    if (!canSubmit || start < getTodayKey()) return;
+    // 추천은 다시 받으면 바뀔 수 있습니다. 실패한 뒤 다시 눌러도 같은 날짜를 보내도록 고른 날짜로 고정합니다.
+    setPickedStart(start);
     mutate(
       { start_date: start, end_date: getEndDate(start, duration) },
       { onSuccess: onConfirmed },
@@ -156,7 +165,9 @@ export function TripDatePicker({
       <View style={styles.actions}>
         <AppText
           style={
-            unavailableNicknames.length > 0 ? styles.warning : styles.status
+            isPast || unavailableNicknames.length > 0
+              ? styles.warning
+              : styles.status
           }
         >
           {getStatusText()}
