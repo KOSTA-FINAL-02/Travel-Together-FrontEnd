@@ -45,6 +45,7 @@ import {
 import { getCategoryLabel } from '@/constants/category';
 import { MAX_PLACES_PER_DAY } from '@/constants/course';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
+import { useBookmarkRealtime } from '@/hooks/use-bookmark-realtime';
 import {
   type CourseRow,
   getCourseDays,
@@ -96,6 +97,7 @@ export default function CourseScreen() {
     isError: hasBookmarksError,
     refetch: refetchBookmarks,
   } = useBookmarks(Number(tripId));
+  useBookmarkRealtime(Number(tripId));
   const { mutate: toggleBookmark } = useToggleBookmark(Number(tripId));
   // 북마크 칩을 보는 동안 핀을 눌러 북마크를 푼 장소. 실수로 눌러도 다시 누를 수 있게
   // 줄을 남겨 두고, 다른 칩으로 옮겨 가면 비웁니다. (서버 목록에서는 빠지므로 장소를 들고 있습니다)

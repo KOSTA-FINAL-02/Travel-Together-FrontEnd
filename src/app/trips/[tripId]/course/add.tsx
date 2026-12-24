@@ -39,6 +39,7 @@ import {
   Shadow,
   Spacing,
 } from '@/constants/theme';
+import { useBookmarkRealtime } from '@/hooks/use-bookmark-realtime';
 import {
   alertSelectionLimit,
   getAddablePlaceCount,
@@ -101,6 +102,7 @@ export default function CourseAddScreen() {
     isLoading: isBookmarksLoading,
     isFetching: isFetchingBookmarks,
   } = useBookmarks(Number(tripId));
+  useBookmarkRealtime(Number(tripId));
   // 담긴 일차 배지와 담을 일차(course_id)는 코스 데이터에서 가져옵니다.
   const {
     data: courses,
