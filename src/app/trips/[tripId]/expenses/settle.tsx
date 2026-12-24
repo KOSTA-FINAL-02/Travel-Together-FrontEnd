@@ -168,8 +168,8 @@ export default function SettleScreen() {
               title="보낼 돈"
               direction="SEND"
               settlements={settlements}
-              // 정산받기 완료·재조회 중에는 보낼 내역의 카카오페이 버튼이 흐려지며 깜빡이지 않게 합니다.
-              isDisabled={isError}
+              // 최신 SEND 내역을 재조회하는 동안에는 송금 동작을 막습니다. (흐려짐은 KakaoPayButton 에서 분리)
+              isDisabled={isFetching || isError}
               isStale={isError}
               pendingMemberIds={EMPTY_MEMBER_IDS}
               onToggleDone={handleToggleDone}

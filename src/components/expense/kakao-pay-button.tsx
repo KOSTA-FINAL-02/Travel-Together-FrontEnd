@@ -37,6 +37,8 @@ export function KakaoPayButton({
     <KakaoButton
       title="카카오페이 송금하기"
       disabled={disabled}
+      // 재조회 중 동작은 막되 흐려지며 깜빡이지 않도록 시각적 비활성화를 분리합니다.
+      dimWhenDisabled={false}
       onPress={handlePress}
     />
   );

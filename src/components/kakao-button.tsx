@@ -11,11 +11,18 @@ const KAKAO_SYMBOL =
 type KakaoButtonProps = {
   title: string;
   disabled?: boolean;
+  /** false 이면 비활성화 시 동작만 막고 버튼을 흐리게 표시하지 않습니다. */
+  dimWhenDisabled?: boolean;
   onPress: () => void;
 };
 
 /** 카카오 서비스로 이어지는 버튼. 카카오 로그인 large 버튼과 같은 모양입니다. */
-export function KakaoButton({ title, disabled, onPress }: KakaoButtonProps) {
+export function KakaoButton({
+  title,
+  disabled,
+  dimWhenDisabled = true,
+  onPress,
+}: KakaoButtonProps) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -24,7 +31,12 @@ export function KakaoButton({ title, disabled, onPress }: KakaoButtonProps) {
       onPress={onPress}
     >
       {({ pressed }) => (
-        <View style={[styles.button, (pressed || disabled) && styles.dimmed]}>
+        <View
+          style={[
+            styles.button,
+            (pressed || (disabled && dimWhenDisabled)) && styles.dimmed,
+          ]}
+        >
           <Svg width={18} height={18} viewBox="117.5 16.5 13 13">
             <Path d={KAKAO_SYMBOL} fill={Colors.kakaoText} />
           </Svg>

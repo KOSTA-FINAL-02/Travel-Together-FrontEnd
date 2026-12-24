@@ -164,6 +164,14 @@ export default function ExpensesScreen() {
 
   return (
     <View style={styles.screen}>
+      {/* 저장 중에 시트를 닫았으면 스크롤 위치와 상관없이 실패 안내를 볼 수 있게 상단에 고정합니다. */}
+      {!isBudgetOpen && budgetError !== null && (
+        <View style={styles.budgetErrorBanner}>
+          <AppText accessibilityRole="alert" style={styles.noticeText}>
+            {budgetError}
+          </AppText>
+        </View>
+      )}
       <FlatList
         data={groups}
         keyExtractor={group => group.key}
@@ -200,14 +208,6 @@ export default function ExpensesScreen() {
                   variant="secondary"
                   onPress={refetchExpenses}
                 />
-              </View>
-            )}
-            {/* 저장 중에 시트를 닫았으면 실패를 시트에서 볼 수 없어 여기에 보여 줍니다. */}
-            {!isBudgetOpen && budgetError !== null && (
-              <View style={styles.notice}>
-                <AppText accessibilityRole="alert" style={styles.noticeText}>
-                  {budgetError}
-                </AppText>
               </View>
             )}
             <View style={styles.headerCard}>
@@ -304,6 +304,10 @@ const styles = StyleSheet.create({
   header: { gap: Spacing.sm, marginHorizontal: -Spacing.md },
   headerCard: { paddingHorizontal: Spacing.md },
   notice: { gap: Spacing.sm, paddingHorizontal: Spacing.md },
+  budgetErrorBanner: {
+    paddingHorizontal: Spacing.md,
+    paddingTop: Spacing.sm,
+  },
   noticeText: { fontSize: FontSize.body, color: Colors.errorText },
   content: {
     gap: Spacing.lg,
