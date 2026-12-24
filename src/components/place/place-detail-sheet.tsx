@@ -93,13 +93,13 @@ class PanelTracker {
   isPulling = false;
   private height = 0;
   private startHeight = 0;
-  private onSettle: (target: 'full' | 'half' | 'close') => void = () => {};
+  private onSettle: (target: 'full' | 'half') => void = () => {};
 
   update(
     halfHeight: number,
     fullHeight: number,
     isFull: boolean,
-    onSettle: (target: 'full' | 'half' | 'close') => void,
+    onSettle: (target: 'full' | 'half') => void,
   ) {
     this.halfHeight = halfHeight;
     this.fullHeight = fullHeight;
@@ -124,19 +124,22 @@ class PanelTracker {
     this.startDrag();
   }
 
+  /** 처음 높이보다 아래로는 내려가지 않습니다. 닫기는 뒤로 버튼으로만 합니다. */
   clamp(dy: number) {
-    return Math.min(Math.max(this.startHeight - dy, 0), this.fullHeight);
+    return Math.min(
+      Math.max(this.startHeight - dy, this.halfHeight),
+      this.fullHeight,
+    );
   }
 
-  /** 놓은 속도가 빠르면 그 방향의 다음 단계로, 아니면 가까운 단계로 갑니다. */
+  /** 놓은 속도가 빠르면 그 방향으로, 아니면 가까운 쪽으로 갑니다. */
   finishDrag(velocityY: number) {
-    const closeHeight = (this.halfHeight * 2) / 3;
     const middle = (this.halfHeight + this.fullHeight) / 2;
-    if (velocityY < -FLING_VELOCITY) this.onSettle('full');
-    else if (velocityY > FLING_VELOCITY) {
-      this.onSettle(this.isFull ? 'half' : 'close');
-    } else if (this.height > middle) this.onSettle('full');
-    else this.onSettle(this.height < closeHeight ? 'close' : 'half');
+    const isFullNext =
+      Math.abs(velocityY) > FLING_VELOCITY
+        ? velocityY < 0
+        : this.height > middle;
+    this.onSettle(isFullNext ? 'full' : 'half');
   }
 }
 
@@ -189,10 +192,6 @@ function DetailPanel({
 
   useEffect(() => {
     tracker.update(halfHeight, fullHeight, isFull, target => {
-      if (target === 'close') {
-        close();
-        return;
-      }
       // 상태가 그대로여도 제자리로 돌아가도록 직접 움직입니다.
       moveTo(target === 'full' ? fullHeight : halfHeight);
       setIsFull(target === 'full');
@@ -278,7 +277,7 @@ function DetailPanel({
         },
       ]}
     >
-      {/* 반만 올라와 있으면 어디를 끌어도 시트가 움직이고, 끝까지 올라오면 손잡이 줄과 본문 맨 위에서 내립니다. */}
+      {/* 반만 올라와 있으면 어디를 끌어도 시트가 움직이고, 끝까지 올라오면 손잡이 줄과 본문 맨 위에서 반 높이로 내립니다. */}
       <View style={styles.body} {...(!isFull && panResponder.panHandlers)}>
         <View {...(isFull && panResponder.panHandlers)}>
           <View style={styles.handleArea}>
