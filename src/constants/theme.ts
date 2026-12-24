@@ -98,5 +98,24 @@ export const FontSize = {
 } as const;
 
 export const Shadow = {
-  card: '0px 2px 2px rgba(0, 0, 0, 0.1)',
+  card: '0px 1px 4px rgba(0, 0, 0, 0.08)',
+} as const;
+
+/**
+ * 움직임의 시간(ms)과 곡선. 모든 애니메이션이 이 값을 씁니다.
+ * 곡선은 cubic-bezier 값이라 cubicBezier(...)와 Easing.bezier(...)에 그대로 넘깁니다.
+ */
+export const Motion = {
+  /** 누름 */
+  press: 120,
+  /** 칩 색, 작은 목록 */
+  fast: 150,
+  /** 탭 밑줄, 내용이 나타날 때, 창이 닫힐 때 */
+  base: 200,
+  /** 하단 창이 올라올 때 */
+  sheet: 300,
+  /** 로딩 자리가 한 번 밝아지거나 어두워지는 시간 */
+  pulse: 800,
+  /** 처음에 빠르고 끝에서 부드럽게 멈춥니다. */
+  easeOut: [0.23, 1, 0.32, 1],
 } as const;

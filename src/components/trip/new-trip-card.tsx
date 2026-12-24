@@ -1,7 +1,8 @@
 import { MapPinned } from 'lucide-react-native';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
+import { PressableScale } from '@/components/pressable-scale';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 import { useLoginGuard } from '@/hooks/use-login-guard';
 
@@ -9,22 +10,19 @@ export function NewTripCard() {
   const pushWithLogin = useLoginGuard();
 
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="link"
       onPress={() => pushWithLogin('/trips/new')}
+      style={styles.card}
     >
-      {({ pressed }) => (
-        <View style={[styles.card, pressed && styles.pressed]}>
-          <View style={styles.heading}>
-            <MapPinned size={24} color={Colors.brand} />
-            <AppText style={styles.title}>새 여행 시작하기</AppText>
-          </View>
-          <AppText style={styles.description}>
-            이름, 인원, 일정만 고르면 돼요
-          </AppText>
-        </View>
-      )}
-    </Pressable>
+      <View style={styles.heading}>
+        <MapPinned size={24} color={Colors.brand} />
+        <AppText style={styles.title}>새 여행 시작하기</AppText>
+      </View>
+      <AppText style={styles.description}>
+        이름, 인원, 일정만 고르면 돼요
+      </AppText>
+    </PressableScale>
   );
 }
 
@@ -37,7 +35,6 @@ const styles = StyleSheet.create({
     borderColor: Colors.borderLight,
     backgroundColor: Colors.surface,
   },
-  pressed: { opacity: 0.6 },
   heading: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   title: { fontSize: FontSize.title, fontWeight: '700', color: Colors.text },
   description: {

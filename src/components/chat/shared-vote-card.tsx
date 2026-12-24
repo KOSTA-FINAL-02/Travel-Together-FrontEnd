@@ -1,8 +1,9 @@
 import { Link } from 'expo-router';
 import { Vote } from 'lucide-react-native';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
+import { PressableScale } from '@/components/pressable-scale';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 
 type SharedVoteCardProps = {
@@ -34,13 +35,9 @@ export function SharedVoteCard({
           href={{ pathname: '/trips/[tripId]/votes', params: { tripId } }}
           asChild
         >
-          <Pressable accessibilityRole="link">
-            {({ pressed }) => (
-              <View style={[styles.button, pressed && styles.pressed]}>
-                <AppText style={styles.buttonText}>투표</AppText>
-              </View>
-            )}
-          </Pressable>
+          <PressableScale accessibilityRole="link" style={styles.button}>
+            <AppText style={styles.buttonText}>투표</AppText>
+          </PressableScale>
         </Link>
       </View>
     </View>
@@ -94,5 +91,4 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: Colors.blue,
   },
-  pressed: { opacity: 0.6 },
 });

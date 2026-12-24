@@ -1,7 +1,8 @@
 import { Send } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { StyleSheet, TextInput, View } from 'react-native';
 
+import { PressableScale } from '@/components/pressable-scale';
 import {
   Colors,
   FontFamily,
@@ -44,19 +45,17 @@ export function QuestionInput({ onSubmit, isDisabled }: QuestionInputProps) {
         onSubmitEditing={handleSubmit}
         style={styles.input}
       />
-      <Pressable
+      <PressableScale
         accessibilityRole="button"
         accessibilityLabel="보내기"
         accessibilityState={{ disabled: !canSubmit }}
         disabled={!canSubmit}
         onPress={handleSubmit}
+        feedback="fade"
+        style={styles.send}
       >
-        {({ pressed }) => (
-          <View style={[styles.send, pressed && styles.pressed]}>
-            <Send size={16} color={Colors.surface} />
-          </View>
-        )}
-      </Pressable>
+        <Send size={16} color={Colors.surface} />
+      </PressableScale>
     </View>
   );
 }
@@ -83,5 +82,4 @@ const styles = StyleSheet.create({
     borderRadius: Radius.pill,
     backgroundColor: Colors.main,
   },
-  pressed: { opacity: 0.6 },
 });

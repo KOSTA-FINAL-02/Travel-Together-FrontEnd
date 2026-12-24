@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, View, type PressableProps } from 'react-native';
+import { StyleSheet, type PressableProps } from 'react-native';
 
 import { AppText } from '@/components/app-text';
+import { PressableScale } from '@/components/pressable-scale';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 
 type ButtonProps = Omit<PressableProps, 'children' | 'style'> & {
@@ -27,30 +28,29 @@ export function Button({
 }: ButtonProps) {
   // Link asChild 는 함수형 style 을 전달하지 못하므로, 스타일은 안쪽 View 에 적용합니다.
   return (
-    <Pressable accessibilityRole="button" disabled={disabled} {...props}>
-      {({ pressed }) => (
-        <View
-          style={[
-            styles.base,
-            styles[variant],
-            size === 'lg' && styles.large,
-            size === 'sm' && styles.small,
-            (pressed || disabled) && styles.dimmed,
-          ]}
-        >
-          {icon}
-          <AppText
-            style={[
-              styles.label,
-              size === 'lg' && styles.largeLabel,
-              (variant === 'primary' || variant === 'navy') && styles.onPrimary,
-            ]}
-          >
-            {title}
-          </AppText>
-        </View>
-      )}
-    </Pressable>
+    <PressableScale
+      accessibilityRole="button"
+      disabled={disabled}
+      {...props}
+      style={[
+        styles.base,
+        styles[variant],
+        size === 'lg' && styles.large,
+        size === 'sm' && styles.small,
+        disabled && styles.dimmed,
+      ]}
+    >
+      {icon}
+      <AppText
+        style={[
+          styles.label,
+          size === 'lg' && styles.largeLabel,
+          (variant === 'primary' || variant === 'navy') && styles.onPrimary,
+        ]}
+      >
+        {title}
+      </AppText>
+    </PressableScale>
   );
 }
 

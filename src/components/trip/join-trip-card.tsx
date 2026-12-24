@@ -1,7 +1,8 @@
 import { KeyRound } from 'lucide-react-native';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet } from 'react-native';
 
 import { AppText } from '@/components/app-text';
+import { PressableScale } from '@/components/pressable-scale';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 
 type JoinTripCardProps = {
@@ -14,14 +15,14 @@ type JoinTripCardProps = {
  */
 export function JoinTripCard({ onPress }: JoinTripCardProps) {
   return (
-    <Pressable accessibilityRole="button" onPress={onPress}>
-      {({ pressed }) => (
-        <View style={[styles.card, pressed && styles.pressed]}>
-          <KeyRound size={20} color={Colors.brand} />
-          <AppText style={styles.title}>코드로 여행 참여하기</AppText>
-        </View>
-      )}
-    </Pressable>
+    <PressableScale
+      accessibilityRole="button"
+      onPress={onPress}
+      style={styles.card}
+    >
+      <KeyRound size={20} color={Colors.brand} />
+      <AppText style={styles.title}>코드로 여행 참여하기</AppText>
+    </PressableScale>
   );
 }
 
@@ -37,6 +38,5 @@ const styles = StyleSheet.create({
     borderColor: Colors.borderLight,
     backgroundColor: Colors.surface,
   },
-  pressed: { opacity: 0.6 },
   title: { fontSize: FontSize.body, fontWeight: '600', color: Colors.text },
 });

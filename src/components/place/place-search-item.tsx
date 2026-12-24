@@ -1,7 +1,8 @@
 import { MapPin } from 'lucide-react-native';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
+import { PressableScale } from '@/components/pressable-scale';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 
 type PlaceSearchItemProps = {
@@ -27,40 +28,34 @@ export function PlaceSearchItem({
 }: PlaceSearchItemProps) {
   return (
     <View style={[styles.row, isHighlighted && styles.highlighted]}>
-      <Pressable
+      <PressableScale
         accessibilityRole="link"
         accessibilityLabel={`${name} 상세 보기`}
-        style={styles.info}
+        containerStyle={styles.info}
         onPress={onPress}
+        feedback="fade"
+        style={styles.texts}
       >
-        {({ pressed }) => (
-          <View style={[styles.texts, pressed && styles.pressed]}>
-            <View style={styles.titleRow}>
-              <AppText style={styles.name} numberOfLines={1}>
-                {name}
-              </AppText>
-              {detail !== null && (
-                <AppText style={styles.sub}>{detail}</AppText>
-              )}
-            </View>
-            <AppText style={styles.sub} numberOfLines={1}>
-              {address}
-            </AppText>
-          </View>
-        )}
-      </Pressable>
-      <Pressable
+        <View style={styles.titleRow}>
+          <AppText style={styles.name} numberOfLines={1}>
+            {name}
+          </AppText>
+          {detail !== null && <AppText style={styles.sub}>{detail}</AppText>}
+        </View>
+        <AppText style={styles.sub} numberOfLines={1}>
+          {address}
+        </AppText>
+      </PressableScale>
+      <PressableScale
         accessibilityRole="button"
         accessibilityLabel={`${name} 지도에서 보기`}
         accessibilityState={{ selected: isHighlighted }}
         onPress={onPressMap}
+        feedback="fade"
+        style={styles.mapButton}
       >
-        {({ pressed }) => (
-          <View style={[styles.mapButton, pressed && styles.pressed]}>
-            <MapPin size={FontSize.title} color={Colors.blue} />
-          </View>
-        )}
-      </Pressable>
+        <MapPin size={FontSize.title} color={Colors.blue} />
+      </PressableScale>
     </View>
   );
 }
@@ -84,7 +79,6 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.lightBlue,
   },
   highlighted: { backgroundColor: Colors.lightBlue },
-  pressed: { opacity: 0.6 },
   titleRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',

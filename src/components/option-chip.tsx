@@ -1,7 +1,8 @@
 import type { LucideIcon } from 'lucide-react-native';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet } from 'react-native';
 
 import { AppText } from '@/components/app-text';
+import { PressableScale } from '@/components/pressable-scale';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 
 type OptionChipProps = {
@@ -23,39 +24,33 @@ export function OptionChip({
   onPress,
 }: OptionChipProps) {
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="button"
       accessibilityState={{ selected: isSelected, disabled: isDisabled }}
       disabled={isDisabled}
       onPress={onPress}
+      style={[
+        styles.chip,
+        isSelected && styles.selectedChip,
+        isDisabled && styles.disabledChip,
+      ]}
     >
-      {({ pressed }) => (
-        <View
-          style={[
-            styles.chip,
-            isSelected && styles.selectedChip,
-            isDisabled && styles.disabledChip,
-            pressed && styles.pressed,
-          ]}
-        >
-          {Icon !== undefined && (
-            <Icon
-              size={FontSize.body}
-              color={isSelected ? Colors.blue : Colors.textSecondary}
-            />
-          )}
-          <AppText
-            style={[
-              styles.label,
-              isSelected && styles.selectedLabel,
-              isDisabled && styles.disabledLabel,
-            ]}
-          >
-            {label}
-          </AppText>
-        </View>
+      {Icon !== undefined && (
+        <Icon
+          size={FontSize.body}
+          color={isSelected ? Colors.blue : Colors.textSecondary}
+        />
       )}
-    </Pressable>
+      <AppText
+        style={[
+          styles.label,
+          isSelected && styles.selectedLabel,
+          isDisabled && styles.disabledLabel,
+        ]}
+      >
+        {label}
+      </AppText>
+    </PressableScale>
   );
 }
 
@@ -76,7 +71,6 @@ const styles = StyleSheet.create({
     borderColor: Colors.blue,
     backgroundColor: Colors.lightBlue,
   },
-  pressed: { opacity: 0.6 },
   label: { fontSize: FontSize.body, color: Colors.text },
   selectedLabel: { fontWeight: '700', color: Colors.blue },
   disabledChip: { borderColor: Colors.border },

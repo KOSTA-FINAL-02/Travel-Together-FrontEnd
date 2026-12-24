@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
+import { PressableScale } from '@/components/pressable-scale';
 import { Colors, FontSize, Radius, Shadow, Spacing } from '@/constants/theme';
 import { useLoginGuard } from '@/hooks/use-login-guard';
 import {
@@ -69,21 +70,18 @@ export function NoticeSection() {
 
       {isExpanded &&
         notices.map(notice => (
-          <Pressable
+          <PressableScale
             key={notice.notification_id}
             accessibilityRole="link"
             onPress={() => handlePress(notice)}
+            style={styles.card}
           >
-            {({ pressed }) => (
-              <View style={[styles.card, pressed && styles.pressed]}>
-                <AppText style={styles.message}>
-                  <AppText style={styles.strong}>{notice.trip_name}</AppText>
-                  {'\n'}
-                  {notice.content}
-                </AppText>
-              </View>
-            )}
-          </Pressable>
+            <AppText style={styles.message}>
+              <AppText style={styles.strong}>{notice.trip_name}</AppText>
+              {'\n'}
+              {notice.content}
+            </AppText>
+          </PressableScale>
         ))}
     </View>
   );
@@ -115,7 +113,6 @@ const styles = StyleSheet.create({
     color: Colors.errorText,
     textAlign: 'center',
   },
-  pressed: { opacity: 0.6 },
   message: {
     fontSize: FontSize.title,
     lineHeight: 21,

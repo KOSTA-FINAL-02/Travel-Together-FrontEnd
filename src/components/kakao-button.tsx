@@ -1,7 +1,8 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { AppText } from '@/components/app-text';
+import { PressableScale } from '@/components/pressable-scale';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 
 // 카카오 로그인 버튼 공식 SVG(kakao_login_kr_large)의 말풍선 심볼입니다. 모양을 바꾸지 않습니다.
@@ -24,26 +25,18 @@ export function KakaoButton({
   onPress,
 }: KakaoButtonProps) {
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="button"
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
+      style={[styles.button, disabled && dimWhenDisabled && styles.dimmed]}
     >
-      {({ pressed }) => (
-        <View
-          style={[
-            styles.button,
-            (pressed || (disabled && dimWhenDisabled)) && styles.dimmed,
-          ]}
-        >
-          <Svg width={18} height={18} viewBox="117.5 16.5 13 13">
-            <Path d={KAKAO_SYMBOL} fill={Colors.kakaoText} />
-          </Svg>
-          <AppText style={styles.label}>{title}</AppText>
-        </View>
-      )}
-    </Pressable>
+      <Svg width={18} height={18} viewBox="117.5 16.5 13 13">
+        <Path d={KAKAO_SYMBOL} fill={Colors.kakaoText} />
+      </Svg>
+      <AppText style={styles.label}>{title}</AppText>
+    </PressableScale>
   );
 }
 

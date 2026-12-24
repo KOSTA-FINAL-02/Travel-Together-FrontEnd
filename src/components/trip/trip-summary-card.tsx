@@ -1,8 +1,9 @@
 import { Image } from 'expo-image';
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
+import { PressableScale } from '@/components/pressable-scale';
 import { Colors, FontSize, Radius, Shadow, Spacing } from '@/constants/theme';
 
 const ROUTE_ARROW = require('@/assets/images/home/trip-route-arrow.svg');
@@ -57,15 +58,14 @@ export function TripSummaryCard({
   return (
     <View style={styles.container}>
       {onPressSummary ? (
-        <Pressable
+        <PressableScale
           accessibilityRole="link"
           accessibilityLabel={`${tripName} 여행으로 이동`}
           onPress={onPressSummary}
+          feedback="fade"
         >
-          {({ pressed }) => (
-            <View style={pressed && styles.pressed}>{summary}</View>
-          )}
-        </Pressable>
+          {summary}
+        </PressableScale>
       ) : (
         summary
       )}
@@ -76,7 +76,6 @@ export function TripSummaryCard({
 
 const styles = StyleSheet.create({
   container: { gap: Spacing.xs },
-  pressed: { opacity: 0.6 },
   summary: {
     padding: Spacing.md,
     gap: Spacing.md,

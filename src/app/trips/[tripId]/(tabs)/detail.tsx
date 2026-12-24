@@ -10,7 +10,6 @@ import { useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
-  Pressable,
   ScrollView,
   StyleSheet,
   View,
@@ -23,6 +22,7 @@ import { getTripSchedule } from '@/components/trip/trip-schedule';
 import { InviteTripSheet } from '@/components/trip/invite-trip-sheet';
 import { MemberAvatar } from '@/components/member-avatar';
 import { TripSummaryCard } from '@/components/trip/trip-summary-card';
+import { PressableScale } from '@/components/pressable-scale';
 import { Colors, FontSize, Radius, Shadow, Spacing } from '@/constants/theme';
 import { ErrorCode } from '@/api/error-code';
 import { ApiError } from '@/api/client';
@@ -175,61 +175,50 @@ export default function TripDetailScreen() {
               </AppText>
               {/* 방장은 다른 구성원을 내보낼 수 있습니다. 방장 자신에게는 버튼이 없습니다. */}
               {isHost && member.member_id !== memberId ? (
-                <Pressable
+                <PressableScale
                   accessibilityRole="button"
                   accessibilityLabel={`${member.nickname} 내보내기`}
                   disabled={isKicking}
                   onPress={() =>
                     handlePressKick(member.member_id, member.nickname)
                   }
+                  feedback="fade"
+                  style={[styles.kick, isKicking && styles.pressed]}
                 >
-                  {({ pressed }) => (
-                    <View
-                      style={[
-                        styles.kick,
-                        (pressed || isKicking) && styles.pressed,
-                      ]}
-                    >
-                      <UserMinus size={16} color={Colors.danger} />
-                      <AppText style={styles.kickLabel}>내보내기</AppText>
-                    </View>
-                  )}
-                </Pressable>
+                  <UserMinus size={16} color={Colors.danger} />
+                  <AppText style={styles.kickLabel}>내보내기</AppText>
+                </PressableScale>
               ) : null}
             </View>
           ))}
         </View>
         {/* 여행 이름은 방장만 고칠 수 있습니다. */}
         {isHost ? (
-          <Pressable
+          <PressableScale
             accessibilityRole="button"
             onPress={() => setIsRenaming(true)}
+            feedback="fade"
+            style={styles.edit}
           >
-            {({ pressed }) => (
-              <View style={[styles.edit, pressed && styles.pressed]}>
-                <View style={styles.inviteIcon}>
-                  <Pencil size={16} color={Colors.main} />
-                </View>
-                <AppText style={styles.label}>여행 이름 수정</AppText>
-              </View>
-            )}
-          </Pressable>
+            <View style={styles.inviteIcon}>
+              <Pencil size={16} color={Colors.main} />
+            </View>
+            <AppText style={styles.label}>여행 이름 수정</AppText>
+          </PressableScale>
         ) : null}
         {/* 초대 코드는 방장에게만 내려오므로 방장만 초대할 수 있습니다. */}
         {inviteCode ? (
-          <Pressable
+          <PressableScale
             accessibilityRole="button"
             onPress={() => setIsInviting(true)}
+            feedback="fade"
+            style={styles.invite}
           >
-            {({ pressed }) => (
-              <View style={[styles.invite, pressed && styles.pressed]}>
-                <View style={styles.inviteIcon}>
-                  <Plus size={16} color={Colors.main} />
-                </View>
-                <AppText style={styles.label}>초대하기</AppText>
-              </View>
-            )}
-          </Pressable>
+            <View style={styles.inviteIcon}>
+              <Plus size={16} color={Colors.main} />
+            </View>
+            <AppText style={styles.label}>초대하기</AppText>
+          </PressableScale>
         ) : null}
       </TripSummaryCard>
 
@@ -237,14 +226,10 @@ export default function TripDetailScreen() {
         {MENUS.map(({ label, Icon, pathname }) => (
           <View key={label} style={styles.menu}>
             <Link href={{ pathname, params: { tripId } }} asChild>
-              <Pressable accessibilityRole="link">
-                {({ pressed }) => (
-                  <View style={[styles.tile, pressed && styles.pressed]}>
-                    <Icon size={20} color={Colors.text} />
-                    <AppText style={styles.label}>{label}</AppText>
-                  </View>
-                )}
-              </Pressable>
+              <PressableScale accessibilityRole="link" style={styles.tile}>
+                <Icon size={20} color={Colors.text} />
+                <AppText style={styles.label}>{label}</AppText>
+              </PressableScale>
             </Link>
           </View>
         ))}

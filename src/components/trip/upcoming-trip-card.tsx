@@ -1,8 +1,9 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { MemberAvatar } from '@/components/member-avatar';
 import { TripSummaryCard } from '@/components/trip/trip-summary-card';
+import { PressableScale } from '@/components/pressable-scale';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 import { useLoginGuard } from '@/hooks/use-login-guard';
 import type { TripMemberSummary } from '@/types/trip';
@@ -29,7 +30,7 @@ export function UpcomingTripCard({
 
   // 카드 어디를 눌러도 해당 여행으로 갑니다.
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="link"
       onPress={() =>
         pushWithLogin({
@@ -38,39 +39,34 @@ export function UpcomingTripCard({
         })
       }
     >
-      {({ pressed }) => (
-        <View style={pressed && styles.pressed}>
-          <TripSummaryCard {...summary}>
-            <View style={styles.footer}>
+      <TripSummaryCard {...summary}>
+        <View style={styles.footer}>
+          <View
+            style={styles.members}
+            accessible
+            accessibilityLabel={`참여 인원 ${members.length}명`}
+          >
+            {members.map((member, index) => (
               <View
-                style={styles.members}
-                accessible
-                accessibilityLabel={`참여 인원 ${members.length}명`}
+                key={member.member_id}
+                style={index > 0 && styles.overlapped}
               >
-                {members.map((member, index) => (
-                  <View
-                    key={member.member_id}
-                    style={index > 0 && styles.overlapped}
-                  >
-                    <MemberAvatar
-                      memberId={member.member_id}
-                      nickname={member.nickname}
-                      size={35}
-                    />
-                  </View>
-                ))}
+                <MemberAvatar
+                  memberId={member.member_id}
+                  nickname={member.nickname}
+                  size={35}
+                />
               </View>
-              <AppText style={styles.link}>코스 보기</AppText>
-            </View>
-          </TripSummaryCard>
+            ))}
+          </View>
+          <AppText style={styles.link}>코스 보기</AppText>
         </View>
-      )}
-    </Pressable>
+      </TripSummaryCard>
+    </PressableScale>
   );
 }
 
 const styles = StyleSheet.create({
-  pressed: { opacity: 0.6 },
   footer: {
     flexDirection: 'row',
     alignItems: 'center',
