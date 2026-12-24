@@ -6,6 +6,7 @@ import { AppText } from '@/components/app-text';
 import { MemberDot } from '@/components/trip/member-dot';
 import { parseDate, toDateKey } from '@/components/trip/trip-date-candidates';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
+import { useTodayKey } from '@/hooks/use-today-key';
 import type { GetAvailableDatesResponse } from '@/types/trip';
 
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -48,22 +49,22 @@ export function AvailabilityCalendar({
   onPressDate,
   isDisabled = false,
 }: AvailabilityCalendarProps) {
-  const [today] = useState(() => new Date());
-  /** 직접 넘겨 보고 있는 달(이번 달에서 몇 달 뒤). 넘기지 않았으면 null */
-  const [movedOffset, setMovedOffset] = useState<number | null>(null);
+  const todayKey = useTodayKey();
+  const today = parseDate(todayKey);
+  /** 직접 넘겨 보고 있는 달의 1일(YYYY-MM-DD). 넘기지 않았으면 null */
+  const [movedMonth, setMovedMonth] = useState<string | null>(null);
 
   const year = today.getFullYear();
-  const shownKey = range?.start ?? initialDate;
+  const shownKey = movedMonth ?? range?.start ?? initialDate;
   const shownDate = shownKey === undefined ? today : parseDate(shownKey);
   const shownOffset =
     (shownDate.getFullYear() - year) * 12 +
     shownDate.getMonth() -
     today.getMonth();
-  const monthOffset = movedOffset ?? Math.max(shownOffset, 0);
+  const monthOffset = Math.max(shownOffset, 0);
   const month = today.getMonth() + monthOffset;
   const firstDay = new Date(year, month, 1);
   const dayCount = new Date(year, month + 1, 0).getDate();
-  const todayKey = toDateKey(today);
   const isFirstMonth = monthOffset === 0;
 
   return (
@@ -75,7 +76,7 @@ export function AvailabilityCalendar({
           accessibilityState={{ disabled: isFirstMonth }}
           disabled={isFirstMonth}
           hitSlop={Spacing.md}
-          onPress={() => setMovedOffset(monthOffset - 1)}
+          onPress={() => setMovedMonth(toDateKey(new Date(year, month - 1, 1)))}
         >
           <ChevronLeft
             size={20}
@@ -89,7 +90,7 @@ export function AvailabilityCalendar({
           accessibilityRole="button"
           accessibilityLabel="다음 달"
           hitSlop={Spacing.md}
-          onPress={() => setMovedOffset(monthOffset + 1)}
+          onPress={() => setMovedMonth(toDateKey(new Date(year, month + 1, 1)))}
         >
           <ChevronRight size={20} color={Colors.text} />
         </Pressable>
