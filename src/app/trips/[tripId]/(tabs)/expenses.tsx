@@ -77,6 +77,7 @@ export default function ExpensesScreen() {
   const refetchExpenses = () => {
     expensesQuery.refetch();
     summaryQuery.refetch();
+    if (coursesQuery.isError) coursesQuery.refetch();
   };
 
   if (!Number.isInteger(id) || id <= 0) return <InvalidTripNotice />;
@@ -215,6 +216,8 @@ export default function ExpensesScreen() {
                       title="수정"
                       variant="outline"
                       size="lg"
+                      // 저장 중에 닫고 다시 열면 앞선 저장의 결과가 새 시트를 닫으므로 끝날 때까지 막습니다.
+                      disabled={updateBudget.isPending}
                       onPress={() => {
                         // 저장 중에 닫은 뒤 실패했으면 이전 에러가 남아 있을 수 있습니다.
                         setBudgetError(null);

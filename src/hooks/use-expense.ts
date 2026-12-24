@@ -86,10 +86,9 @@ export function useRefreshExpenseOnFocus(tripId: number) {
 
   useFocusEffect(
     useCallback(() => {
+      if (!Number.isInteger(tripId) || tripId <= 0) return;
       void invalidateExpense(queryClient, tripId);
-      if (Number.isInteger(tripId) && tripId > 0) {
-        void refreshCourses(queryClient, tripId);
-      }
+      void refreshCourses(queryClient, tripId);
     }, [queryClient, tripId]),
   );
 }

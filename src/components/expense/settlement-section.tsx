@@ -61,8 +61,10 @@ export function SettlementSection({
 }
 
 const styles = StyleSheet.create({
+  // 아래 여백은 마지막 줄의 여백이 대신합니다.
   card: {
     padding: Spacing.md,
+    paddingBottom: 0,
     borderRadius: Radius.card,
     backgroundColor: Colors.surface,
     boxShadow: Shadow.card,

@@ -6,14 +6,15 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { formatWon } from '@/components/expense/format-won';
+import { isAccountMissing } from '@/components/expense/is-account-missing';
 import { sumItems } from '@/components/expense/sum-items';
 import { MemberAvatar } from '@/components/member-avatar';
 import { BANKS } from '@/constants/bank';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 import type { Settlement } from '@/types/expense';
 
-/** 복사 안내를 보여 주는 시간 */
-const COPY_MESSAGE_MS = 2000;
+/** 복사·되돌리기 안내를 보여 주는 시간 */
+const NOTICE_MS = 3000;
 
 type SettlementItemProps = {
   settlement: Settlement;
@@ -35,19 +36,18 @@ export function SettlementItem({
   const { nickname } = settlement;
   const { member_name: name, bank_code: bankCode } = settlement;
   const accountNum = settlement.account_num;
-  const [copyMessage, setCopyMessage] = useState<string | null>(null);
-  const [isUndoNoticeVisible, setIsUndoNoticeVisible] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const { openAmount, totalAmount } = sumItems(settlement, direction);
   const isSend = direction === 'SEND';
   const isDone = openAmount === 0;
 
-  // 다시 복사했을 때도 안내가 새로 보이도록 잠시 뒤에 지웁니다.
+  // 다시 눌렀을 때도 안내가 새로 보이도록 잠시 뒤에 지웁니다.
   useEffect(() => {
-    if (copyMessage === null) return;
-    const timer = setTimeout(() => setCopyMessage(null), COPY_MESSAGE_MS);
+    if (notice === null) return;
+    const timer = setTimeout(() => setNotice(null), NOTICE_MS);
     return () => clearTimeout(timer);
-  }, [copyMessage]);
+  }, [notice]);
 
   const handleCopy = async (text: string) => {
     // 웹에서는 실패해도 예외 없이 false 를 돌려줄 수 있습니다.
@@ -59,7 +59,7 @@ export function SettlementItem({
     } catch {
       isSuccess = false;
     }
-    setCopyMessage(
+    setNotice(
       isSuccess ? '계좌번호를 복사했어요.' : '계좌번호를 복사하지 못했어요.',
     );
   };
@@ -100,17 +100,22 @@ export function SettlementItem({
             onPress={() => {
               // 서버는 내가 받을 내역만 되돌립니다. 보낸 쪽에서 요청하면
               // 같은 상대에게서 받은 내역이 대신 풀리므로 보내지 않고 안내합니다.
-              if (isSend) setIsUndoNoticeVisible(true);
-              else onToggleDone(false);
+              if (isSend) {
+                setNotice(
+                  `돈을 받은 사람만 되돌릴 수 있어요. ${nickname}님에게 요청해 주세요.`,
+                );
+              } else {
+                onToggleDone(false);
+              }
             }}
           >
             <AppText style={styles.undo}>되돌리기</AppText>
           </Pressable>
         </View>
       )}
-      {isDone && isSend && isUndoNoticeVisible && (
+      {isDone && notice !== null && (
         <AppText accessibilityRole="alert" style={styles.sub}>
-          돈을 받은 사람만 되돌릴 수 있어요. {nickname}님에게 요청해 주세요.
+          {notice}
         </AppText>
       )}
       {!isDone && !isSend && (
@@ -135,7 +140,7 @@ export function SettlementItem({
             <AppText style={styles.sub}>
               최신 내역을 불러온 뒤 계좌를 볼 수 있어요.
             </AppText>
-          ) : !bankCode?.trim() || !accountNum?.trim() ? (
+          ) : isAccountMissing(settlement) || accountNum === null ? (
             <AppText style={styles.sub}>
               상대가 아직 계좌를 등록하지 않았어요.
             </AppText>
@@ -158,9 +163,9 @@ export function SettlementItem({
                   onPress={() => handleCopy(accountNum)}
                 />
               </View>
-              {copyMessage !== null && (
+              {notice !== null && (
                 <AppText accessibilityRole="alert" style={styles.sub}>
-                  {copyMessage}
+                  {notice}
                 </AppText>
               )}
             </View>

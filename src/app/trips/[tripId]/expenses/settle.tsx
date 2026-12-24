@@ -36,10 +36,13 @@ export default function SettleScreen() {
   const needsAccount = member !== undefined && isAccountMissing(member);
 
   // 정산하기 페이지에 들어올 때마다 숫자와 막대 그래프 모션을 다시 재생합니다.
+  // 계좌 등록 화면에서 돌아올 때는 이 화면이 새로 열리지 않으므로 내역도 다시 받습니다.
   useFocusEffect(
     useCallback(() => {
       setFocusCount(count => count + 1);
-    }, []),
+      // 처음 열 때 이미 보낸 요청이 있으면 그 요청을 그대로 씁니다.
+      if (Number.isInteger(id) && id > 0) refetch({ cancelRefetch: false });
+    }, [id, refetch]),
   );
 
   /** 아직 완료하지 않은 금액의 합. 받을 돈과 보낼 돈을 상계하지 않습니다. */

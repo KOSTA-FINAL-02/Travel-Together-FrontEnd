@@ -45,6 +45,19 @@ type PlaceMode = 'PLACE' | 'FREE';
 export default function NewExpenseScreen() {
   const { tripId } = useLocalSearchParams<{ tripId: string }>();
   const id = Number(tripId);
+
+  if (!Number.isInteger(id) || id <= 0) return <InvalidTripNotice />;
+
+  return <NewExpenseForm tripId={tripId} />;
+}
+
+type NewExpenseFormProps = {
+  tripId: string;
+};
+
+/** 주소의 여행 id 를 확인한 뒤에만 일정·구성원을 불러오고 폼을 보여 줍니다. */
+function NewExpenseForm({ tripId }: NewExpenseFormProps) {
+  const id = Number(tripId);
   // 바뀐 일차 날짜로 등록할 수 있게, 화면에 들어올 때 일정도 다시 받습니다.
   const coursesQuery = useCourses(id, { refetchOnMount: 'always' });
   // 나간 사람을 분담자로 보내지 않게, 화면에 들어올 때 구성원을 다시 받습니다.
@@ -80,8 +93,6 @@ export default function NewExpenseScreen() {
     requestKey: string | null;
     message: string;
   } | null>(null);
-
-  if (!Number.isInteger(id) || id <= 0) return <InvalidTripNotice />;
 
   // 나갔거나 강퇴됨(40300), 삭제됨(40403)은 다시 시도해도 같으므로 접근 거절 안내를 보여 줍니다.
   // 지출 등록의 40300 은 구성원이 아니라는 뜻뿐이라 등록 응답도 함께 봅니다.
@@ -217,8 +228,9 @@ export default function NewExpenseScreen() {
     date !== null &&
     checkedMembers.length > 0 &&
     isSharesMatched &&
-    // 구성원을 다시 받는 동안 옛 목록으로 등록하지 않게 합니다.
+    // 구성원을 다시 받는 중이거나 받지 못했으면 옛 목록으로 등록하지 않게 합니다.
     !tripQuery.isFetching &&
+    !tripQuery.isError &&
     !createExpense.isPending;
 
   const request: CreateExpenseRequest = {
@@ -302,7 +314,7 @@ export default function NewExpenseScreen() {
           setFailure({
             requestKey: null,
             message:
-              '지출을 등록하지 못했어요. 구성원이 바뀌어 다시 불러왔어요. 나눌 사람을 확인해 주세요.',
+              '지출을 등록하지 못했어요. 구성원이 바뀌었어요. 나눌 사람을 확인해 주세요.',
           });
           return;
         }
@@ -491,6 +503,18 @@ export default function NewExpenseScreen() {
               여행 날짜를 먼저 정해 주세요. 정하기 전에는 &apos;기타&apos;에서
               날짜를 골라 등록할 수 있어요.
             </AppText>
+          )}
+          {tripQuery.isError && !tripQuery.isFetching && (
+            <>
+              <AppText style={styles.warning}>
+                최신 구성원을 불러오지 못했어요. 다시 시도해 주세요.
+              </AppText>
+              <Button
+                title="구성원 다시 불러오기"
+                variant="secondary"
+                onPress={() => tripQuery.refetch()}
+              />
+            </>
           )}
           {errorMessage !== null && (
             <AppText accessibilityRole="alert" style={styles.warning}>
