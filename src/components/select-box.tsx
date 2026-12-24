@@ -1,6 +1,7 @@
 import { ChevronDown, ChevronUp } from 'lucide-react-native';
 import { type ComponentRef, useRef, useState } from 'react';
 import {
+  Keyboard,
   Modal,
   Pressable,
   StyleSheet,
@@ -37,7 +38,7 @@ type SelectBoxProps = {
 
 /**
  * 선택 상자(웹의 select). 누르면 상자 아래에 같은 너비의 목록이 다른 내용 위로 뜹니다.
- * 너비는 놓인 자리를 채웁니다. 키보드를 쓰는 화면에서는 키보드를 먼저 내려야 목록 위치가 맞습니다.
+ * 너비는 놓인 자리를 채웁니다. 키보드가 떠 있으면 먼저 내립니다.
  */
 export function SelectBox({
   label,
@@ -60,6 +61,19 @@ export function SelectBox({
   const Chevron = isOpen ? ChevronUp : ChevronDown;
 
   function handleOpen() {
+    if (!Keyboard.isVisible()) {
+      openList();
+      return;
+    }
+    // 키보드가 내려가며 상자가 움직이므로, 다 내려간 뒤에 위치를 재서 엽니다.
+    const subscription = Keyboard.addListener('keyboardDidHide', () => {
+      subscription.remove();
+      requestAnimationFrame(openList);
+    });
+    Keyboard.dismiss();
+  }
+
+  function openList() {
     boxRef.current?.measureInWindow((x, y, width, height) => {
       const listHeight = Math.min(
         options.length * OPTION_HEIGHT,

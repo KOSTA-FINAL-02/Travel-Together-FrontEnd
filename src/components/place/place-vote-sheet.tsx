@@ -3,12 +3,19 @@ import { StyleSheet, View } from 'react-native';
 
 import { Input } from '@/components/input';
 import { FormSheet } from '@/components/form-sheet';
+import {
+  getDefaultVoteDeadline,
+  toVoteEndAt,
+} from '@/components/place/vote-deadline';
+import { VoteDeadlinePicker } from '@/components/place/vote-deadline-picker';
 import { Spacing } from '@/constants/theme';
 
 /** 하단 창에 입력한 값. 앞뒤 공백은 지운 값입니다. */
 export type PlaceVoteInput = {
   title: string;
   description: string;
+  /** 마감 시각. 서버 형식입니다. 예: 2026-12-31T22:00:00 */
+  endAt: string;
 };
 
 type PlaceVoteSheetProps = {
@@ -20,7 +27,7 @@ type PlaceVoteSheetProps = {
   onClose: () => void;
 };
 
-/** 이 장소로 찬반 투표를 올리는 하단 창. 마감은 서버 기본값(7일 뒤)입니다. */
+/** 이 장소로 찬반 투표를 올리는 하단 창. 마감은 7일 뒤 22시로 시작하고 바꿀 수 있습니다. */
 export function PlaceVoteSheet({
   placeName,
   detail,
@@ -30,6 +37,7 @@ export function PlaceVoteSheet({
 }: PlaceVoteSheetProps) {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
+  const [deadline, setDeadline] = useState(getDefaultVoteDeadline);
 
   return (
     <FormSheet
@@ -38,7 +46,11 @@ export function PlaceVoteSheet({
       submitTitle="투표 올리기"
       canSubmit={title.trim() !== '' && !isSubmitting}
       onSubmit={() =>
-        onSubmit({ title: title.trim(), description: description.trim() })
+        onSubmit({
+          title: title.trim(),
+          description: description.trim(),
+          endAt: toVoteEndAt(deadline),
+        })
       }
       onClose={onClose}
     >
@@ -58,6 +70,7 @@ export function PlaceVoteSheet({
           onChangeText={setDescription}
         />
       </View>
+      <VoteDeadlinePicker value={deadline} onChange={setDeadline} />
     </FormSheet>
   );
 }
