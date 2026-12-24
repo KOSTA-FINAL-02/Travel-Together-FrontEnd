@@ -4,6 +4,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import type {
   CreatePushTokenRequest,
   GetNotificationsResponse,
+  UpdateNotificationsReadRequest,
 } from '@/types/notification';
 
 /** 한 번에 받는 알림 수 */
@@ -22,6 +23,11 @@ export function updateNotificationRead(notificationId: number) {
   return request<null>(`/notifications/${notificationId}/read`, {
     method: 'PATCH',
   });
+}
+
+/** 한 여행의 같은 종류 알림을 모두 읽음 처리합니다. 읽을 알림이 없어도 성공합니다. */
+export function updateNotificationsRead(body: UpdateNotificationsReadRequest) {
+  return request<null>('/notifications/read', { method: 'PATCH', body });
 }
 
 /** 이 기기의 푸시 토큰을 지금 로그인한 회원의 것으로 등록합니다. 여러 번 불러도 됩니다. */

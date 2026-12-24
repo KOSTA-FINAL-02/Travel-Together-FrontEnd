@@ -14,6 +14,7 @@ import { TripAccessRefusedNotice } from '@/components/expense/trip-access-refuse
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 import { useSettlements, useUpdateSettlement } from '@/hooks/use-expense';
 import { useMember } from '@/hooks/use-member';
+import { useReadNotificationsOnFocus } from '@/hooks/use-notification';
 import { isTripAccessRefused, isTripNotFound } from '@/hooks/use-trip';
 import type { SettlementDirection } from '@/types/expense';
 
@@ -27,6 +28,7 @@ export default function SettleScreen() {
     useSettlements(id);
   const updateSettlement = useUpdateSettlement(id);
   const isAccessRefused = isTripAccessRefused(error);
+  useReadNotificationsOnFocus(id, 'SETTLEMENT_COMPLETED');
   // 웹에서는 Alert 가 보이지 않아 화면에 표시합니다.
   const [actionError, setActionError] = useState<string | null>(null);
   // 구성원별로 요청 대기 상태를 추적해 다른 카드의 완료·되돌리기 요청을 막지 않습니다.

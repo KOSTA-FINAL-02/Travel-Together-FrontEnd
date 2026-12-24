@@ -21,6 +21,7 @@ import {
   useRefreshExpenseOnFocus,
   useUpdateBudget,
 } from '@/hooks/use-expense';
+import { useReadNotificationsOnFocus } from '@/hooks/use-notification';
 import { isTripAccessRefused, isTripNotFound } from '@/hooks/use-trip';
 
 const ALL_KEY = 'ALL';
@@ -41,6 +42,7 @@ export default function ExpensesScreen() {
   const [budgetError, setBudgetError] = useState<string | null>(null);
   const [focusCount, setFocusCount] = useState(0);
   useRefreshExpenseOnFocus(id);
+  useReadNotificationsOnFocus(id, 'EXPENSE_CREATED');
 
   // 지출 페이지에 들어올 때마다 숫자와 막대 그래프 모션을 다시 재생합니다.
   useFocusEffect(

@@ -19,6 +19,12 @@ export type NotificationItem = {
 /** 최신순 */
 export type GetNotificationsResponse = NotificationItem[];
 
+/** 한 여행의 같은 종류 알림을 모두 읽음 처리하는 요청. 채팅은 알림 목록에 없어 뺐습니다. */
+export type UpdateNotificationsReadRequest = {
+  trip_id: number;
+  notification_type: Exclude<NotificationType, 'CHAT_MESSAGE'>;
+};
+
 export type CreatePushTokenRequest = {
   /** ExponentPushToken[...] */
   token: string;
