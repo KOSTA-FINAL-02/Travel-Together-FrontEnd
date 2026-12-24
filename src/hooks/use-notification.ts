@@ -7,8 +7,15 @@ import {
 import { useFocusEffect, type Href } from 'expo-router';
 import { useCallback } from 'react';
 
-import { getNotifications, updateNotificationRead } from '@/api/notification';
-import type { NotificationType } from '@/types/notification';
+import {
+  getNotifications,
+  updateNotificationRead,
+  updateNotificationsRead,
+} from '@/api/notification';
+import type {
+  NotificationType,
+  UpdateNotificationsReadRequest,
+} from '@/types/notification';
 
 const NOTIFICATION_LIST_KEY = ['notification', 'list'];
 
@@ -65,4 +72,28 @@ export function useReadNotification() {
     mutationFn: updateNotificationRead,
     onSettled: () => refreshNotifications(queryClient),
   });
+}
+
+/**
+ * 화면이 보일 때마다 그 화면에서 확인하는 알림을 모두 읽음 처리합니다.
+ * 실패해도 화면은 그대로 쓸 수 있어 알리지 않고, 다음에 화면이 보일 때 다시 보냅니다.
+ */
+export function useReadNotificationsOnFocus(
+  tripId: number,
+  type: UpdateNotificationsReadRequest['notification_type'],
+) {
+  const queryClient = useQueryClient();
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!Number.isInteger(tripId)) return;
+      void updateNotificationsRead({
+        trip_id: tripId,
+        notification_type: type,
+      }).then(
+        () => refreshNotifications(queryClient),
+        () => undefined,
+      );
+    }, [queryClient, tripId, type]),
+  );
 }

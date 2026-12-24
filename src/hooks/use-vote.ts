@@ -4,6 +4,8 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
+import { useFocusEffect } from 'expo-router';
+import { useCallback } from 'react';
 import { Alert } from 'react-native';
 
 import { ApiError } from '@/api/client';
@@ -37,6 +39,28 @@ export function useVotes(tripId: number) {
     // 주소의 tripId 가 숫자가 아니면(NaN) 요청하지 않습니다.
     enabled: Number.isInteger(tripId),
   });
+}
+
+/**
+ * 화면이 보일 때마다(뒤로 돌아올 때 포함) 투표 목록을 다시 받습니다.
+ * 화면이 보이면 투표 알림이 읽음 처리되므로, 새 투표가 목록에 없는 채로 알림만 사라지지 않게 합니다.
+ */
+export function useRefreshVotesOnFocus(tripId: number) {
+  const queryClient = useQueryClient();
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!Number.isInteger(tripId)) return;
+      // 투표하는 중이면 먼저 바꿔 둔 선택을 옛 서버 값으로 덮지 않게 건너뜁니다. 끝나면 목록을 다시 받습니다.
+      const mutationKey = getVoteChoiceMutationKey(tripId);
+      if (queryClient.isMutating({ mutationKey }) > 0) return;
+      // 처음 열어 이미 받는 중이면 그 요청을 그대로 씁니다.
+      void queryClient.invalidateQueries(
+        { queryKey: getVotesKey(tripId) },
+        { cancelRefetch: false },
+      );
+    }, [queryClient, tripId]),
+  );
 }
 
 /**
