@@ -62,6 +62,8 @@ type PlaceSearchSheetProps = {
   bottomInset: number;
   /** 접었을 때 보이는 높이 (아래 가림 영역 제외). 기본은 제목 줄까지입니다. */
   peekHeight?: number;
+  /** true 면 보이지 않게 둡니다(같은 자리에 장소 상세가 올라온 동안). 스크롤 위치는 그대로입니다. */
+  isHidden?: boolean;
   /** 처음 그릴 때 false 면 접힌 채로 나타납니다. */
   isExpanded: boolean;
   onExpandedChange: (isExpanded: boolean) => void;
@@ -79,6 +81,7 @@ export function PlaceSearchSheet({
   expandedHeight,
   bottomInset,
   peekHeight = PEEK_HEIGHT,
+  isHidden = false,
   isExpanded,
   onExpandedChange,
   header,
@@ -140,7 +143,9 @@ export function PlaceSearchSheet({
       style={[
         styles.sheet,
         { height: expandedHeight, transform: [{ translateY }] },
+        isHidden && styles.hidden,
       ]}
+      pointerEvents={isHidden ? 'none' : 'auto'}
     >
       <View {...panResponder.panHandlers}>
         <View style={styles.handleArea}>
@@ -167,6 +172,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.surface,
     boxShadow: Shadow.card,
   },
+  hidden: { opacity: 0 },
   content: { flex: 1 },
   handleArea: { alignItems: 'center', paddingTop: Spacing.sm },
   handle: {

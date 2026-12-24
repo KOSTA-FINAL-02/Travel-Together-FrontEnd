@@ -5,11 +5,13 @@ import {
   useIsFocused,
   useLocalSearchParams,
 } from 'expo-router';
+import { useHeaderHeight } from 'expo-router/react-navigation';
 import { useCallback, useReducer, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   type LayoutChangeEvent,
   StyleSheet,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import ReorderableList from 'react-native-reorderable-list';
@@ -33,7 +35,9 @@ import {
 } from '@/components/course/day-chip-list';
 import { CourseSectionHeader } from '@/components/course-section-header';
 import { DayPickerSheet } from '@/components/day-picker-sheet';
+import { getDetailHeight } from '@/components/place/place-detail-sheet';
 import {
+  type MapFocus,
   type MapPlace,
   PlaceMap,
   type RoutePlace,
@@ -63,6 +67,7 @@ import {
 } from '@/hooks/use-course';
 import { useCourseRealtime } from '@/hooks/use-course-realtime';
 import { useBookmarks, useToggleBookmark } from '@/hooks/use-place';
+import { usePlaceDetailSheet } from '@/hooks/use-place-detail-sheet';
 import { useTrip } from '@/hooks/use-trip';
 import { useAuthStore } from '@/stores/auth-store';
 import type { Course, CoursePlace } from '@/types/course';
@@ -75,6 +80,12 @@ const SHEET_HEIGHT_RATIO = 0.6;
 export default function CourseScreen() {
   const { tripId } = useLocalSearchParams<{ tripId: string }>();
   const insets = useSafeAreaInsets();
+  // 상세 시트를 끝까지 올려도 가리지 않을 화면 헤더의 높이
+  const headerHeight = useHeaderHeight();
+  const { height: windowHeight } = useWindowDimensions();
+  const { openedPlaceId, openPlaceDetail, closePlaceDetail } =
+    usePlaceDetailSheet();
+  const [mapFocus, setMapFocus] = useState<MapFocus | null>(null);
   // 헤더와 위 탭을 뺀 이 화면의 높이. 그려진 뒤에 알 수 있어, 그 전에는 시트를 그리지 않습니다.
   const [screenHeight, setScreenHeight] = useState(0);
   // 목록이 바로 보이도록 펼친 채로 시작합니다. 칩을 바꿔도 접거나 펼친 상태는 그대로 둡니다.
@@ -261,6 +272,7 @@ export default function CourseScreen() {
     // 다른 날의 장소가 강조된 채로 남지 않게 지웁니다.
     setPressedPlaceKey(null);
     setDeleteReadyKey(null);
+    closePlaceDetail();
     // 북마크를 푼 장소는 다음에 북마크 칩을 고를 때 목록에서 빠집니다.
     setUnpinnedPlaces([]);
     // 끄는 중에 다른 칩으로 바꾸면(특히 북마크 칩은 드래그 목록이 사라짐) 라이브러리가 놓았다는 신호를
@@ -275,6 +287,14 @@ export default function CourseScreen() {
   function handleMarkerPress(key: string) {
     setPressedPlaceKey(key);
     setDeleteReadyKey(null);
+    // 상세를 보는 중이면 누른 마커의 장소로 바꿉니다.
+    if (openedPlaceId === null) return;
+    if (selectedTab === 'BOOKMARK') {
+      openPlace(Number(key), true, key);
+      return;
+    }
+    const place = places.find(item => getCoursePlaceKey(item) === key);
+    if (place !== undefined) openPlace(place.place.place_id, false, key);
   }
 
   function handleToggleBookmark(placeId: number) {
@@ -324,14 +344,27 @@ export default function CourseScreen() {
   }
 
   /** 장소 상세 열기. 북마크에서 열면 상세에 [일정 추가](일차 고르기)가 있고, 일차에서 열면 없습니다. */
-  function openPlace(placeId: number, isFromBookmark: boolean) {
-    router.push({
-      pathname: '/places/[placeId]',
-      params: {
+  function openPlace(
+    placeId: number,
+    isFromBookmark: boolean,
+    markerKey: string,
+  ) {
+    openPlaceDetail(
+      {
         placeId: String(placeId),
         tripId,
         ...(isFromBookmark && { from: 'bookmark' }),
       },
+      { startHeight: coveredBottom, headerHeight },
+    );
+    setPressedPlaceKey(markerKey);
+    // 상세 시트와 위의 칩 줄 사이에 그 장소를 둡니다.
+    setMapFocus({
+      id: markerKey,
+      // 상세를 닫으면 보던 지도로 돌아갑니다.
+      isTemporary: true,
+      offsetY:
+        (getDetailHeight(coveredBottom, windowHeight) - CHIP_ROW_HEIGHT) / 2,
     });
   }
 
@@ -437,7 +470,7 @@ export default function CourseScreen() {
         onPress={() => handlePressCard(row.key)}
         onLongPress={() => {
           setDeleteReadyKey(null);
-          openPlace(place.place.place_id, false);
+          openPlace(place.place.place_id, false, row.key);
         }}
         onPressTrash={() => handlePressTrash(row.key)}
         onConfirmDelete={() => handleConfirmDelete(course, place)}
@@ -464,6 +497,7 @@ export default function CourseScreen() {
           bottomInset={sheetHeight + Spacing.lg}
           isCenterFixed
           coveredBottom={coveredBottom}
+          focus={openedPlaceId === null ? null : mapFocus}
           // 누른 마커는 노란색으로, 목록의 그 카드는 하늘색으로 강조합니다.
           selectedIds={pressedPlaceKey === null ? [] : [pressedPlaceKey]}
           onMarkerPress={handleMarkerPress}
@@ -486,6 +520,7 @@ export default function CourseScreen() {
 
       {screenHeight > 0 && (
         <PlaceSearchSheet
+          isHidden={openedPlaceId !== null}
           expandedHeight={sheetHeight}
           // 안드로이드 하단 바, 아이폰 홈 인디케이터
           bottomInset={insets.bottom}
@@ -532,7 +567,9 @@ export default function CourseScreen() {
                 pressedPlaceKey === null ? null : Number(pressedPlaceKey)
               }
               isUpdatingCourse={isUpdating}
-              onPressPlace={placeId => openPlace(placeId, true)}
+              onPressPlace={placeId =>
+                openPlace(placeId, true, String(placeId))
+              }
               onAddPlace={handleOpenDayPicker}
               onToggleBookmark={handleToggleBookmark}
             />

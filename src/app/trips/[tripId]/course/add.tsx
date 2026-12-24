@@ -1,4 +1,5 @@
-import { router, Stack, useIsFocused, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { useHeaderHeight } from 'expo-router/react-navigation';
 import { Search } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -17,6 +18,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { AddPlaceItem } from '@/components/course/add-place-item';
+import { getDetailHeight } from '@/components/place/place-detail-sheet';
 import {
   PlaceCategoryChips,
   type PlaceCategoryFilter,
@@ -59,6 +61,7 @@ import {
   useToggledBookmarkIds,
   useTripPlaces,
 } from '@/hooks/use-place';
+import { usePlaceDetailSheet } from '@/hooks/use-place-detail-sheet';
 import { useTrip } from '@/hooks/use-trip';
 import {
   createSelectionId,
@@ -90,6 +93,8 @@ export default function CourseAddScreen() {
   }>();
   const isSelectable = day !== undefined;
   const insets = useSafeAreaInsets();
+  // 상세 시트를 끝까지 올려도 가리지 않을 화면 헤더의 높이
+  const headerHeight = useHeaderHeight();
   const { height: windowHeight } = useWindowDimensions();
   const sheetHeight =
     Math.round(windowHeight * SHEET_HEIGHT_RATIO) + insets.bottom;
@@ -269,11 +274,13 @@ export default function CourseAddScreen() {
   const [mapFocus, setMapFocus] = useState<MapFocus | null>(null);
   // 지도의 핀에서 고르고 돌아온 횟수. 그때는 목록을 맨 위로 올립니다.
   const [pinCount, setPinCount] = useState(0);
-  const isFocused = useIsFocused();
-  const [wasFocused, setWasFocused] = useState(isFocused);
-  if (isFocused !== wasFocused) {
-    setWasFocused(isFocused);
-    if (isFocused && isPickPending) {
+  const { openedPlaceId: detailPlaceId, openPlaceDetail } =
+    usePlaceDetailSheet();
+  const isDetailOpen = detailPlaceId !== null;
+  const [wasDetailOpen, setWasDetailOpen] = useState(isDetailOpen);
+  if (isDetailOpen !== wasDetailOpen) {
+    setWasDetailOpen(isDetailOpen);
+    if (!isDetailOpen && isPickPending) {
       setIsPickPending(false);
       // 고르고 돌아왔으면 시트를 올려 고른 장소의 줄을 보여 주고, 핀은 시트에 가리지 않게 가운데로 옮깁니다.
       if (openedPlaceId !== null && selectedPlaceIds.includes(openedPlaceId)) {
@@ -472,16 +479,23 @@ export default function CourseAddScreen() {
         isFromMap && !selectedPlaceIds.includes(Number(placeId)),
       );
     }
-    router.push({
-      pathname: '/places/[placeId]',
-      // 일차로 들어왔으면 장소 상세에 [선택하기]가, 아니면(북마크만 하는 화면) 추가 버튼이 없습니다.
-      // [선택하기]가 이 화면의 칸을 바꾸도록 칸 이름도 넘깁니다.
-      params: {
+    // 일차로 들어왔으면 장소 상세에 [선택하기]가, 아니면(북마크만 하는 화면) 추가 버튼이 없습니다.
+    // [선택하기]가 이 화면의 칸을 바꾸도록 칸 이름도 넘깁니다.
+    // day 는 장소 상세의 [선택하기]가 같은 상한(그 일차 기준)을 계산하는 데 씁니다.
+    openPlaceDetail(
+      {
         placeId,
         tripId,
-        // day 는 장소 상세의 [선택하기]가 같은 상한(그 일차 기준)을 계산하는 데 씁니다.
         ...(isSelectable && { from: 'add', selectionId, day }),
       },
+      { startHeight: coveredBottom, headerHeight },
+    );
+    // 상세 시트 위의 보이는 지도에 그 장소를 둡니다.
+    setFocusedPlaceId(Number(placeId));
+    setMapFocus({
+      id: getMarkerId(Number(placeId)),
+      offsetY:
+        (getDetailHeight(coveredBottom, windowHeight) - SEARCH_AREA_HEIGHT) / 2,
     });
   }
 
@@ -553,6 +567,7 @@ export default function CourseAddScreen() {
       </View>
 
       <PlaceSearchSheet
+        isHidden={isDetailOpen}
         expandedHeight={sheetHeight}
         bottomInset={insets.bottom}
         peekHeight={PEEK_HEIGHT_WITH_LINE}

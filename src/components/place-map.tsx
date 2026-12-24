@@ -38,6 +38,8 @@ export type MapFocus = {
   offsetY: number;
   /** true 면 지금 확대 단계를 그대로 두고 옮기기만 합니다. 기본은 멀리서 보고 있으면 확대합니다. */
   isZoomKept?: boolean;
+  /** true 면 focus 를 null 로 바꿀 때 옮기기 전의 위치와 확대로 돌아갑니다. */
+  isTemporary?: boolean;
 };
 
 /** 지도에 그릴 장소 하나(일반 마커) */
@@ -213,9 +215,11 @@ export function PlaceMap({
 
   // 목록에서 장소를 고르면 그 마커로 옮깁니다.
   useEffect(() => {
-    if (!isReady || focus === null) return;
+    if (!isReady) return;
     webViewRef.current?.injectJavaScript(
-      `window.focusPlace(${JSON.stringify(focus.id)}, ${focus.offsetY}, ${focus.isZoomKept === true}); true;`,
+      focus === null
+        ? 'window.restoreView(); true;'
+        : `window.focusPlace(${JSON.stringify(focus.id)}, ${focus.offsetY}, ${focus.isZoomKept === true}, ${focus.isTemporary === true}); true;`,
     );
   }, [isReady, focus]);
 

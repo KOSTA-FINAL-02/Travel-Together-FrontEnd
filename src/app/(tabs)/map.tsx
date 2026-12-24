@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { LocateFixed } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import {
@@ -21,6 +20,7 @@ import {
   type PlaceCategoryFilter,
   PlaceCategoryChips,
 } from '@/components/place-category-chips';
+import { getDetailHeight } from '@/components/place/place-detail-sheet';
 import { PlaceSearchBar } from '@/components/place/place-search-bar';
 import { PlaceSearchItem } from '@/components/place/place-search-item';
 import { PEEK_HEIGHT, PlaceSearchSheet } from '@/components/place-search-sheet';
@@ -28,6 +28,7 @@ import { PLACE_CATEGORIES } from '@/constants/place-category';
 import { Colors, FontSize, Radius, Shadow, Spacing } from '@/constants/theme';
 import { useMyLocation } from '@/hooks/use-my-location';
 import { useSearchPlaces } from '@/hooks/use-place';
+import { usePlaceDetailSheet } from '@/hooks/use-place-detail-sheet';
 
 /** 펼친 바텀시트의 높이(화면 높이 대비) */
 const SHEET_HEIGHT_RATIO = 0.35;
@@ -36,6 +37,8 @@ const SEARCH_AREA_HEIGHT = 48 + 40;
 
 export default function MapScreen() {
   const insets = useSafeAreaInsets();
+  const { openedPlaceId, openPlaceDetail, closePlaceDetail } =
+    usePlaceDetailSheet();
   const { height: windowHeight } = useWindowDimensions();
   const sheetHeight =
     Math.round(windowHeight * SHEET_HEIGHT_RATIO) + insets.bottom;
@@ -89,12 +92,14 @@ export default function MapScreen() {
   function handleSearch() {
     const trimmed = keyword.trim();
     setHighlightedId(null);
+    closePlaceDetail();
     setSearchedKeyword(trimmed);
     setIsSheetExpanded(true);
   }
 
   function handleSelectCategory(next: PlaceCategoryFilter) {
     setHighlightedId(null);
+    closePlaceDetail();
     setCategory(next);
     setIsSheetExpanded(true);
   }
@@ -108,6 +113,24 @@ export default function MapScreen() {
     if (index >= 0) {
       listRef.current?.scrollToIndex({ index, animated: true });
     }
+  }
+
+  /** 장소 상세를 시트로 열고, 검색창과 상세 시트 사이에 그 장소를 둡니다. */
+  function handleOpenPlace(placeId: string) {
+    setHighlightedId(placeId);
+    openPlaceDetail(
+      { placeId },
+      { startHeight: coveredBottom, headerHeight: 0 },
+    );
+    const coveredTop = searchTop + SEARCH_AREA_HEIGHT;
+    const detailHeight = getDetailHeight(coveredBottom, windowHeight);
+    setFocus({ id: placeId, offsetY: (detailHeight - coveredTop) / 2 });
+  }
+
+  /** 마커를 누르면 목록에서 보여 줍니다. 상세를 보는 중이면 누른 장소의 상세로 바꿉니다. */
+  function handlePressMarker(placeId: string) {
+    if (openedPlaceId === null) handleSelectPlace(placeId);
+    else handleOpenPlace(placeId);
   }
 
   async function handlePressMyLocation() {
@@ -142,7 +165,7 @@ export default function MapScreen() {
         recenterKey={recenterKey}
         selectedIds={highlightedId === null ? undefined : [highlightedId]}
         focus={focus}
-        onMarkerPress={handleSelectPlace}
+        onMarkerPress={handlePressMarker}
       />
 
       {/* 펼친 시트 밖(지도)을 누르면 시트를 접습니다. */}
@@ -189,6 +212,7 @@ export default function MapScreen() {
 
       {isSheetOpen && (
         <PlaceSearchSheet
+          isHidden={openedPlaceId !== null}
           expandedHeight={sheetHeight}
           bottomInset={insets.bottom}
           isExpanded={isSheetExpanded}
@@ -283,12 +307,7 @@ export default function MapScreen() {
                     detail={place.detail}
                     address={place.address}
                     isHighlighted={item.id === highlightedId}
-                    onPress={() =>
-                      router.push({
-                        pathname: '/places/[placeId]',
-                        params: { placeId: item.id },
-                      })
-                    }
+                    onPress={() => handleOpenPlace(item.id)}
                     onPressMap={() => handleSelectPlace(item.id)}
                   />
                 );

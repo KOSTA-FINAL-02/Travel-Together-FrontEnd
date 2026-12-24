@@ -33,6 +33,7 @@ const CLUSTER_SIZE = 34;
  * - RN → 지도: `window.selectPlaces(placeId 배열)` 로 고른 마커들만 노란색으로 바꿉니다.
  *   다시 그리지 않으므로 지도 위치는 그대로입니다. 고른 값은 기억해 두고 다시 그릴 때도 씁니다.
  * - RN → 지도: `window.setMyLocation(위도, 경도)` 로 내 위치 점을 그립니다. 마커가 없을 때 처음 한 번은 그 위치로 옮깁니다.
+ *   isTemporary 로 옮긴 것은 `window.restoreView()` 로 옮기기 전 위치와 확대에 돌려놓습니다.
  *   `window.recenter()` 는 내 위치로, `window.focusPlace(placeId, offsetY)` 는 그 장소 마커로 지도를 옮깁니다.
  *   마커는 화면 가운데보다 offsetY(px)만큼 위에 옵니다. (아래를 시트가 덮을 때)
  * - RN → 지도: `window.setCoveredBottom(px)` 로 지도 아래쪽이 시트에 덮인 높이를 알립니다. 네이버 로고를 그만큼 띄우고,
@@ -136,6 +137,8 @@ export function createNaverMapHtml(clientId: string): string {
   var clusterZoom = null;
   // 진행 중인 지도 이동의 프레임 번호. 없으면 null 입니다.
   var moveFrame = null;
+  // 잠깐 옮기기(isTemporary) 전의 { center, zoom }. 없으면 null 입니다.
+  var savedView = null;
 
   function stopMove() {
     if (moveFrame !== null) cancelAnimationFrame(moveFrame);
@@ -359,6 +362,8 @@ export function createNaverMapHtml(clientId: string): string {
     lastPadding = options.padding;
     // 지도 위치를 그대로 두라고 했거나 맞출 곳이 없으면 움직이지 않습니다.
     if (options.fit && path.length > 0) {
+      // 새로 맞춘 지도는 예전 위치로 되돌리지 않습니다.
+      savedView = null;
       fitTo(path, options.padding);
     }
     applyClusters();
@@ -443,13 +448,30 @@ export function createNaverMapHtml(clientId: string): string {
     map.setZoom(${MY_LOCATION_ZOOM});
   };
 
-  window.focusPlace = function (placeId, offsetY, isZoomKept) {
+  // 잠깐 옮기기 전의 위치와 확대로 돌아갑니다. 옮긴 적이 없으면 아무것도 하지 않습니다.
+  window.restoreView = function () {
+    if (!map || !savedView) return;
+    stopMove();
+    if (map.getZoom() === savedView.zoom) {
+      slideTo(savedView.center);
+    } else {
+      map.setCenter(savedView.center);
+      map.setZoom(savedView.zoom);
+    }
+    savedView = null;
+  };
+
+  window.focusPlace = function (placeId, offsetY, isZoomKept, isTemporary) {
     if (!map) return;
     var item = markers.find(function (entry) {
       return entry.place.id === placeId;
     });
     if (!item) return;
     stopMove();
+    // 이어서 다른 장소로 옮겨도 처음 위치를 남깁니다.
+    if (isTemporary && !savedView) {
+      savedView = { center: map.getCenter(), zoom: map.getZoom() };
+    }
     var position = item.marker.getPosition();
     if (isZoomKept || map.getZoom() >= ${FOCUS_MIN_ZOOM}) {
       // 확대를 그대로 두라고 했거나 이미 가까우면 확대 없이 옮기기만 합니다. 같은 마커를 또 눌러도 움직이지 않습니다.
