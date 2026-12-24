@@ -18,9 +18,6 @@ import { useReadNotificationsOnFocus } from '@/hooks/use-notification';
 import { isTripAccessRefused, isTripNotFound } from '@/hooks/use-trip';
 import type { SettlementDirection } from '@/types/expense';
 
-/** 정산하기 섹션은 서버 완료 요청을 보내지 않으므로 대기 목록을 빈 배열로 유지합니다. */
-const EMPTY_MEMBER_IDS: number[] = [];
-
 export default function SettleScreen() {
   const { tripId } = useLocalSearchParams<{ tripId: string }>();
   const id = Number(tripId);
@@ -171,7 +168,8 @@ export default function SettleScreen() {
               // 최신 SEND 내역을 재조회하는 동안에는 송금 동작을 막습니다. (흐려짐은 KakaoPayButton 에서 분리)
               isDisabled={isFetching || isError}
               isStale={isError}
-              pendingMemberIds={EMPTY_MEMBER_IDS}
+              // 나간 상대는 받을 돈을 완료하면 보낼 돈도 함께 완료되므로, 요청 중에는 송금도 막습니다.
+              pendingMemberIds={pendingMemberIds}
               onToggleDone={handleToggleDone}
             />
             <SettlementSection
