@@ -7,6 +7,7 @@ import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { formatWon } from '@/components/expense/format-won';
 import { isAccountMissing } from '@/components/expense/is-account-missing';
+import { KakaoPayButton } from '@/components/expense/kakao-pay-button';
 import { sumItems } from '@/components/expense/sum-items';
 import { MemberAvatar } from '@/components/member-avatar';
 import { BANKS } from '@/constants/bank';
@@ -129,13 +130,6 @@ export function SettlementItem({
       )}
       {!isDone && isSend && (
         <View style={styles.actionGroup}>
-          {/* 송금 기능을 연결하기 전까지 막아 둡니다. */}
-          <Button
-            title="카카오페이 송금 준비 중"
-            variant="kakao"
-            size="lg"
-            disabled
-          />
           {isStale ? (
             <AppText style={styles.sub}>
               최신 내역을 불러온 뒤 계좌를 볼 수 있어요.
@@ -145,30 +139,38 @@ export function SettlementItem({
               상대가 아직 계좌를 등록하지 않았어요.
             </AppText>
           ) : (
-            <View style={styles.account}>
-              <View style={styles.row}>
-                <View style={styles.accountText}>
-                  <AppText selectable style={styles.accountNum}>
-                    {BANKS.find(bank => bank.code === bankCode)?.label ??
-                      bankCode}{' '}
-                    {accountNum}
-                  </AppText>
-                  {name !== null && (
-                    <AppText style={styles.sub}>예금주 {name}</AppText>
-                  )}
+            <>
+              <KakaoPayButton
+                bankCode={bankCode ?? ''}
+                accountNum={accountNum}
+                amount={openAmount}
+                disabled={isDisabled}
+              />
+              <View style={styles.account}>
+                <View style={styles.row}>
+                  <View style={styles.accountText}>
+                    <AppText selectable style={styles.accountNum}>
+                      {BANKS.find(bank => bank.code === bankCode)?.label ??
+                        bankCode}{' '}
+                      {accountNum}
+                    </AppText>
+                    {name !== null && (
+                      <AppText style={styles.sub}>예금주 {name}</AppText>
+                    )}
+                  </View>
+                  <Button
+                    title="복사"
+                    variant="secondary"
+                    onPress={() => handleCopy(accountNum)}
+                  />
                 </View>
-                <Button
-                  title="복사"
-                  variant="secondary"
-                  onPress={() => handleCopy(accountNum)}
-                />
+                {notice !== null && (
+                  <AppText accessibilityRole="alert" style={styles.sub}>
+                    {notice}
+                  </AppText>
+                )}
               </View>
-              {notice !== null && (
-                <AppText accessibilityRole="alert" style={styles.sub}>
-                  {notice}
-                </AppText>
-              )}
-            </View>
+            </>
           )}
         </View>
       )}
