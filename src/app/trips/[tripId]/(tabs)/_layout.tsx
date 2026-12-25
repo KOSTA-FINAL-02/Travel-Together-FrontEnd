@@ -20,9 +20,6 @@ const TABS = [
 
 const TAB_NAMES = ['course', 'expenses', 'chat', 'detail'] as const;
 
-/** 안드로이드 헤더 버튼 안의 AI 비서 얼굴 지름 */
-const ASSISTANT_ICON_SIZE = 28;
-
 export default function TripTabsLayout() {
   const { tripId } = useLocalSearchParams<{ tripId: string }>();
   const { data: trip } = useTrip(tripId);
@@ -63,7 +60,7 @@ export default function TripTabsLayout() {
                         pressed && styles.pressed,
                       ]}
                     >
-                      <AssistantAvatar size={ASSISTANT_ICON_SIZE} />
+                      <AssistantAvatar />
                     </View>
                   )
                 }
