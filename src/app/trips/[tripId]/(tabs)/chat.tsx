@@ -141,6 +141,7 @@ export default function ChatScreen() {
             <SystemMessage text={item.content} />
           ) : (
             <MessageItem
+              tripId={tripId}
               message={item}
               isMine={item.member_id === memberId}
               isFirst={!isSameGroup(messages[index + 1], item)}

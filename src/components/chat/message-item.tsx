@@ -1,6 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
+import { SharedVoteCard } from '@/components/chat/shared-vote-card';
 import { ChatBubble } from '@/components/chat-bubble';
 import { MemberAvatar } from '@/components/member-avatar';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
@@ -9,7 +10,9 @@ import type { ChatMessage } from '@/types/chat';
 const AVATAR_SIZE = 35;
 
 type MessageItemProps = {
-  /** 글 메시지(TEXT)만 받습니다. */
+  /** 투표 카드에서 투표 목록으로 갈 때 씁니다. */
+  tripId: string;
+  /** 보낸 사람이 있는 메시지(TEXT·VOTE)만 받습니다. */
   message: ChatMessage;
   isMine: boolean;
   /** 이어 보낸 묶음의 첫 메시지. 프로필과 이름을 보여 줍니다. */
@@ -19,6 +22,7 @@ type MessageItemProps = {
 };
 
 export function MessageItem({
+  tripId,
   message,
   isMine,
   isFirst,
@@ -48,12 +52,16 @@ export function MessageItem({
         )}
         <View style={styles.content}>
           {isMine && time}
-          <ChatBubble
-            text={message.content}
-            isMine={isMine}
-            isFollowUp={!isFirst}
-            style={styles.bubble}
-          />
+          {message.message_type === 'VOTE' ? (
+            <SharedVoteCard tripId={tripId} voteTitle={message.content} />
+          ) : (
+            <ChatBubble
+              text={message.content}
+              isMine={isMine}
+              isFollowUp={!isFirst}
+              style={styles.bubble}
+            />
+          )}
           {!isMine && time}
         </View>
       </View>
