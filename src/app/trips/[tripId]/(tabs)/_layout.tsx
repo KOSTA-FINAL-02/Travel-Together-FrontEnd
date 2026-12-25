@@ -1,13 +1,13 @@
 import { Link, Stack, useLocalSearchParams } from 'expo-router';
-import { TabList, Tabs, TabSlot, TabTrigger } from 'expo-router/ui';
+import { TabList, Tabs, TabTrigger } from 'expo-router/ui';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
-import { AppText } from '@/components/app-text';
 import { AssistantAvatar } from '@/components/assistant-avatar';
 import { TopTabIndicator } from '@/components/top-tab-indicator';
 import { TopTabButton } from '@/components/top-tab-button';
-import { ASSISTANT_NAME, ASSISTANT_TITLE } from '@/constants/assistant';
-import { Colors, FontSize, Radius, Shadow, Spacing } from '@/constants/theme';
+import { TripTabSlot } from '@/components/trip/trip-tab-slot';
+import { ASSISTANT_TITLE } from '@/constants/assistant';
+import { Colors, Radius, Shadow, Spacing } from '@/constants/theme';
 import { useRemovedFromTrip, useSocketConnection } from '@/hooks/use-socket';
 import { useRefreshTripOnScreenChange, useTrip } from '@/hooks/use-trip';
 
@@ -19,9 +19,6 @@ const TABS = [
 ] as const;
 
 const TAB_NAMES = ['course', 'expenses', 'chat', 'detail'] as const;
-
-/** 안드로이드 헤더 버튼 안의 AI 비서 얼굴 지름 */
-const ASSISTANT_ICON_SIZE = 24;
 
 export default function TripTabsLayout() {
   const { tripId } = useLocalSearchParams<{ tripId: string }>();
@@ -63,10 +60,7 @@ export default function TripTabsLayout() {
                         pressed && styles.pressed,
                       ]}
                     >
-                      <AssistantAvatar size={ASSISTANT_ICON_SIZE} />
-                      <AppText style={styles.assistantLabel}>
-                        {ASSISTANT_NAME}
-                      </AppText>
+                      <AssistantAvatar />
                     </View>
                   )
                 }
@@ -75,7 +69,8 @@ export default function TripTabsLayout() {
           ),
         }}
       />
-      <Tabs>
+      {/* 안드로이드의 뒤로 가기가 첫 탭(코스)을 거치지 않고 바로 여행을 나가게 합니다. */}
+      <Tabs options={{ backBehavior: 'none' }}>
         <TabList style={styles.tabList}>
           {TABS.map(tab => (
             <TabTrigger
@@ -89,7 +84,7 @@ export default function TripTabsLayout() {
           ))}
         </TabList>
         <TopTabIndicator names={TAB_NAMES} />
-        <TabSlot style={styles.tabSlot} />
+        <TripTabSlot names={TAB_NAMES} />
       </Tabs>
     </>
   );
@@ -97,28 +92,15 @@ export default function TripTabsLayout() {
 
 const styles = StyleSheet.create({
   tabList: { backgroundColor: Colors.surface },
-  // TabSlot 은 기본으로 내용만큼 늘어납니다. 남은 높이 안에 가둬야
-  // 탭 화면의 목록이 스크롤됩니다.
-  tabSlot: { flexShrink: 1, flexBasis: 0 },
   // 웹 헤더는 오른쪽 여백이 없어 화면 끝에 붙습니다.
   assistant: { marginRight: Platform.select({ web: Spacing.md, default: 0 }) },
   assistantButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.xs,
-    paddingVertical: Spacing.xs,
-    paddingLeft: Spacing.xs,
-    paddingRight: Spacing.sm + Spacing.xs,
+    padding: Spacing.xs,
     borderWidth: 1,
     borderColor: Colors.stroke,
     borderRadius: Radius.pill,
     backgroundColor: Colors.surface,
     boxShadow: Shadow.card,
-  },
-  assistantLabel: {
-    fontSize: FontSize.sm,
-    fontWeight: '700',
-    color: Colors.blue,
   },
   pressed: { opacity: 0.6 },
 });

@@ -122,8 +122,12 @@ export function CoursePlanCard({
     );
   };
 
+  // 챗봇은 보통 여행 화면 위에 열려 있습니다. 여행 화면을 또 쌓지 않고 그 화면으로 돌아갑니다.
   const openCourse = () =>
-    router.push({ pathname: '/trips/[tripId]/course', params: { tripId } });
+    router.dismissTo({
+      pathname: '/trips/[tripId]/course',
+      params: { tripId },
+    });
 
   // 먼저 결과를 확인하게 하고, 다시 보내는 것은 중복을 알린 뒤에 합니다.
   const confirmRegisterAgain = () =>

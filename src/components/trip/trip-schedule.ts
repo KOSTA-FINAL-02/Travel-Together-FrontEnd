@@ -17,16 +17,24 @@ function formatDate(value: string) {
   };
 }
 
+/** 오늘부터 그날까지 남은 일수. 지난 날이면 음수입니다. */
+function getDaysLeft(value: string) {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return Math.round((parseDate(value).getTime() - today.getTime()) / DAY_IN_MS);
+}
+
+/** 여행이 끝난 뒤 지난 일수. 마지막 날의 다음 날이 1 입니다. */
+export function getDaysSinceEnd(endDate: string) {
+  return -getDaysLeft(endDate);
+}
+
 /** 여행 요약 카드에 넘길 값. 정하지 않은 날짜와 지난 D-day 는 비웁니다. */
 export function getTripSchedule(
   startDate: string | null,
   endDate: string | null,
 ) {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const daysLeft = startDate
-    ? Math.round((parseDate(startDate).getTime() - today.getTime()) / DAY_IN_MS)
-    : -1;
+  const daysLeft = startDate ? getDaysLeft(startDate) : -1;
 
   return {
     dDay: daysLeft >= 0 ? daysLeft : undefined,
@@ -35,7 +43,7 @@ export function getTripSchedule(
   };
 }
 
-/** 홈에 보여줄 다가오는 여행. 출발이 빠른 순이고, 날짜를 정하지 않은 여행은 뒤에 둡니다. */
+/** 다가오는 여행(여행 중인 것 포함). 출발이 빠른 순이고, 날짜를 정하지 않은 여행은 뒤에 둡니다. */
 export function getUpcomingTrips(trips: TripListItem[]) {
   return trips
     .filter(trip => trip.status === 'UPCOMING')
@@ -57,4 +65,9 @@ export function getCompletedTrips(trips: TripListItem[]) {
       if (b.start_date === null) return -1;
       return a.start_date > b.start_date ? -1 : 1;
     });
+}
+
+/** 홈에 보여줄 여행 하나. 가장 가까운 다가오는 여행이고, 없으면 가장 최근에 다녀온 여행입니다. */
+export function getHomeTrip(trips: TripListItem[]): TripListItem | undefined {
+  return getUpcomingTrips(trips)[0] ?? getCompletedTrips(trips)[0];
 }

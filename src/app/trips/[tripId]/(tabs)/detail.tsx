@@ -71,7 +71,7 @@ export default function TripDetailScreen() {
           title="홈으로"
           variant="secondary"
           onPress={() => {
-            router.replace('/');
+            router.dismissTo('/');
             clearTripCache();
           }}
         />
@@ -128,7 +128,7 @@ export default function TripDetailScreen() {
         onPress: () =>
           leaveTrip(undefined, {
             // 이 여행 화면은 더 볼 수 없으므로 내 여행 목록이 있는 홈으로 돌아갑니다.
-            onSuccess: () => router.replace('/'),
+            onSuccess: () => router.dismissTo('/'),
             onError: error =>
               Alert.alert('나가지 못했어요', getMemberErrorMessage(error)),
           }),
@@ -148,7 +148,10 @@ export default function TripDetailScreen() {
           style: 'destructive',
           onPress: () =>
             deleteTrip(undefined, {
-              onSuccess: () => router.replace('/'),
+              onSuccess: () => {
+                router.dismissTo('/');
+                Alert.alert('여행을 삭제했어요');
+              },
               onError: error =>
                 Alert.alert('삭제하지 못했어요', getDeleteErrorMessage(error)),
             }),

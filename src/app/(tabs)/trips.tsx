@@ -7,6 +7,7 @@ import {
 } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
+import { BottomTabFadeView } from '@/components/bottom-tab-fade-view';
 import { Button } from '@/components/button';
 import { FadeInView } from '@/components/fade-in-view';
 import {
@@ -25,21 +26,23 @@ export default function TripsScreen() {
   const isLoggedIn = useAuthStore(state => state.accessToken !== null);
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top']}>
-      <View style={styles.header}>
-        <AppText accessibilityRole="header" style={styles.title}>
-          여행
-        </AppText>
-      </View>
-      {isLoggedIn ? (
-        <TripSections />
-      ) : (
-        <View style={styles.center}>
-          <AppText style={styles.guide}>로그인이 필요해요</AppText>
-          <Button title="로그인" onPress={() => router.push('/login')} />
+    <BottomTabFadeView>
+      <SafeAreaView style={styles.safeArea} edges={['top']}>
+        <View style={styles.header}>
+          <AppText accessibilityRole="header" style={styles.title}>
+            여행
+          </AppText>
         </View>
-      )}
-    </SafeAreaView>
+        {isLoggedIn ? (
+          <TripSections />
+        ) : (
+          <View style={styles.center}>
+            <AppText style={styles.guide}>로그인이 필요해요</AppText>
+            <Button title="로그인" onPress={() => router.push('/login')} />
+          </View>
+        )}
+      </SafeAreaView>
+    </BottomTabFadeView>
   );
 }
 
