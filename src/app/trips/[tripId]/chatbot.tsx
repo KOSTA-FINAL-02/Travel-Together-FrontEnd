@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams } from 'expo-router';
 import { useHeaderHeight } from 'expo-router/react-navigation';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -25,6 +25,7 @@ import { Colors, FontSize, Spacing } from '@/constants/theme';
 import { clearAssistantCache, useAssistantChat } from '@/hooks/use-assistant';
 import { useReadNotificationsOnFocus } from '@/hooks/use-notification';
 import { useTripAccess } from '@/hooks/use-trip';
+import { useAuthStore } from '@/stores/auth-store';
 import type { AssistantMessage as Message } from '@/types/assistant';
 
 /** 대화 맨 위에 늘 보여 주는 AI 비서의 인사. 화면에만 보이고 대화 기록에는 없어 보낸 시각이 없습니다. */
@@ -34,6 +35,41 @@ const GREETING_MESSAGE: Message = {
   content: `안녕하세요, ${ASSISTANT_TITLE}예요.\n원하는 분위기를 말해 주면 날짜에 맞춰 일정을 짜 드려요. 지금 코스 근처에서 갈 만한 곳도 추천할게요.`,
   sentAt: '',
 };
+
+/** 오늘 0시(ms) */
+function getTodayStart() {
+  return new Date().setHours(0, 0, 0, 0);
+}
+
+/**
+ * 지난날 질문한 적이 있으면 오늘 대화가 시작되는 자리에 다시 온 인사를 하나 넣습니다. (최신순)
+ * 저장하지 않고 자리만 계산하므로, 몇 번을 드나들어도 하나만 보입니다.
+ */
+function addReturnGreeting(
+  messages: Message[],
+  todayStart: number,
+  nickname: string | null,
+): Message[] {
+  const pastIndex = messages.findIndex(
+    message => (message.createdAt ?? todayStart) < todayStart,
+  );
+  if (pastIndex === -1) return messages;
+  // 날씨 추천만 받고 챗봇을 쓴 적이 없으면 다시 온 것이 아닙니다.
+  if (!messages.slice(pastIndex).some(message => message.isMine)) {
+    return messages;
+  }
+  const greeting: Message = {
+    id: 'return-greeting',
+    isMine: false,
+    content: `${nickname ? `${nickname}님, ` : ''} 오늘은 뭘 도와드릴까요?`,
+    sentAt: '',
+  };
+  return [
+    ...messages.slice(0, pastIndex),
+    greeting,
+    ...messages.slice(pastIndex),
+  ];
+}
 
 /** 답변을 기다리는 동안 AI 비서가 말하듯 보여 줍니다. */
 const PENDING_MESSAGE: Message = {
@@ -92,6 +128,9 @@ type AssistantChatProps = {
 function AssistantChat({ tripId }: AssistantChatProps) {
   const headerHeight = useHeaderHeight();
   const listRef = useRef<FlatListInstance>(null);
+  const nickname = useAuthStore(state => state.nickname);
+  // 화면을 연 날로 고정합니다. 대화하다 자정이 지나도 중간에 인사가 끼어들지 않습니다.
+  const [todayStart] = useState(getTodayStart);
   useReadNotificationsOnFocus(Number(tripId), 'WEATHER_RECOMMENDED');
   const {
     messages,
@@ -180,7 +219,7 @@ function AssistantChat({ tripId }: AssistantChatProps) {
               inverted
               style={styles.screen}
               contentContainerStyle={styles.messages}
-              data={messages}
+              data={addReturnGreeting(messages, todayStart, nickname)}
               keyExtractor={message => String(message.id)}
               renderItem={({ item }) => (
                 <View>
