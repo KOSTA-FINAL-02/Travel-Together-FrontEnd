@@ -11,8 +11,9 @@ import { JoinTripSheet } from '@/components/trip/join-trip-sheet';
 import { NewTripCard } from '@/components/trip/new-trip-card';
 import { NoticeSection } from '@/components/trip/notice-section';
 import {
+  getDaysSinceEnd,
+  getHomeTrip,
   getTripSchedule,
-  getUpcomingTrips,
 } from '@/components/trip/trip-schedule';
 import { TripListSkeleton } from '@/components/trip/trip-list-skeleton';
 import { UpcomingTripCard } from '@/components/trip/upcoming-trip-card';
@@ -25,25 +26,24 @@ import type { TripListItem } from '@/types/trip';
 /** 두 줄 인사말의 높이 */
 const GREETING_HEIGHT = 64;
 
-/** 가장 먼저 떠나는 여행을 기준으로 한 인사말 */
-function getGreeting(nickname: string | null, trips: TripListItem[]) {
-  const name = nickname ?? '';
-  const first = trips[0];
-  if (!first) return `${name}님, 새로운 여행을\n시작해 보세요`;
+/** 홈에 보여주는 여행을 기준으로 한 인사말. 닉네임 다음 줄에 씁니다. */
+function getGreeting(trip: TripListItem | undefined) {
+  if (!trip) return '새로운 여행을 시작해 보세요';
 
-  const { dDay, start } = getTripSchedule(first.start_date, first.end_date);
-  // 지역이 아니라 입력한 여행 이름으로 부릅니다. 이름 끝 글자에 따라 조사가 달라지지 않게 조사 없이 줄을 바꿉니다.
-  const tripName = first.trip_name;
+  const { dDay, start } = getTripSchedule(trip.start_date, trip.end_date);
+  // 지역이 아니라 입력한 여행 이름으로 부릅니다. 이름 끝 글자에 따라 달라지는 조사는 붙이지 않습니다.
+  const tripName = trip.trip_name;
 
-  if (dDay === 0) return `${name}님, ${tripName}\n오늘 떠나요`;
-  if (dDay !== undefined) {
-    return `${name}님, ${tripName}까지\n${dDay}일 남았어요`;
+  if (trip.status === 'COMPLETED' && trip.end_date !== null) {
+    return `${tripName} 다녀온 지 ${getDaysSinceEnd(trip.end_date)}일 됐어요`;
   }
-  if (start) return `${name}님, ${tripName}\n즐기는 중이에요`;
-  return `${name}님, ${tripName}\n준비해 볼까요`;
+  if (dDay === 0) return `${tripName} 오늘 떠나요`;
+  if (dDay !== undefined) return `${tripName}까지 ${dDay}일 남았어요`;
+  if (start) return `${tripName} 즐기는 중이에요`;
+  return `${tripName} 준비해 볼까요`;
 }
 
-/** 로그인한 사람의 홈. 내 여행 목록을 조회해 다가오는 여행을 보여줍니다. */
+/** 로그인한 사람의 홈. 내 여행 중 하나만 보여주고, 전체는 여행 탭에서 봅니다. */
 export function HomeTripList() {
   const nickname = useAuthStore(state => state.nickname);
   const insets = useSafeAreaInsets();
@@ -56,7 +56,7 @@ export function HomeTripList() {
   useRefreshTripsOnFocus();
 
   if (isPending) {
-    return <TripListSkeleton titleHeight={GREETING_HEIGHT} />;
+    return <TripListSkeleton titleHeight={GREETING_HEIGHT} hasSingleCard />;
   }
 
   // 받아 둔 목록이 없을 때만 오류 화면이 목록을 대신합니다.
@@ -76,12 +76,12 @@ export function HomeTripList() {
     );
   }
 
-  const trips = getUpcomingTrips(data ?? []);
+  const homeTrip = getHomeTrip(data ?? []);
 
   return (
     <FadeInView isAnimated={wasLoading} style={styles.screen}>
       <FlatList
-        data={trips}
+        data={homeTrip ? [homeTrip] : []}
         keyExtractor={trip => String(trip.trip_id)}
         contentContainerStyle={[
           styles.content,
@@ -106,7 +106,7 @@ export function HomeTripList() {
               </View>
             ) : null}
             <AppText accessibilityRole="header" style={styles.greeting}>
-              {getGreeting(nickname, trips)}
+              {`${nickname ?? ''}님\n${getGreeting(homeTrip)}`}
             </AppText>
           </View>
         }
@@ -121,7 +121,7 @@ export function HomeTripList() {
         ListFooterComponent={
           <View style={styles.footer}>
             <NoticeSection />
-            {trips.length > 0 ? <NewTripCard /> : <EmptyTripCard />}
+            {homeTrip ? <NewTripCard /> : <EmptyTripCard />}
             <JoinTripCard onPress={() => setIsJoining(true)} />
           </View>
         }
