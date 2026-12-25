@@ -35,6 +35,8 @@ export function getNotificationHref(
       return { pathname: '/trips/[tripId]/expenses', params };
     case 'SETTLEMENT_COMPLETED':
       return { pathname: '/trips/[tripId]/expenses/settle', params };
+    case 'WEATHER_RECOMMENDED':
+      return { pathname: '/trips/[tripId]/chatbot', params };
     case 'CHAT_MESSAGE':
       return { pathname: '/trips/[tripId]/chat', params };
   }
