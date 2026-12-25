@@ -5,6 +5,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { useReducedMotion } from 'react-native-reanimated';
 
 import { queryClient } from '@/api/query-client';
 import { AnimatedSplash } from '@/components/animated-splash';
@@ -32,6 +33,7 @@ const theme = {
 export default function RootLayout() {
   useAppStateFocus();
   const isLoggedIn = useAuthStore(state => state.accessToken !== null);
+  const isReducedMotion = useReducedMotion();
   const [isFontLoaded, fontError] = useFonts({
     [FontFamily.base]: require('@/assets/fonts/PretendardVariable.ttf'),
   });
@@ -62,12 +64,18 @@ export default function RootLayout() {
               headerTintColor: Colors.text,
               headerTitleStyle: { fontFamily: FontFamily.base },
               headerBackButtonDisplayMode: 'minimal',
+              // 새 화면은 오른쪽에서 밀려 들어오고 뒤로 가면 되돌아갑니다. 아이폰은 이 값이면 시스템 기본 전환을 씁니다.
+              animation: isReducedMotion ? 'fade' : 'ios_from_right',
             }}
           >
             <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
             <Stack.Screen
               name="(auth)/login"
-              options={{ headerShown: false }}
+              options={{
+                headerShown: false,
+                // 보던 화면 위에 잠깐 열렸다 닫히는 화면이라 아래에서 올라옵니다.
+                animation: isReducedMotion ? 'fade' : 'slide_from_bottom',
+              }}
             />
             <Stack.Screen
               name="(auth)/signup"
