@@ -23,6 +23,7 @@ import { Button } from '@/components/button';
 import { ASSISTANT_TITLE } from '@/constants/assistant';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 import { clearAssistantCache, useAssistantChat } from '@/hooks/use-assistant';
+import { useReadNotificationsOnFocus } from '@/hooks/use-notification';
 import { useTripAccess } from '@/hooks/use-trip';
 import type { AssistantMessage as Message } from '@/types/assistant';
 
@@ -91,10 +92,12 @@ type AssistantChatProps = {
 function AssistantChat({ tripId }: AssistantChatProps) {
   const headerHeight = useHeaderHeight();
   const listRef = useRef<FlatListInstance>(null);
+  useReadNotificationsOnFocus(Number(tripId), 'WEATHER_RECOMMENDED');
   const {
     messages,
     isLoadingHistory,
     hasHistoryError,
+    hasRefreshError,
     isReloadingHistory,
     reloadHistory,
     isPending,
@@ -141,17 +144,22 @@ function AssistantChat({ tripId }: AssistantChatProps) {
   };
 
   // 기록을 못 불러와도 질문은 할 수 있으므로, 안내만 위에 띄웁니다.
-  const renderHistoryError = () => (
-    <View style={styles.status}>
-      <AppText style={styles.guide}>지난 대화를 불러오지 못했어요.</AppText>
-      <Button
-        title={isReloadingHistory ? '불러오는 중…' : '다시 불러오기'}
-        variant="outline"
-        disabled={isPending || isReloadingHistory}
-        onPress={() => reloadHistory()}
-      />
-    </View>
-  );
+  const renderHistoryError = () =>
+    (hasHistoryError || hasRefreshError) && (
+      <View style={styles.status}>
+        <AppText style={styles.guide}>
+          {hasRefreshError
+            ? '새 메시지를 불러오지 못했어요.'
+            : '지난 대화를 불러오지 못했어요.'}
+        </AppText>
+        <Button
+          title={isReloadingHistory ? '불러오는 중…' : '다시 불러오기'}
+          variant="outline"
+          disabled={isPending || isReloadingHistory}
+          onPress={() => reloadHistory()}
+        />
+      </View>
+    );
 
   return (
     <SafeAreaView style={styles.screen} edges={['bottom']}>
@@ -166,7 +174,7 @@ function AssistantChat({ tripId }: AssistantChatProps) {
           </View>
         ) : messages.length === 0 ? (
           <View style={styles.screen}>
-            {hasHistoryError && renderHistoryError()}
+            {renderHistoryError()}
             {/* 화면에만 보이는 인사입니다. 대화 기록에는 남지 않고, 첫 질문을 보내면 사라집니다. */}
             <View style={styles.greeting}>
               <AssistantMessage
@@ -177,7 +185,7 @@ function AssistantChat({ tripId }: AssistantChatProps) {
           </View>
         ) : (
           <>
-            {hasHistoryError && renderHistoryError()}
+            {renderHistoryError()}
             <FlatList
               ref={listRef}
               inverted
