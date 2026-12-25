@@ -7,7 +7,8 @@ import {
   type MutationState,
   type QueryClient,
 } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useEffect } from 'react';
 
 import { createAssistantMessage, getAssistantMessages } from '@/api/assistant';
 import { useLatestWeatherNotification } from '@/hooks/use-notification';
@@ -123,7 +124,7 @@ export function useAssistantChat(tripId: number) {
         ? addWeatherMessages(current, messages, current.length - cached.length)
         : messages;
     },
-    // 그 뒤의 대화는 캐시에 이어 붙이므로, 새 날씨 추천이 왔을 때만 다시 가져옵니다.
+    // 그 뒤의 대화는 캐시에 이어 붙입니다. 새 날씨 추천은 아래에서 직접 다시 받습니다.
     staleTime: Infinity,
     gcTime: Infinity,
     // 실패하면 바로 알리고 사용자가 다시 부릅니다.
@@ -138,7 +139,16 @@ export function useAssistantChat(tripId: number) {
     gcTime: Infinity,
   });
 
-  // 날씨 추천은 서버가 먼저 보내므로, 알림은 왔는데 받아 둔 대화에 없으면 다시 받습니다.
+  // 날씨 추천은 서버가 먼저 보내므로, 화면이 보일 때마다 새로 온 것이 있는지 다시 받습니다.
+  // 알림은 최근 것만 받아 오래된 추천을 놓칠 수 있어, 알림이 있는지와 관계없이 받습니다.
+  const { refetch } = history;
+  useFocusEffect(
+    useCallback(() => {
+      if (queryClient.getQueryData(getMessagesKey(tripId))) void refetch();
+    }, [queryClient, tripId, refetch]),
+  );
+
+  // 화면을 보는 동안 날씨 알림이 왔는데 받아 둔 대화에 없으면 다시 받습니다.
   const { data: weatherNotification } = useLatestWeatherNotification(tripId);
   const weatherCourseId = weatherNotification?.target_id;
   const isWeatherMissing =
