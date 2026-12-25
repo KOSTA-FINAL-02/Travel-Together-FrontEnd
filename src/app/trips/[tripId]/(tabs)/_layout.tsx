@@ -2,13 +2,12 @@ import { Link, Stack, useLocalSearchParams } from 'expo-router';
 import { TabList, Tabs, TabTrigger } from 'expo-router/ui';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
-import { AppText } from '@/components/app-text';
 import { AssistantAvatar } from '@/components/assistant-avatar';
 import { TopTabIndicator } from '@/components/top-tab-indicator';
 import { TopTabButton } from '@/components/top-tab-button';
 import { TripTabSlot } from '@/components/trip/trip-tab-slot';
-import { ASSISTANT_NAME, ASSISTANT_TITLE } from '@/constants/assistant';
-import { Colors, FontSize, Radius, Shadow, Spacing } from '@/constants/theme';
+import { ASSISTANT_TITLE } from '@/constants/assistant';
+import { Colors, Radius, Shadow, Spacing } from '@/constants/theme';
 import { useRemovedFromTrip, useSocketConnection } from '@/hooks/use-socket';
 import { useRefreshTripOnScreenChange, useTrip } from '@/hooks/use-trip';
 
@@ -22,7 +21,7 @@ const TABS = [
 const TAB_NAMES = ['course', 'expenses', 'chat', 'detail'] as const;
 
 /** 안드로이드 헤더 버튼 안의 AI 비서 얼굴 지름 */
-const ASSISTANT_ICON_SIZE = 24;
+const ASSISTANT_ICON_SIZE = 28;
 
 export default function TripTabsLayout() {
   const { tripId } = useLocalSearchParams<{ tripId: string }>();
@@ -65,9 +64,6 @@ export default function TripTabsLayout() {
                       ]}
                     >
                       <AssistantAvatar size={ASSISTANT_ICON_SIZE} />
-                      <AppText style={styles.assistantLabel}>
-                        {ASSISTANT_NAME}
-                      </AppText>
                     </View>
                   )
                 }
@@ -102,22 +98,12 @@ const styles = StyleSheet.create({
   // 웹 헤더는 오른쪽 여백이 없어 화면 끝에 붙습니다.
   assistant: { marginRight: Platform.select({ web: Spacing.md, default: 0 }) },
   assistantButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.xs,
-    paddingVertical: Spacing.xs,
-    paddingLeft: Spacing.xs,
-    paddingRight: Spacing.sm + Spacing.xs,
+    padding: Spacing.xs,
     borderWidth: 1,
     borderColor: Colors.stroke,
     borderRadius: Radius.pill,
     backgroundColor: Colors.surface,
     boxShadow: Shadow.card,
-  },
-  assistantLabel: {
-    fontSize: FontSize.sm,
-    fontWeight: '700',
-    color: Colors.blue,
   },
   pressed: { opacity: 0.6 },
 });

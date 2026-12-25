@@ -10,7 +10,7 @@ import { useReducedMotion } from 'react-native-reanimated';
 import { queryClient } from '@/api/query-client';
 import { AnimatedSplash } from '@/components/animated-splash';
 import { PlaceDetailSheet } from '@/components/place/place-detail-sheet';
-import { ASSISTANT_TITLE } from '@/constants/assistant';
+import { ASSISTANT_NAME } from '@/constants/assistant';
 import { Colors, FontFamily } from '@/constants/theme';
 import { useAppStateFocus } from '@/hooks/use-app-state-focus';
 import { usePushNotification } from '@/hooks/use-push-notification';
@@ -104,7 +104,7 @@ export default function RootLayout() {
               />
               <Stack.Screen
                 name="trips/[tripId]/chatbot"
-                options={{ title: ASSISTANT_TITLE }}
+                options={{ title: ASSISTANT_NAME }}
               />
               <Stack.Screen
                 name="trips/[tripId]/course/add"
