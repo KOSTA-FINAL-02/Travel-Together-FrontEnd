@@ -33,6 +33,7 @@ function createMessage(
     isMine,
     content,
     sentAt: formatTime(now),
+    createdAt: now.getTime(),
     coursePlan,
     recommendedPlaces,
   };
@@ -48,23 +49,29 @@ const getLocalKey = (tripId: number) => ['assistant', 'local', tripId];
 const getAskKey = (tripId: number) => ['assistant', 'ask', tripId];
 
 /**
- * 받아 둔 대화에 없는 날씨 추천만 더합니다. 통째로 바꾸면 답을 기다리는 질문과 코스 등록 상태가 사라집니다.
- * askedCount 는 다시 받는 동안 새로 쌓인 메시지 수로, 추천은 그보다 먼저 온 것이라 그 앞에 넣습니다.
+ * 받아 둔 대화에 없는 날씨 추천만 생성 시각에 맞는 자리에 더합니다. (둘 다 최신순)
+ * 통째로 바꾸면 답을 기다리는 질문과 코스 등록 상태가 사라집니다.
  */
 function addWeatherMessages(
   current: AssistantMessage[],
   saved: AssistantMessage[],
-  askedCount: number,
 ) {
   const ids = new Set(current.map(message => message.id));
-  const added = saved.filter(
-    message => message.id.startsWith('weather-') && !ids.has(message.id),
-  );
-  return [
-    ...current.slice(0, askedCount),
-    ...added,
-    ...current.slice(askedCount),
-  ];
+  const merged = [...current];
+  saved
+    .filter(
+      message => message.id.startsWith('weather-') && !ids.has(message.id),
+    )
+    // 시각이 같아도 서버의 순서가 지켜지도록 오래된 것부터 넣습니다.
+    .reverse()
+    .forEach(message => {
+      const createdAt = message.createdAt ?? 0;
+      const index = merged.findIndex(
+        other => (other.createdAt ?? 0) <= createdAt,
+      );
+      merged.splice(index === -1 ? merged.length : index, 0, message);
+    });
+  return merged;
 }
 
 /** 여행에서 나갔거나 접근이 거부되면, 이 여행의 대화 기록과 받은 답을 버립니다. */
@@ -115,13 +122,14 @@ export function useAssistantChat(tripId: number) {
           isMine: message.is_mine,
           content: message.content,
           sentAt: formatTime(new Date(message.created_at)),
+          createdAt: new Date(message.created_at).getTime(),
           coursePlan: message.course_plan ?? undefined,
           recommendedPlaces: message.recommended_places ?? undefined,
         }))
         .reverse();
       const current = queryClient.getQueryData<AssistantMessage[]>(messagesKey);
       return cached && current
-        ? addWeatherMessages(current, messages, current.length - cached.length)
+        ? addWeatherMessages(current, messages)
         : messages;
     },
     // 그 뒤의 대화는 캐시에 이어 붙입니다. 새 날씨 추천은 아래에서 직접 다시 받습니다.

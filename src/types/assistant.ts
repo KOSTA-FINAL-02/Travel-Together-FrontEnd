@@ -69,6 +69,8 @@ export type AssistantMessage = {
   content: string;
   /** 화면에 보여 줄 시각. 예: 12:33 */
   sentAt: string;
+  /** 생성 시각(ms). 화면에서만 보여 주는 인사와 대기 말에는 없습니다. */
+  createdAt?: number;
   coursePlan?: CoursePlan;
   recommendedPlaces?: RecommendedPlace[];
   /** 제안한 일정을 코스에 등록했으면 true */
