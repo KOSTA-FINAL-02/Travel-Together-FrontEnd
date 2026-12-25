@@ -50,13 +50,13 @@ export function getMockVotes(): Promise<GetVotesResponse> {
   );
 }
 
-/** 목 투표 만들기. 찬반 투표를 7일 뒤 마감으로 목록 맨 앞에 더합니다. 장소는 함덕해수욕장으로 보여 줍니다. */
+/** 목 투표 만들기. 찬반 투표를 목록 맨 앞에 더합니다. end_at 이 없으면 서버처럼 7일 뒤에 마감합니다. 장소는 함덕해수욕장으로 보여 줍니다. */
 export function createMockVote(
   body: CreateVoteRequest,
 ): Promise<CreateVoteResponse> {
   const voteId = Math.max(0, ...mockVotes.map(vote => vote.vote_id)) + 1;
   const now = new Date();
-  const endAt = new Date(now.getTime() + 7 * 86_400_000);
+  const defaultEndAt = new Date(now.getTime() + 7 * 86_400_000);
   const toServerTime = (date: Date) =>
     new Date(date.getTime() - date.getTimezoneOffset() * 60_000)
       .toISOString()
@@ -69,7 +69,7 @@ export function createMockVote(
       description: body.description ?? null,
       place: body.place_id === undefined ? null : HAMDEOK,
       allow_multiple: false,
-      end_at: toServerTime(endAt),
+      end_at: body.end_at ?? toServerTime(defaultEndAt),
       is_ended: false,
       participant_count: 0,
       member_count: 4,

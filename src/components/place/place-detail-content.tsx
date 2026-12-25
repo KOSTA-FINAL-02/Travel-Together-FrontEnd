@@ -243,7 +243,7 @@ export function PlaceDetailContent({
    * 투표 하단 창의 [투표 올리기]: 이 장소의 찬반 투표를 만들고 투표 화면으로 갑니다.
    * 실패하면 안내만 띄우고(useCreateVote) 하단 창과 입력값은 그대로 둡니다.
    */
-  function handleCreateVote({ title, description }: PlaceVoteInput) {
+  function handleCreateVote({ title, description, endAt }: PlaceVoteInput) {
     if (tripId === undefined || isCreatingVote) return;
     createVote(
       {
@@ -251,6 +251,7 @@ export function PlaceDetailContent({
         vote_type: 'PROS_CONS',
         ...(description !== '' && { description }),
         place_id: Number(placeId),
+        end_at: endAt,
         allow_multiple: false,
       },
       {

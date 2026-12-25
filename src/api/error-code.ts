@@ -50,6 +50,8 @@ export const ErrorCode = {
   COURSE_PLACE_HAS_EXPENSE: 40905,
   /** AI 일정 카드를 만든 뒤 여행 날짜나 지역이 바뀜 */
   COURSE_PLAN_OUTDATED: 40906,
+  /** 투표 마감 시각이 이미 지남 */
+  INVALID_VOTE_END_AT: 40007,
   /** 분담 금액의 합계가 지출 금액과 다름 */
   INVALID_SPLIT_AMOUNT: 40004,
   /** 분담자가 현재 구성원이 아니거나 중복됨 */

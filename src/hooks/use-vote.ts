@@ -79,6 +79,16 @@ export function useCreateVote(tripId: number) {
       if (error instanceof ApiError && error.code === ErrorCode.UNAUTHORIZED) {
         return;
       }
+      if (
+        error instanceof ApiError &&
+        error.code === ErrorCode.INVALID_VOTE_END_AT
+      ) {
+        Alert.alert(
+          '마감 시각이 이미 지났어요',
+          '마감 시각을 다시 골라 주세요.',
+        );
+        return;
+      }
       Alert.alert('투표를 올리지 못했어요', '잠시 후 다시 시도해 주세요.');
     },
   });
