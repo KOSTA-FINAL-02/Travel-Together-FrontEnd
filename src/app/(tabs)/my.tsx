@@ -3,6 +3,7 @@ import { Alert, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
+import { BottomTabFadeView } from '@/components/bottom-tab-fade-view';
 import { Button } from '@/components/button';
 import { MyPageContent } from '@/components/member/my-page-content';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
@@ -42,30 +43,34 @@ export default function MyScreen() {
   // 로그인이 끊기면(재발급 실패 등) 이 화면이 보입니다. 로그아웃 상태에서 탭을 누르는 것은 탭 바에서 막습니다.
   if (!isLoggedIn) {
     return (
-      <SafeAreaView style={styles.safeArea} edges={['top']}>
-        <View style={styles.content}>
-          <AppText style={styles.title}>로그인이 필요해요</AppText>
-          <Button title="로그인" onPress={() => router.push('/login')} />
-        </View>
-      </SafeAreaView>
+      <BottomTabFadeView>
+        <SafeAreaView style={styles.safeArea} edges={['top']}>
+          <View style={styles.content}>
+            <AppText style={styles.title}>로그인이 필요해요</AppText>
+            <Button title="로그인" onPress={() => router.push('/login')} />
+          </View>
+        </SafeAreaView>
+      </BottomTabFadeView>
     );
   }
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top']}>
-      <View style={styles.header}>
-        <AppText accessibilityRole="header" style={styles.headerTitle}>
-          마이페이지
-        </AppText>
-      </View>
-      {memberId !== null && nickname !== null ? (
-        <MyPageContent
-          memberId={memberId}
-          nickname={nickname}
-          onLogout={confirmLogout}
-        />
-      ) : null}
-    </SafeAreaView>
+    <BottomTabFadeView>
+      <SafeAreaView style={styles.safeArea} edges={['top']}>
+        <View style={styles.header}>
+          <AppText accessibilityRole="header" style={styles.headerTitle}>
+            마이페이지
+          </AppText>
+        </View>
+        {memberId !== null && nickname !== null ? (
+          <MyPageContent
+            memberId={memberId}
+            nickname={nickname}
+            onLogout={confirmLogout}
+          />
+        ) : null}
+      </SafeAreaView>
+    </BottomTabFadeView>
   );
 }
 

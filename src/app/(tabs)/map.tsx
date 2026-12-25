@@ -15,6 +15,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
+import { BottomTabFadeView } from '@/components/bottom-tab-fade-view';
 import { Button } from '@/components/button';
 import { type MapFocus, type MapPlace, PlaceMap } from '@/components/place-map';
 import {
@@ -182,7 +183,7 @@ export default function MapScreen() {
   }
 
   return (
-    <View style={styles.screen}>
+    <BottomTabFadeView>
       <PlaceMap
         places={mapPlaces}
         // 검색해도 결과에 맞춰 옮기거나 확대하지 않습니다. 시트를 접고 펴도 지도는 그대로 둡니다.
@@ -356,7 +357,7 @@ export default function MapScreen() {
           )}
         </PlaceSearchSheet>
       )}
-    </View>
+    </BottomTabFadeView>
   );
 }
 
@@ -368,7 +369,6 @@ function getSheetTitle(keyword: string, categoryLabel: string | null) {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: Colors.background },
   searchOverlay: { position: 'absolute', left: 0, right: 0, gap: Spacing.sm },
   locationRow: { alignItems: 'flex-end', paddingHorizontal: Spacing.md },
   locationButton: {
