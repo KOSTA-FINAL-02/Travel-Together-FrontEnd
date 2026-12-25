@@ -61,7 +61,7 @@ function addReturnGreeting(
   const greeting: Message = {
     id: 'return-greeting',
     isMine: false,
-    content: `${nickname ? `${nickname}님, ` : ''} 오늘은 뭘 도와드릴까요?`,
+    content: `${nickname ? `${nickname}님, ` : ''}오늘은 뭘 도와드릴까요?`,
     sentAt: '',
   };
   return [
