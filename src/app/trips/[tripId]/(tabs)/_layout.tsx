@@ -75,7 +75,8 @@ export default function TripTabsLayout() {
           ),
         }}
       />
-      <Tabs>
+      {/* 안드로이드의 뒤로 가기가 첫 탭(코스)을 거치지 않고 바로 여행을 나가게 합니다. */}
+      <Tabs options={{ backBehavior: 'none' }}>
         <TabList style={styles.tabList}>
           {TABS.map(tab => (
             <TabTrigger
