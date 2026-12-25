@@ -148,7 +148,10 @@ export default function TripDetailScreen() {
           style: 'destructive',
           onPress: () =>
             deleteTrip(undefined, {
-              onSuccess: () => router.dismissTo('/'),
+              onSuccess: () => {
+                router.dismissTo('/');
+                Alert.alert('여행을 삭제했어요');
+              },
               onError: error =>
                 Alert.alert('삭제하지 못했어요', getDeleteErrorMessage(error)),
             }),

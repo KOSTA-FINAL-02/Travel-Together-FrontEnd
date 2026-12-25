@@ -260,6 +260,18 @@ export function isTripAccessRefused(error: unknown) {
   );
 }
 
+function getDeleteTripKey(tripId: string) {
+  return ['trip', tripId, 'delete'];
+}
+
+/** 이 기기에서 이 여행을 삭제하는 중이거나 삭제했는지 확인합니다. */
+export function isTripDeletedByMe(queryClient: QueryClient, tripId: string) {
+  return queryClient
+    .getMutationCache()
+    .findAll({ mutationKey: getDeleteTripKey(tripId) })
+    .some(({ state }) => state.status !== 'error');
+}
+
 /**
  * 방장이 여행을 삭제합니다. 성공하면 내 여행 목록을 다시 받습니다.
  * 여행이 없다는 응답(40403)은 이미 삭제된 상태이므로 성공으로 봅니다.
@@ -270,6 +282,7 @@ export function useDeleteTrip(tripId: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
+    mutationKey: getDeleteTripKey(tripId),
     mutationFn: async () => {
       try {
         await deleteTrip(tripId);

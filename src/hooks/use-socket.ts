@@ -13,6 +13,7 @@ import {
 } from '@/api/socket';
 import { clearAssistantCache } from '@/hooks/use-assistant';
 import { clearExpenseCache } from '@/hooks/use-expense';
+import { isTripDeletedByMe } from '@/hooks/use-trip';
 
 /**
  * 이 화면이 열려 있는 동안 웹소켓 연결을 유지합니다. 여행방 레이아웃에서 부릅니다.
@@ -83,6 +84,8 @@ export function useRemovedFromTrip(tripId: string) {
     if (getTripId(error.data) !== Number(tripId) || isHandledRef.current) {
       return;
     }
+    // 서버는 여행을 삭제한 방장에게도 같은 에러를 보냅니다. 이때는 상세 화면이 삭제했다고 알리고 홈으로 보냅니다.
+    if (isTripDeletedByMe(queryClient, tripId)) return;
     isHandledRef.current = true;
     Alert.alert(
       '여행에서 나갔거나 내보내졌어요',
