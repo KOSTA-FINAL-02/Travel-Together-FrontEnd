@@ -27,7 +27,7 @@ import { useReadNotificationsOnFocus } from '@/hooks/use-notification';
 import { useTripAccess } from '@/hooks/use-trip';
 import type { AssistantMessage as Message } from '@/types/assistant';
 
-/** 대화가 없을 때 보여 주는 AI 비서의 인사. 보낸 시각은 없습니다. */
+/** 대화 맨 위에 늘 보여 주는 AI 비서의 인사. 화면에만 보이고 대화 기록에는 없어 보낸 시각이 없습니다. */
 const GREETING_MESSAGE: Message = {
   id: 'greeting',
   isMine: false,
@@ -172,17 +172,6 @@ function AssistantChat({ tripId }: AssistantChatProps) {
           <View style={styles.empty}>
             <ActivityIndicator color={Colors.main} />
           </View>
-        ) : messages.length === 0 ? (
-          <View style={styles.screen}>
-            {renderHistoryError()}
-            {/* 화면에만 보이는 인사입니다. 대화 기록에는 남지 않고, 첫 질문을 보내면 사라집니다. */}
-            <View style={styles.greeting}>
-              <AssistantMessage
-                message={GREETING_MESSAGE}
-                tripId={Number(tripId)}
-              />
-            </View>
-          </View>
         ) : (
           <>
             {renderHistoryError()}
@@ -210,6 +199,13 @@ function AssistantChat({ tripId }: AssistantChatProps) {
                 </View>
               )}
               ListHeaderComponent={renderStatus()}
+              // 뒤집힌 목록의 Footer 라서 첫 메시지 위에 보입니다.
+              ListFooterComponent={
+                <AssistantMessage
+                  message={GREETING_MESSAGE}
+                  tripId={Number(tripId)}
+                />
+              }
               keyboardShouldPersistTaps="handled"
             />
           </>
@@ -227,15 +223,20 @@ function AssistantChat({ tripId }: AssistantChatProps) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Colors.background },
-  // 뒤집힌 목록에서는 paddingTop 이 화면 아래쪽 여백이 됩니다.
-  messages: { paddingHorizontal: Spacing.md, paddingTop: Spacing.md },
+  // 뒤집힌 목록에서는 paddingTop 이 화면 아래쪽 여백이 되고, flex-end 가 위쪽 정렬이 됩니다.
+  // 위쪽에 맞춰야 대화가 짧을 때도 인사가 맨 위에 그대로 있습니다.
+  messages: {
+    flexGrow: 1,
+    justifyContent: 'flex-end',
+    paddingHorizontal: Spacing.md,
+    paddingTop: Spacing.md,
+  },
   empty: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     gap: Spacing.sm,
   },
-  greeting: { paddingHorizontal: Spacing.md },
   status: { alignItems: 'center', gap: Spacing.sm, paddingTop: Spacing.md },
   guide: { fontSize: FontSize.body, color: Colors.textSecondary },
   inputArea: { padding: Spacing.md },
