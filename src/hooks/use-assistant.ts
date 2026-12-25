@@ -47,6 +47,10 @@ const getMessagesKey = (tripId: number) => ['assistant', 'messages', tripId];
 /** 지난 대화를 못 불러온 동안 주고받은 대화 */
 const getLocalKey = (tripId: number) => ['assistant', 'local', tripId];
 const getAskKey = (tripId: number) => ['assistant', 'ask', tripId];
+const getRefreshKey = (tripId: number) => ['assistant', 'refresh', tripId];
+
+/** 받아 둔 대화를 다시 받은 결과. requestId 는 가장 최근에 보낸 요청입니다. */
+type RefreshState = { requestId: symbol; hasError: boolean };
 
 /**
  * 받아 둔 대화에 없는 날씨 추천만 생성 시각에 맞는 자리에 더합니다. (둘 다 최신순)
@@ -78,6 +82,7 @@ function addWeatherMessages(
 export function clearAssistantCache(queryClient: QueryClient, tripId: number) {
   queryClient.removeQueries({ queryKey: getMessagesKey(tripId) });
   queryClient.removeQueries({ queryKey: getLocalKey(tripId) });
+  queryClient.removeQueries({ queryKey: getRefreshKey(tripId) });
   const mutationCache = queryClient.getMutationCache();
   mutationCache
     .findAll({ mutationKey: getAskKey(tripId) })
@@ -93,6 +98,7 @@ export function useAssistantChat(tripId: number) {
   const messagesKey = getMessagesKey(tripId);
   const mutationKey = getAskKey(tripId);
   const localKey = getLocalKey(tripId);
+  const refreshKey = getRefreshKey(tripId);
 
   // 화면을 다시 열어도 답을 기다리는 중인지, 실패했는지 알 수 있게 합니다.
   const states = useMutationState({
@@ -106,16 +112,37 @@ export function useAssistantChat(tripId: number) {
   });
   const latest = states.at(-1);
 
+  /** 다시 받고 성공했는지 남깁니다. 대화 캐시를 고치면 history 의 오류가 지워져서 따로 둡니다. */
+  const refreshMessages = async () => {
+    const requestId = Symbol();
+    // 그 사이 새 요청을 보냈거나 기록을 버렸으면 남기지 않습니다.
+    const finish = (hasError: boolean) =>
+      queryClient.setQueryData<RefreshState>(refreshKey, current =>
+        current?.requestId === requestId ? { requestId, hasError } : current,
+      );
+    queryClient.setQueryData<RefreshState>(refreshKey, current => ({
+      requestId,
+      hasError: current?.hasError ?? false,
+    }));
+    try {
+      const saved = await getAssistantMessages(tripId);
+      finish(false);
+      return saved;
+    } catch (error) {
+      finish(true);
+      throw error;
+    }
+  };
+
   const history = useQuery({
     queryKey: messagesKey,
     // 최신 것부터 오래된 순입니다. (inverted 목록용)
     queryFn: async (context): Promise<AssistantMessage[]> => {
       const cached = queryClient.getQueryData<AssistantMessage[]>(messagesKey);
       // 받아 둔 대화가 있으면 signal 을 쓰지 않습니다. 화면을 나가 취소되면 그 사이 한 질문까지 되돌려집니다.
-      const saved = await getAssistantMessages(
-        tripId,
-        cached ? undefined : context.signal,
-      );
+      const saved = cached
+        ? await refreshMessages()
+        : await getAssistantMessages(tripId, context.signal);
       const messages = saved
         .map(message => ({
           id: message.message_id,
@@ -142,6 +169,13 @@ export function useAssistantChat(tripId: number) {
   });
   const local = useQuery<AssistantMessage[]>({
     queryKey: localKey,
+    queryFn: skipToken,
+    staleTime: Infinity,
+    gcTime: Infinity,
+  });
+
+  const refresh = useQuery<RefreshState>({
+    queryKey: refreshKey,
     queryFn: skipToken,
     staleTime: Infinity,
     gcTime: Infinity,
@@ -238,7 +272,8 @@ export function useAssistantChat(tripId: number) {
     isLoadingHistory: history.isPending && history.errorUpdateCount === 0,
     hasHistoryError: history.data === undefined && history.errorUpdateCount > 0,
     /** 받아 둔 대화는 있지만 새 날씨 추천을 다시 받지 못했으면 true */
-    hasRefreshError: history.data !== undefined && history.isError,
+    hasRefreshError:
+      history.data !== undefined && refresh.data?.hasError === true,
     isReloadingHistory: history.isFetching,
     reloadHistory: history.refetch,
     isPending: latest?.status === 'pending',
