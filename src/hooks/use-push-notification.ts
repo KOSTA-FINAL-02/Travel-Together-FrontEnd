@@ -26,7 +26,11 @@ function handlePress({
       .catch(() => undefined)
       .then(() => refreshNotifications(queryClient));
   }
-  router.push(getNotificationHref(notification_type, trip_id));
+  // 같은 여행의 같은 화면이 이미 열려 있으면 또 쌓지 않고 그 화면을 맨 위로 옮깁니다.
+  // 작성 중이던 화면은 닫지 않고 그 아래에 남깁니다.
+  router.push(getNotificationHref(notification_type, trip_id), {
+    dangerouslySingular: true,
+  });
 }
 
 /**
