@@ -29,7 +29,7 @@ export function BottomTabFadeView({ children }: PropsWithChildren) {
     }
     opacity.set(
       withTiming(1, {
-        duration: Motion.tab,
+        duration: Motion.base,
         easing: Easing.bezier(...Motion.easeSlide),
         // 움직임이 없는 효과라 '동작 줄이기'에서도 그대로 둡니다.
         reduceMotion: ReduceMotion.Never,
