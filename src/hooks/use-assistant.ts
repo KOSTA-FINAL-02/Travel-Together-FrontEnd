@@ -46,6 +46,26 @@ const getMessagesKey = (tripId: number) => ['assistant', 'messages', tripId];
 const getLocalKey = (tripId: number) => ['assistant', 'local', tripId];
 const getAskKey = (tripId: number) => ['assistant', 'ask', tripId];
 
+/**
+ * 받아 둔 대화에 없는 날씨 추천만 더합니다. 통째로 바꾸면 답을 기다리는 질문과 코스 등록 상태가 사라집니다.
+ * askedCount 는 다시 받는 동안 새로 쌓인 메시지 수로, 추천은 그보다 먼저 온 것이라 그 앞에 넣습니다.
+ */
+function addWeatherMessages(
+  current: AssistantMessage[],
+  saved: AssistantMessage[],
+  askedCount: number,
+) {
+  const ids = new Set(current.map(message => message.id));
+  const added = saved.filter(
+    message => message.id.startsWith('weather-') && !ids.has(message.id),
+  );
+  return [
+    ...current.slice(0, askedCount),
+    ...added,
+    ...current.slice(askedCount),
+  ];
+}
+
 /** 여행에서 나갔거나 접근이 거부되면, 이 여행의 대화 기록과 받은 답을 버립니다. */
 export function clearAssistantCache(queryClient: QueryClient, tripId: number) {
   queryClient.removeQueries({ queryKey: getMessagesKey(tripId) });
@@ -81,9 +101,14 @@ export function useAssistantChat(tripId: number) {
   const history = useQuery({
     queryKey: messagesKey,
     // 최신 것부터 오래된 순입니다. (inverted 목록용)
-    queryFn: async ({ signal }): Promise<AssistantMessage[]> => {
-      const saved = await getAssistantMessages(tripId, signal);
-      return saved
+    queryFn: async (context): Promise<AssistantMessage[]> => {
+      const cached = queryClient.getQueryData<AssistantMessage[]>(messagesKey);
+      // 받아 둔 대화가 있으면 signal 을 쓰지 않습니다. 화면을 나가 취소되면 그 사이 한 질문까지 되돌려집니다.
+      const saved = await getAssistantMessages(
+        tripId,
+        cached ? undefined : context.signal,
+      );
+      const messages = saved
         .map(message => ({
           id: message.message_id,
           isMine: message.is_mine,
@@ -93,8 +118,12 @@ export function useAssistantChat(tripId: number) {
           recommendedPlaces: message.recommended_places ?? undefined,
         }))
         .reverse();
+      const current = queryClient.getQueryData<AssistantMessage[]>(messagesKey);
+      return cached && current
+        ? addWeatherMessages(current, messages, current.length - cached.length)
+        : messages;
     },
-    // 다시 불러오면 답을 기다리는 질문이 사라질 수 있어 한 번만 가져옵니다.
+    // 그 뒤의 대화는 캐시에 이어 붙이므로, 새 날씨 추천이 왔을 때만 다시 가져옵니다.
     staleTime: Infinity,
     gcTime: Infinity,
     // 실패하면 바로 알리고 사용자가 다시 부릅니다.
