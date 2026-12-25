@@ -40,7 +40,7 @@ export function ChatBubble({
 const styles = StyleSheet.create({
   bubble: {
     maxWidth: '85%',
-    paddingHorizontal: Spacing.md,
+    paddingHorizontal: Spacing.sm + Spacing.xs,
     paddingVertical: Spacing.sm,
     borderRadius: Radius.card,
     borderCurve: 'continuous',
