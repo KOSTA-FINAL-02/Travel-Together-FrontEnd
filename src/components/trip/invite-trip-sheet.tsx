@@ -1,0 +1,114 @@
+import * as Clipboard from 'expo-clipboard';
+import { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+
+import { shareInvite } from '@/api/kakao-share';
+import { AppText } from '@/components/app-text';
+import { BottomSheet } from '@/components/bottom-sheet';
+import { Button } from '@/components/button';
+import { KakaoButton } from '@/components/kakao-button';
+import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
+
+type InviteTripSheetProps = {
+  tripName: string;
+  inviteCode: string;
+  onClose: () => void;
+};
+
+/** 친구를 초대하는 하단 창. 초대 코드를 보여주고 공유·복사할 수 있습니다. 열 때만 렌더링합니다. */
+export function InviteTripSheet({
+  tripName,
+  inviteCode,
+  onClose,
+}: InviteTripSheetProps) {
+  const [isCopied, setIsCopied] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
+
+  const handleCopy = async () => {
+    // 웹에서는 실패해도 예외 없이 false 를 돌려줄 수 있습니다.
+    let isSuccess = false;
+    try {
+      isSuccess = await Clipboard.setStringAsync(inviteCode);
+    } catch {
+      isSuccess = false;
+    }
+    setIsCopied(isSuccess);
+    setErrorMessage(isSuccess ? '' : '코드를 복사하지 못했어요.');
+  };
+
+  const handleShare = async () => {
+    try {
+      await shareInvite(tripName, inviteCode);
+      setErrorMessage('');
+    } catch (error) {
+      console.warn('초대 공유 실패', error);
+      setErrorMessage('공유하지 못했어요. 코드를 복사해 주세요.');
+    }
+  };
+
+  return (
+    <BottomSheet
+      onClose={onClose}
+      header={() => (
+        <View style={styles.heading}>
+          <AppText accessibilityRole="header" style={styles.title}>
+            친구 초대하기
+          </AppText>
+          <AppText style={styles.description}>
+            {`친구가 이 코드를 입력하면 '${tripName}'에 참여할 수 있어요.`}
+          </AppText>
+        </View>
+      )}
+    >
+      {() => (
+        <View style={styles.content}>
+          <View style={styles.codeBox}>
+            <AppText selectable style={styles.code}>
+              {inviteCode}
+            </AppText>
+          </View>
+
+          <View style={styles.actions}>
+            <KakaoButton
+              title="카카오톡으로 친구 초대하기"
+              onPress={handleShare}
+            />
+            <Button
+              title={isCopied ? '복사했어요' : '코드 복사하기'}
+              onPress={handleCopy}
+            />
+            {errorMessage ? (
+              <AppText style={styles.error}>{errorMessage}</AppText>
+            ) : null}
+          </View>
+        </View>
+      )}
+    </BottomSheet>
+  );
+}
+
+const styles = StyleSheet.create({
+  content: { padding: Spacing.md, gap: Spacing.md },
+  heading: {
+    gap: Spacing.xs,
+    paddingTop: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+  },
+  title: { fontSize: FontSize.lg, fontWeight: '700', color: Colors.text },
+  description: { fontSize: FontSize.body, color: Colors.textSecondary },
+  codeBox: {
+    alignItems: 'center',
+    paddingVertical: Spacing.md,
+    borderRadius: Radius.md,
+    borderCurve: 'continuous',
+    backgroundColor: Colors.highlight,
+  },
+  code: {
+    fontSize: FontSize.xl,
+    fontWeight: '700',
+    letterSpacing: 2,
+    color: Colors.text,
+  },
+  actions: { gap: Spacing.sm },
+  error: { fontSize: FontSize.sm, color: Colors.danger },
+});
