@@ -219,6 +219,8 @@ export function useAssistantChat(tripId: number) {
     // 처음 불러오는 동안만 입력을 막습니다. 한 번 실패한 뒤의 재시도는 막지 않습니다.
     isLoadingHistory: history.isPending && history.errorUpdateCount === 0,
     hasHistoryError: history.data === undefined && history.errorUpdateCount > 0,
+    /** 받아 둔 대화는 있지만 새 날씨 추천을 다시 받지 못했으면 true */
+    hasRefreshError: history.data !== undefined && history.isError,
     isReloadingHistory: history.isFetching,
     reloadHistory: history.refetch,
     isPending: latest?.status === 'pending',
