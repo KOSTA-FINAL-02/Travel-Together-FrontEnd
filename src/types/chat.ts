@@ -1,7 +1,10 @@
 // 필드 이름은 서버 그대로 snake_case 로 적습니다.
 
-/** 메시지 종류. SYSTEM 은 여행 참여·나가기처럼 서버가 남기는 알림입니다. */
-export type MessageType = 'TEXT' | 'SYSTEM';
+/**
+ * 메시지 종류. SYSTEM 은 여행 참여·나가기처럼 서버가 남기는 알림입니다.
+ * VOTE 는 투표를 만들면 만든 사람의 메시지로 오고, content 가 투표 제목입니다.
+ */
+export type MessageType = 'TEXT' | 'SYSTEM' | 'VOTE';
 
 /** 채팅 메시지. 이전 메시지 조회와 실시간 전송이 같은 형식을 씁니다. */
 export type ChatMessage = {

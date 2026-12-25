@@ -3,43 +3,30 @@ import { Vote } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
-import { PressableScale } from '@/components/pressable-scale';
+import { Button } from '@/components/button';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
+
+const ICON_SIZE = 20;
 
 type SharedVoteCardProps = {
   tripId: string;
   voteTitle: string;
-  placeName: string;
-  placeCategory: string;
 };
 
-/** 채팅에 공유된 투표. 투표 버튼을 누르면 투표 화면으로 갑니다. */
-export function SharedVoteCard({
-  tripId,
-  voteTitle,
-  placeName,
-  placeCategory,
-}: SharedVoteCardProps) {
+/** 채팅에 공유된 투표. 버튼을 누르면 투표 목록으로 갑니다. */
+export function SharedVoteCard({ tripId, voteTitle }: SharedVoteCardProps) {
   return (
     <View style={styles.card}>
       <View style={styles.header}>
-        <Vote size={20} color={Colors.textStrong} />
+        <Vote size={ICON_SIZE} color={Colors.textStrong} style={styles.icon} />
         <AppText style={styles.title}>{voteTitle}</AppText>
       </View>
-      <View style={styles.place}>
-        <View style={styles.placeText}>
-          <AppText style={styles.placeName}>{placeName}</AppText>
-          <AppText style={styles.category}>{placeCategory}</AppText>
-        </View>
-        <Link
-          href={{ pathname: '/trips/[tripId]/votes', params: { tripId } }}
-          asChild
-        >
-          <PressableScale accessibilityRole="link" style={styles.button}>
-            <AppText style={styles.buttonText}>투표</AppText>
-          </PressableScale>
-        </Link>
-      </View>
+      <Link
+        href={{ pathname: '/trips/[tripId]/votes', params: { tripId } }}
+        asChild
+      >
+        <Button title="투표하러 가기" size="sm" accessibilityRole="link" />
+      </Link>
     </View>
   );
 }
@@ -47,7 +34,7 @@ export function SharedVoteCard({
 const styles = StyleSheet.create({
   card: {
     flexShrink: 1,
-    gap: Spacing.sm,
+    gap: Spacing.sm + Spacing.xs,
     padding: Spacing.sm + Spacing.xs,
     borderWidth: 1,
     borderColor: Colors.stroke,
@@ -55,42 +42,13 @@ const styles = StyleSheet.create({
     borderCurve: 'continuous',
     backgroundColor: Colors.surface,
   },
-  header: { flexDirection: 'row', alignItems: 'center', gap: Spacing.xs },
+  // 제목이 여러 줄이면 아이콘을 첫 줄에 맞춥니다.
+  header: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.xs },
+  icon: { flexShrink: 0 },
   title: {
     flexShrink: 1,
     fontSize: FontSize.title,
+    lineHeight: ICON_SIZE,
     color: Colors.textStrong,
-  },
-  place: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.md,
-    padding: Spacing.sm,
-    borderRadius: Radius.sm,
-    backgroundColor: Colors.lightBlue,
-  },
-  placeText: { flexShrink: 1, gap: Spacing.xs },
-  placeName: {
-    fontSize: FontSize.title,
-    fontWeight: '700',
-    color: Colors.black,
-  },
-  category: {
-    fontSize: FontSize.xs,
-    fontWeight: '500',
-    color: Colors.textSecondary,
-  },
-  button: {
-    minHeight: 48,
-    justifyContent: 'center',
-    paddingHorizontal: Spacing.md,
-    borderRadius: Radius.md,
-    borderCurve: 'continuous',
-    backgroundColor: Colors.surface,
-  },
-  buttonText: {
-    fontSize: FontSize.title,
-    fontWeight: '600',
-    color: Colors.blue,
   },
 });

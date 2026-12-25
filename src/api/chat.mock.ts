@@ -79,6 +79,24 @@ const RECENT_MESSAGES: ChatMessage[] = [
     content: '투표로 정하자',
     created_at: '2026-12-20T12:33:20',
   },
+  {
+    message_id: 48,
+    member_id: 1,
+    nickname: '나',
+    message_type: 'VOTE',
+    content: '성산일출봉 갈까?',
+    created_at: '2026-12-20T12:33:50',
+  },
+  {
+    message_id: 49,
+    member_id: 2,
+    nickname: '지민',
+    message_type: 'VOTE',
+    // 투표 제목은 최대 50자입니다.
+    content:
+      '둘째 날 오후에 함덕해수욕장에서 놀다가 저녁은 근처 흑돼지 거리에서 먹는 일정으로 갈까요?',
+    created_at: '2026-12-20T12:34:00',
+  },
 ];
 
 const MOCK_MESSAGES = [...OLD_MESSAGES, ...RECENT_MESSAGES];
