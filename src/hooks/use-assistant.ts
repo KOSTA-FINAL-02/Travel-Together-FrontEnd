@@ -7,8 +7,10 @@ import {
   type MutationState,
   type QueryClient,
 } from '@tanstack/react-query';
+import { useEffect } from 'react';
 
 import { createAssistantMessage, getAssistantMessages } from '@/api/assistant';
+import { useLatestWeatherNotification } from '@/hooks/use-notification';
 import { useAuthStore } from '@/stores/auth-store';
 import type {
   AssistantMessage,
@@ -106,6 +108,31 @@ export function useAssistantChat(tripId: number) {
     staleTime: Infinity,
     gcTime: Infinity,
   });
+
+  // 날씨 추천은 서버가 먼저 보내므로, 알림은 왔는데 받아 둔 대화에 없으면 다시 받습니다.
+  const { data: weatherNotification } = useLatestWeatherNotification(tripId);
+  const weatherCourseId = weatherNotification?.target_id;
+  const isWeatherMissing =
+    weatherCourseId != null &&
+    history.data !== undefined &&
+    !history.data.some(message =>
+      message.id.startsWith(`weather-${weatherCourseId}-`),
+    );
+  const isBusy = latest?.status === 'pending' || latest?.status === 'error';
+
+  useEffect(() => {
+    if (isWeatherMissing && !isBusy) {
+      void queryClient.invalidateQueries({
+        queryKey: getMessagesKey(tripId),
+      });
+    }
+  }, [
+    isWeatherMissing,
+    isBusy,
+    queryClient,
+    tripId,
+    weatherNotification?.notification_id,
+  ]);
 
   /** 지금 대화를 쌓는 곳 */
   const getChatKey = () =>

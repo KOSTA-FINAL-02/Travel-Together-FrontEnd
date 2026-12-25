@@ -23,6 +23,7 @@ import { Button } from '@/components/button';
 import { ASSISTANT_TITLE } from '@/constants/assistant';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 import { clearAssistantCache, useAssistantChat } from '@/hooks/use-assistant';
+import { useReadNotificationsOnFocus } from '@/hooks/use-notification';
 import { useTripAccess } from '@/hooks/use-trip';
 import type { AssistantMessage as Message } from '@/types/assistant';
 
@@ -91,6 +92,7 @@ type AssistantChatProps = {
 function AssistantChat({ tripId }: AssistantChatProps) {
   const headerHeight = useHeaderHeight();
   const listRef = useRef<FlatListInstance>(null);
+  useReadNotificationsOnFocus(Number(tripId), 'WEATHER_RECOMMENDED');
   const {
     messages,
     isLoadingHistory,

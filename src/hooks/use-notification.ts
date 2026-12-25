@@ -66,6 +66,28 @@ export function useUnreadNotifications() {
   });
 }
 
+/** 이 여행의 가장 최근 날씨 추천 알림. 읽은 것도 포함하고, 화면이 보일 때마다 다시 받습니다. */
+export function useLatestWeatherNotification(tripId: number) {
+  const queryClient = useQueryClient();
+
+  useFocusEffect(
+    useCallback(() => {
+      void refreshNotifications(queryClient);
+    }, [queryClient]),
+  );
+
+  return useQuery({
+    queryKey: NOTIFICATION_LIST_KEY,
+    queryFn: ({ signal }) => getNotifications(signal),
+    select: notifications =>
+      notifications.find(
+        notification =>
+          notification.trip_id === tripId &&
+          notification.notification_type === 'WEATHER_RECOMMENDED',
+      ),
+  });
+}
+
 /** 알림을 읽음 처리합니다. 실패해도 목록을 다시 받아 서버와 맞춥니다. */
 export function useReadNotification() {
   const queryClient = useQueryClient();
