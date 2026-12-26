@@ -23,9 +23,10 @@ import {
   PlaceCategoryChips,
 } from '@/components/place-category-chips';
 import { getDetailHeight } from '@/components/place/place-detail-sheet';
-import { PlaceSearchBar } from '@/components/place/place-search-bar';
+import { PlaceSearchBar } from '@/components/place-search-bar';
 import { PlaceSearchItem } from '@/components/place/place-search-item';
 import { PEEK_HEIGHT, PlaceSearchSheet } from '@/components/place-search-sheet';
+import { PressableScale } from '@/components/pressable-scale';
 import { PLACE_CATEGORIES } from '@/constants/place-category';
 import { Colors, FontSize, Radius, Shadow, Spacing } from '@/constants/theme';
 import { useMyLocation } from '@/hooks/use-my-location';
@@ -221,7 +222,8 @@ export default function MapScreen() {
           onSelect={handleSelectCategory}
         />
         <View style={styles.locationRow} pointerEvents="box-none">
-          <Pressable
+          <PressableScale
+            feedback="fade"
             accessibilityRole="button"
             accessibilityLabel="내 위치로 이동"
             onPress={() => void handlePressMyLocation()}
@@ -236,7 +238,7 @@ export default function MapScreen() {
                 />
               )}
             </View>
-          </Pressable>
+          </PressableScale>
         </View>
       </View>
 

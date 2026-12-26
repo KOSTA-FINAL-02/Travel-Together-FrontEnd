@@ -1,13 +1,8 @@
 import { SendHorizontal } from 'lucide-react-native';
 import { useState } from 'react';
-import {
-  Pressable,
-  StyleSheet,
-  TextInput,
-  View,
-  type TextInputProps,
-} from 'react-native';
+import { StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 
+import { PressableScale } from '@/components/pressable-scale';
 import {
   Colors,
   FontFamily,
@@ -48,7 +43,8 @@ export function ChatInput({ onSubmit, ...props }: ChatInputProps) {
         onSubmitEditing={handleSubmit}
         style={styles.input}
       />
-      <Pressable
+      <PressableScale
+        feedback="fade"
         accessibilityRole="button"
         accessibilityLabel="보내기"
         accessibilityState={{ disabled: !canSubmit }}
@@ -60,7 +56,7 @@ export function ChatInput({ onSubmit, ...props }: ChatInputProps) {
           size={20}
           color={canSubmit ? Colors.main : Colors.border}
         />
-      </Pressable>
+      </PressableScale>
     </View>
   );
 }

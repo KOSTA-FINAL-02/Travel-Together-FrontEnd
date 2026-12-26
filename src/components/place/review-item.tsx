@@ -1,8 +1,9 @@
 import { User } from 'lucide-react-native';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { CategoryTag } from '@/components/place/category-tag';
+import { PressableScale } from '@/components/pressable-scale';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 import type { Review } from '@/types/place';
 
@@ -38,18 +39,24 @@ export function ReviewItem({ review, onEdit, onDelete }: ReviewItemProps) {
       {(onEdit || onDelete) && (
         <View style={styles.actions}>
           {onEdit && (
-            <Pressable accessibilityRole="button" hitSlop={8} onPress={onEdit}>
+            <PressableScale
+              feedback="fade"
+              accessibilityRole="button"
+              hitSlop={8}
+              onPress={onEdit}
+            >
               <AppText style={styles.edit}>수정</AppText>
-            </Pressable>
+            </PressableScale>
           )}
           {onDelete && (
-            <Pressable
+            <PressableScale
+              feedback="fade"
               accessibilityRole="button"
               hitSlop={8}
               onPress={onDelete}
             >
               <AppText style={styles.delete}>삭제</AppText>
-            </Pressable>
+            </PressableScale>
           )}
         </View>
       )}

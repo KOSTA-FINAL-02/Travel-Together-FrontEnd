@@ -1,13 +1,14 @@
 import { router } from 'expo-router';
 import { ChevronRight } from 'lucide-react-native';
 import { useState } from 'react';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { Input } from '@/components/input';
 import { BankSelect } from '@/components/member/bank-select';
 import { TermsAgreement } from '@/components/member/terms-agreement';
+import { PressableScale } from '@/components/pressable-scale';
 import { ACCOUNT_TERMS } from '@/constants/terms';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 import { BANKS } from '@/constants/bank';
@@ -203,16 +204,17 @@ export function ProfileForm({ member, returnTripId }: ProfileFormProps) {
             <AppText style={styles.error}>{accountError}</AppText>
           ) : null}
           {member.account_num !== null ? (
-            <Pressable
+            <PressableScale
+              feedback="fade"
               accessibilityRole="button"
               disabled={update.isPending || deleteAccount.isPending}
               onPress={confirmDeleteAccount}
-              style={styles.deleteAccount}
+              containerStyle={styles.deleteAccount}
             >
               <AppText style={styles.clear}>
                 {deleteAccount.isPending ? '삭제 중…' : '계좌 삭제'}
               </AppText>
-            </Pressable>
+            </PressableScale>
           ) : null}
           {deleteAccount.error ? (
             <AppText accessibilityRole="alert" style={styles.error}>
@@ -234,16 +236,21 @@ export function ProfileForm({ member, returnTripId }: ProfileFormProps) {
               </AppText>
             ) : null}
             {/* 고른 은행은 해제할 수 없어, 동의하지 않을 때 입력을 비울 방법을 둡니다. */}
-            <Pressable accessibilityRole="button" onPress={handleClearAccount}>
+            <PressableScale
+              feedback="fade"
+              accessibilityRole="button"
+              onPress={handleClearAccount}
+            >
               <AppText style={styles.clear}>
                 동의하지 않고 계좌 입력 지우기
               </AppText>
-            </Pressable>
+            </PressableScale>
           </View>
         ) : null}
         {/* 카카오 회원(이메일 없음)은 비밀번호가 없습니다. */}
         {member.email !== null ? (
-          <Pressable
+          <PressableScale
+            feedback="fade"
             accessibilityRole="link"
             onPress={() => router.push('/profile/password')}
           >
@@ -251,7 +258,7 @@ export function ProfileForm({ member, returnTripId }: ProfileFormProps) {
               <AppText style={styles.passwordText}>비밀번호 변경하기</AppText>
               <ChevronRight color={Colors.textSecondary} size={18} />
             </View>
-          </Pressable>
+          </PressableScale>
         ) : null}
       </View>
 
@@ -272,16 +279,17 @@ export function ProfileForm({ member, returnTripId }: ProfileFormProps) {
             {withdraw.error.message}
           </AppText>
         ) : null}
-        <Pressable
+        <PressableScale
+          feedback="fade"
           accessibilityRole="button"
           disabled={update.isPending || withdraw.isPending}
           onPress={confirmWithdraw}
-          style={styles.withdraw}
+          containerStyle={styles.withdraw}
         >
           <AppText style={styles.clear}>
             {withdraw.isPending ? '탈퇴 중…' : '회원 탈퇴'}
           </AppText>
-        </Pressable>
+        </PressableScale>
       </View>
     </View>
   );

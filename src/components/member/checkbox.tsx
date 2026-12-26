@@ -1,7 +1,8 @@
 import { Square, SquareCheck } from 'lucide-react-native';
-import { Pressable, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
 
 import { AppText } from '@/components/app-text';
+import { PressableScale } from '@/components/pressable-scale';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 
 type CheckboxProps = {
@@ -14,7 +15,8 @@ export function Checkbox({ label, isChecked, onChange }: CheckboxProps) {
   const Icon = isChecked ? SquareCheck : Square;
 
   return (
-    <Pressable
+    <PressableScale
+      feedback="fade"
       accessibilityRole="checkbox"
       accessibilityState={{ checked: isChecked }}
       aria-checked={isChecked}
@@ -24,7 +26,7 @@ export function Checkbox({ label, isChecked, onChange }: CheckboxProps) {
     >
       <Icon color={isChecked ? Colors.main : Colors.textSecondary} size={16} />
       <AppText style={styles.label}>{label}</AppText>
-    </Pressable>
+    </PressableScale>
   );
 }
 

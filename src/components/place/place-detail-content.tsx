@@ -28,6 +28,7 @@ import {
 import { ReviewItem } from '@/components/place/review-item';
 import { ReviewSheet } from '@/components/place/review-sheet';
 import { PlaceMap } from '@/components/place-map';
+import { PressableScale } from '@/components/pressable-scale';
 import { getCategoryLabel } from '@/constants/category';
 import { PLACE_CATEGORIES } from '@/constants/place-category';
 import { Colors, FontSize, Radius, Shadow, Spacing } from '@/constants/theme';
@@ -423,26 +424,27 @@ export function PlaceDetailContent({
                   후기
                 </AppText>
                 {categoryId !== undefined && (
-                  <Pressable
+                  <PressableScale
                     accessibilityRole="button"
                     onPress={() => runWithLogin(() => openReviewSheet(null))}
                   >
                     <View style={styles.writeButton}>
                       <AppText style={styles.writeLabel}>후기 쓰기</AppText>
                     </View>
-                  </Pressable>
+                  </PressableScale>
                 )}
               </View>
               {reviews === undefined ? (
                 hasReviewsError ? (
-                  <Pressable
+                  <PressableScale
+                    feedback="fade"
                     accessibilityRole="button"
                     onPress={() => void refetchReviews()}
                   >
                     <AppText style={styles.empty}>
                       후기를 불러오지 못했어요. 눌러서 다시 불러오기
                     </AppText>
-                  </Pressable>
+                  </PressableScale>
                 ) : (
                   <ActivityIndicator color={Colors.blue} />
                 )
@@ -478,7 +480,8 @@ export function PlaceDetailContent({
       <SafeAreaView style={styles.footer} edges={['bottom']}>
         {tripId !== undefined && (
           <View style={styles.footerRow}>
-            <Pressable
+            <PressableScale
+              feedback="fade"
               accessibilityRole="button"
               accessibilityLabel={
                 isBookmarkRetry
@@ -512,7 +515,7 @@ export function PlaceDetailContent({
                   fill={isBookmarked ? Colors.blue : 'none'}
                 />
               </View>
-            </Pressable>
+            </PressableScale>
             <View style={styles.footerButtons}>
               <View style={styles.footerButton}>
                 <Button
@@ -587,16 +590,17 @@ export function PlaceDetailContent({
           edges={['top']}
           pointerEvents="box-none"
         >
-          <Pressable
+          <PressableScale
+            feedback="fade"
             accessibilityRole="button"
             accessibilityLabel="뒤로 가기"
-            style={styles.backArea}
+            containerStyle={styles.backArea}
             onPress={onClose}
           >
             <View style={styles.backButton}>
               <ChevronLeft size={FontSize.lg} color={Colors.textSecondary} />
             </View>
-          </Pressable>
+          </PressableScale>
         </SafeAreaView>
       )}
 

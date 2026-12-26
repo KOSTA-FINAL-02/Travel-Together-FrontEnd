@@ -14,7 +14,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
-import { MessageInput } from '@/components/chat/message-input';
+import { ChatSkeleton } from '@/components/chat-skeleton';
+import { MessageInput } from '@/components/message-input';
 import { MessageItem } from '@/components/chat/message-item';
 import { SystemMessage } from '@/components/chat/system-message';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
@@ -105,11 +106,7 @@ export default function ChatScreen() {
   // 처음 불러오기에 실패해 보여 줄 메시지가 없을 때만 에러 화면을 띄웁니다.
   const renderMessages = () => {
     if (isPending) {
-      return (
-        <View style={styles.center}>
-          <ActivityIndicator color={Colors.main} />
-        </View>
-      );
+      return <ChatSkeleton />;
     }
     if (data === undefined) {
       return (
@@ -167,7 +164,10 @@ export default function ChatScreen() {
         >
           {renderMessages()}
           <View style={styles.inputArea}>
-            <MessageInput onSubmit={handleSubmit} />
+            <MessageInput
+              placeholder="메시지를 입력해 주세요"
+              onSubmit={handleSubmit}
+            />
           </View>
         </KeyboardAvoidingView>
       </SafeAreaView>

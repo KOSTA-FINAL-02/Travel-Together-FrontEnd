@@ -1,6 +1,6 @@
 import { BellDot, ChevronDown, ChevronRight } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
@@ -40,7 +40,8 @@ export function NoticeSection() {
 
   return (
     <View style={styles.container}>
-      <Pressable
+      <PressableScale
+        feedback="fade"
         accessibilityRole="button"
         accessibilityState={{ expanded: isExpanded }}
         hitSlop={Spacing.sm}
@@ -52,7 +53,7 @@ export function NoticeSection() {
           <AppText style={styles.headingText}>알림</AppText>
         </View>
         <Chevron size={16} color={Colors.textSecondary} />
-      </Pressable>
+      </PressableScale>
 
       {isExpanded && hasError ? (
         <View style={styles.error}>
