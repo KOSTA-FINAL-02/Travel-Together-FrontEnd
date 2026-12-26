@@ -25,7 +25,6 @@ function getCourseTopic(tripId: number) {
  * - 서버가 코스 채널 구독을 거절하면(이 여행의 구성원이 아님) 그 구독을 바로 풀고, 알리고 홈으로 돌아갑니다.
  *   거절 알림에 주소(data.destination)가 오는 것은 백엔드 "구독 거절 시 연결 유지" 반영 뒤입니다.
  *   그 전 서버는 ERROR 후 연결을 끊어 어느 구독인지 알 수 없으므로, 백엔드 반영이 먼저 병합돼야 합니다.
- * 목 데이터 모드에서는 연결하지 않으므로 아무것도 받지 않습니다.
  */
 export function useCourseRealtime(tripId: number) {
   const requestCoursesRefresh = useQueuedCoursesRefresh(tripId);

@@ -3,7 +3,6 @@ import { ChevronLeft } from 'lucide-react-native';
 import { useState } from 'react';
 import {
   KeyboardAvoidingView,
-  Pressable,
   ScrollView,
   StyleSheet,
   View,
@@ -20,6 +19,7 @@ import {
   NO_AGREEMENTS,
   TermsAgreementList,
 } from '@/components/member/terms-agreement-list';
+import { PressableScale } from '@/components/pressable-scale';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 import { useCreateMember } from '@/hooks/use-member';
 import { useRevealFocusedInput } from '@/hooks/use-reveal-focused-input';
@@ -91,14 +91,15 @@ export default function SignupScreen() {
   return (
     <SafeAreaView style={styles.screen}>
       <View style={styles.header}>
-        <Pressable
+        <PressableScale
+          feedback="fade"
           accessibilityRole="button"
           accessibilityLabel="뒤로 가기"
           hitSlop={Spacing.sm}
           onPress={handleBack}
         >
           <ChevronLeft color={Colors.textStrong} size={22} />
-        </Pressable>
+        </PressableScale>
         <AppText accessibilityRole="header" style={styles.headerTitle}>
           회원가입
         </AppText>

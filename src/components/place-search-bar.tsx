@@ -1,6 +1,7 @@
 import { Search } from 'lucide-react-native';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { StyleSheet, TextInput, View } from 'react-native';
 
+import { PressableScale } from '@/components/pressable-scale';
 import {
   Colors,
   FontFamily,
@@ -36,7 +37,8 @@ export function PlaceSearchBar({
           onSubmitEditing={onSubmit}
         />
       </View>
-      <Pressable
+      <PressableScale
+        feedback="fade"
         accessibilityRole="button"
         accessibilityLabel="검색"
         onPress={onSubmit}
@@ -44,7 +46,7 @@ export function PlaceSearchBar({
         <View style={styles.button}>
           <Search size={FontSize.title} color={Colors.textSecondary} />
         </View>
-      </Pressable>
+      </PressableScale>
     </View>
   );
 }

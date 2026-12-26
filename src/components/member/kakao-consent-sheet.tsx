@@ -1,6 +1,6 @@
 import { X } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { BottomSheet } from '@/components/bottom-sheet';
@@ -10,6 +10,7 @@ import {
   NO_AGREEMENTS,
   TermsAgreementList,
 } from '@/components/member/terms-agreement-list';
+import { PressableScale } from '@/components/pressable-scale';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 
 type KakaoConsentSheetProps = {
@@ -54,14 +55,15 @@ export function KakaoConsentSheet({
           <AppText accessibilityRole="header" style={styles.title}>
             카카오로 시작하기
           </AppText>
-          <Pressable
+          <PressableScale
+            feedback="fade"
             accessibilityRole="button"
             accessibilityLabel="동의 창 닫기"
             hitSlop={Spacing.sm}
             onPress={close}
           >
             <X color={Colors.textStrong} size={22} />
-          </Pressable>
+          </PressableScale>
         </View>
       )}
     >

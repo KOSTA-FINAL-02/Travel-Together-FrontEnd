@@ -1,12 +1,10 @@
 import { StyleSheet, View } from 'react-native';
 
-import { CHIP_HEIGHT } from '@/components/course/day-chip-list';
+import { DAY_CHIP_HEIGHT, DAY_CHIP_WIDTH } from '@/components/day-chip';
 import { LoadingScreen } from '@/components/loading-screen';
 import { Skeleton } from '@/components/skeleton';
 import { Radius, Spacing } from '@/constants/theme';
 
-/** 일차 칩(DayChipList)과 같은 너비 */
-const CHIP_WIDTH = 72;
 /** 장소 카드(CoursePlaceItem)와 비슷한 높이 */
 const PLACE_HEIGHT = 60;
 const CHIPS = [0, 1, 2, 3];
@@ -31,7 +29,11 @@ export function CourseSkeleton() {
 
 const styles = StyleSheet.create({
   chips: { flexDirection: 'row', gap: Spacing.sm },
-  chip: { width: CHIP_WIDTH, height: CHIP_HEIGHT, borderRadius: Radius.md },
+  chip: {
+    width: DAY_CHIP_WIDTH,
+    height: DAY_CHIP_HEIGHT,
+    borderRadius: Radius.md,
+  },
   map: { flex: 1 },
   place: { height: PLACE_HEIGHT },
 });

@@ -1,10 +1,4 @@
 import { request } from '@/api/client';
-import {
-  addMockCoursePlaces,
-  deleteMockCoursePlace,
-  getMockCourses,
-  moveMockCoursePlace,
-} from '@/api/course.mock';
 import { withTimeout } from '@/api/with-timeout';
 import type {
   AddCoursePlacesRequest,
@@ -16,9 +10,6 @@ import type {
   MoveCoursePlaceRequest,
   MoveCoursePlaceResponse,
 } from '@/types/course';
-
-/** true 면 서버 대신 api/course.mock.ts 의 임시 응답을 씁니다. (백엔드 완성 전까지) */
-const USE_MOCK_API = process.env.EXPO_PUBLIC_USE_MOCK_API === 'true';
 
 /**
  * 코스 요청(조회·추가·삭제·옮기기)의 대기 상한. 넘으면 실패로 보고 요청을 취소합니다.
@@ -39,11 +30,9 @@ export function getCourses(tripId: number, signal?: AbortSignal) {
   const abort = () => controller.abort();
   if (signal?.aborted) abort();
   signal?.addEventListener('abort', abort, { once: true });
-  const response = USE_MOCK_API
-    ? getMockCourses()
-    : request<GetCoursesResponse>(`/trips/${tripId}/courses`, {
-        signal: controller.signal,
-      });
+  const response = request<GetCoursesResponse>(`/trips/${tripId}/courses`, {
+    signal: controller.signal,
+  });
   return withTimeout(
     response,
     COURSE_REQUEST_TIMEOUT_MS,
@@ -63,12 +52,10 @@ export function addCoursePlaces(
   body: AddCoursePlacesRequest,
 ) {
   const controller = new AbortController();
-  const response = USE_MOCK_API
-    ? addMockCoursePlaces(courseId, body)
-    : request<AddCoursePlacesResponse>(
-        `/trips/${tripId}/courses/${courseId}/places`,
-        { method: 'POST', body, signal: controller.signal },
-      );
+  const response = request<AddCoursePlacesResponse>(
+    `/trips/${tripId}/courses/${courseId}/places`,
+    { method: 'POST', body, signal: controller.signal },
+  );
   return withTimeout(
     response,
     COURSE_REQUEST_TIMEOUT_MS,
@@ -114,12 +101,10 @@ export function deleteCoursePlace(
   coursePlaceId: number,
 ) {
   const controller = new AbortController();
-  const response = USE_MOCK_API
-    ? deleteMockCoursePlace(courseId, coursePlaceId)
-    : request<DeleteCoursePlaceResponse>(
-        `/trips/${tripId}/courses/${courseId}/places/${coursePlaceId}`,
-        { method: 'DELETE', signal: controller.signal },
-      );
+  const response = request<DeleteCoursePlaceResponse>(
+    `/trips/${tripId}/courses/${courseId}/places/${coursePlaceId}`,
+    { method: 'DELETE', signal: controller.signal },
+  );
   return withTimeout(
     response,
     COURSE_REQUEST_TIMEOUT_MS,
@@ -139,12 +124,10 @@ export function moveCoursePlace(
   body: MoveCoursePlaceRequest,
 ) {
   const controller = new AbortController();
-  const response = USE_MOCK_API
-    ? moveMockCoursePlace(courseId, coursePlaceId, body)
-    : request<MoveCoursePlaceResponse>(
-        `/trips/${tripId}/courses/${courseId}/places/${coursePlaceId}`,
-        { method: 'PATCH', body, signal: controller.signal },
-      );
+  const response = request<MoveCoursePlaceResponse>(
+    `/trips/${tripId}/courses/${courseId}/places/${coursePlaceId}`,
+    { method: 'PATCH', body, signal: controller.signal },
+  );
   return withTimeout(
     response,
     COURSE_REQUEST_TIMEOUT_MS,

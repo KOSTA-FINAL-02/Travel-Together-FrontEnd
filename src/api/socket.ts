@@ -22,8 +22,6 @@ import { useSocketStore } from '@/stores/socket-store';
  */
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL;
-/** true 면 각 기능이 목 데이터를 쓰므로 실제 서버에 연결하지 않습니다. (api/<도메인>.ts 와 같은 값) */
-const USE_MOCK_API = process.env.EXPO_PUBLIC_USE_MOCK_API === 'true';
 /**
  * 나에게만 오는 공통 알림. 여행에서 나가기·강퇴(40304) 알림이 옵니다.
  * 보내기 실패는 여기로 오지 않고 기능별 에러 큐(/user/queue/{기능}-errors)로 옵니다.
@@ -130,7 +128,7 @@ client.onStompError = frame => {
 /** 연결해야 하는 상태면 연결하고, 아니면 끊습니다. */
 function syncConnection() {
   const isLoggedIn = useAuthStore.getState().accessToken !== null;
-  if (holdCount > 0 && isAppActive && isLoggedIn && API_URL && !USE_MOCK_API) {
+  if (holdCount > 0 && isAppActive && isLoggedIn && API_URL) {
     client.activate();
   } else if (client.state !== ActivationState.INACTIVE) {
     // 끊는 중(DEACTIVATING)에는 client.active 가 false 지만, 그 사이 activate() 가

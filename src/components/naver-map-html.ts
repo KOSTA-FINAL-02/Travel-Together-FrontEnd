@@ -36,8 +36,9 @@ const CLUSTER_SIZE = 34;
  *   isTemporary 로 옮긴 것은 `window.restoreView()` 로 옮기기 전 위치와 확대에 돌려놓습니다.
  *   `window.recenter()` 는 내 위치로, `window.focusPlace(placeId, offsetY)` 는 그 장소 마커로 지도를 옮깁니다.
  *   마커는 화면 가운데보다 offsetY(px)만큼 위에 옵니다. (아래를 시트가 덮을 때)
- * - RN → 지도: `window.setCoveredBottom(px)` 로 지도 아래쪽이 시트에 덮인 높이를 알립니다. 네이버 로고를 그만큼 띄우고,
+ * - RN → 지도: `window.setCoveredBottom(px)` 로 지도 아래쪽이 시트에 덮인 높이를 알립니다.
  *   높이가 바뀌면 보이는 지도의 한가운데에 있던 곳이 새로 보이는 지도의 한가운데로 오게 옮깁니다. (확대는 그대로)
+ * - RN → 지도: `window.setLogoTop(px)` 로 오른쪽 위의 네이버 로고를 위에서 그만큼 띄웁니다. (상태 표시줄이 덮을 때)
  * - 지도 → RN: `window.ReactNativeWebView.postMessage(JSON 문자열)` 로 알립니다.
  *   { type: 'READY' } | { type: 'MARKER_PRESS', placeId } | { type: 'ERROR', message }
  */
@@ -270,15 +271,15 @@ export function createNaverMapHtml(clientId: string): string {
     map = new naver.maps.Map('map', {
       center: new naver.maps.LatLng(37.5665, 126.978),
       zoom: 13,
-      // 축척 막대와 저작권 글자는 끄고, 끌 수 없는 네이버 로고만 왼쪽 아래에 둡니다.
+      // 축척 막대와 저작권 글자는 끄고, 끌 수 없는 네이버 로고만 오른쪽 위에 둡니다.
       scaleControl: false,
       mapDataControl: false,
-      logoControlOptions: { position: naver.maps.Position.BOTTOM_LEFT },
+      logoControlOptions: { position: naver.maps.Position.TOP_RIGHT },
     });
     naver.maps.Event.once(map, 'init', function () {
       logoAnchor = document.createElement('div');
-      map.controls[naver.maps.Position.BOTTOM_LEFT].push(logoAnchor);
-      applyLogoBottom();
+      map.controls[naver.maps.Position.TOP_RIGHT].push(logoAnchor);
+      applyLogoTop();
     });
     // 옮기기만 하면 묶음은 그대로라, 확대 단계가 바뀐 때만 다시 묶습니다.
     naver.maps.Event.addListener(map, 'idle', function () {
@@ -290,26 +291,33 @@ export function createNaverMapHtml(clientId: string): string {
   }
 
   // 로고와 같은 모서리에 넣은 빈 요소. 네이버에는 로고를 띄우는 옵션이 없어,
-  // 이 요소로 모서리 칸(로고를 담은 요소)을 찾아 칸을 통째로 올립니다.
+  // 이 요소로 모서리 칸(로고를 담은 요소)을 찾아 칸을 통째로 내립니다.
   var logoAnchor = null;
+  // 로고를 위에서 띄우는 거리
+  var logoTop = 0;
   // 지도 아래쪽이 덮인 높이. 처음 값을 받기 전에는 null 입니다.
   var coveredBottom = null;
 
-  function applyLogoBottom() {
+  function applyLogoTop() {
     var corner = logoAnchor;
     while (corner && getComputedStyle(corner).position !== 'absolute') {
       corner = corner.parentElement;
     }
-    // 지도 자체를 옮기지 않게, 지도 안쪽의 칸일 때만 올립니다.
+    // 지도 자체를 옮기지 않게, 지도 안쪽의 칸일 때만 내립니다.
     if (!corner || corner.contains(document.getElementById('map'))) return;
-    corner.style.bottom = (coveredBottom || 0) + 'px';
+    corner.style.top = logoTop + 'px';
   }
 
   // RN 이 injectJavaScript 로 호출합니다. 지도가 아직 준비 중이면 값만 기억했다가 준비된 뒤 적용합니다.
+  window.setLogoTop = function (top) {
+    logoTop = top;
+    applyLogoTop();
+  };
+
+  // RN 이 injectJavaScript 로 호출합니다.
   window.setCoveredBottom = function (bottom, keepsCenter) {
     var change = coveredBottom === null ? 0 : bottom - coveredBottom;
     coveredBottom = bottom;
-    applyLogoBottom();
     // 덮인 높이가 바뀐 만큼의 절반이 보이는 지도의 한가운데가 움직인 거리입니다.
     if (map && change !== 0 && !keepsCenter) map.panBy(new naver.maps.Point(0, change / 2));
   };

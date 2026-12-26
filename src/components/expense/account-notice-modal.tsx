@@ -1,9 +1,10 @@
 import { X } from 'lucide-react-native';
-import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { Modal, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { PopInView } from '@/components/pop-in-view';
+import { PressableScale } from '@/components/pressable-scale';
 import { Colors, FontSize, Radius, Shadow, Spacing } from '@/constants/theme';
 
 type AccountNoticeModalProps = {
@@ -21,15 +22,16 @@ export function AccountNoticeModal({
       <View style={styles.container}>
         <View style={styles.backdrop} />
         <PopInView accessibilityViewIsModal style={styles.card}>
-          <Pressable
+          <PressableScale
+            feedback="fade"
             accessibilityRole="button"
             accessibilityLabel="닫기"
             hitSlop={Spacing.md}
-            style={styles.close}
+            containerStyle={styles.close}
             onPress={onClose}
           >
             <X color={Colors.textSecondary} size={20} />
-          </Pressable>
+          </PressableScale>
           <View style={styles.badgeOuter}>
             <View style={styles.badge}>
               <AppText style={styles.badgeText}>!</AppText>

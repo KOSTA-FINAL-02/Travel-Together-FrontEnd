@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { ChevronRight, Moon, Sun, Sunrise } from 'lucide-react-native';
 import { useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
@@ -245,7 +245,7 @@ export function CoursePlanCard({
           {plan.days.map((day, index) => {
             const isSelected = day === selected;
             return (
-              <Pressable
+              <PressableScale
                 key={day.course_id}
                 accessibilityRole="tab"
                 accessibilityState={{ selected: isSelected }}
@@ -257,7 +257,7 @@ export function CoursePlanCard({
                 >
                   {day.day}일차
                 </AppText>
-              </Pressable>
+              </PressableScale>
             );
           })}
         </ScrollView>

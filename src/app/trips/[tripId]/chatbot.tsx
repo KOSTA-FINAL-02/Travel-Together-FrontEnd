@@ -3,7 +3,6 @@ import { useLocalSearchParams } from 'expo-router';
 import { useHeaderHeight } from 'expo-router/react-navigation';
 import { useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   FlatList,
   Keyboard,
   KeyboardAvoidingView,
@@ -18,8 +17,9 @@ import { ErrorCode } from '@/api/error-code';
 import { AppText } from '@/components/app-text';
 import { AssistantMessage } from '@/components/assistant/assistant-message';
 import { CoursePlanCard } from '@/components/assistant/course-plan-card';
-import { QuestionInput } from '@/components/assistant/question-input';
 import { Button } from '@/components/button';
+import { ChatSkeleton } from '@/components/chat-skeleton';
+import { MessageInput } from '@/components/message-input';
 import { ASSISTANT_TITLE } from '@/constants/assistant';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 import { clearAssistantCache, useAssistantChat } from '@/hooks/use-assistant';
@@ -71,6 +71,9 @@ function addReturnGreeting(
   ];
 }
 
+/** 서버가 받는 질문의 최대 길이 */
+const MAX_QUESTION_LENGTH = 1000;
+
 /** 답변을 기다리는 동안 AI 비서가 말하듯 보여 줍니다. */
 const PENDING_MESSAGE: Message = {
   id: 'pending',
@@ -97,11 +100,7 @@ export default function ChatbotScreen() {
   }, [isChecked, isRefused, queryClient, tripId]);
 
   if (!isChecked) {
-    return (
-      <View style={styles.empty}>
-        <ActivityIndicator color={Colors.main} />
-      </View>
-    );
+    return <ChatSkeleton />;
   }
   if (access.error) {
     return (
@@ -208,9 +207,7 @@ function AssistantChat({ tripId }: AssistantChatProps) {
         keyboardVerticalOffset={headerHeight}
       >
         {isLoadingHistory ? (
-          <View style={styles.empty}>
-            <ActivityIndicator color={Colors.main} />
-          </View>
+          <ChatSkeleton />
         ) : (
           <>
             {renderHistoryError()}
@@ -250,7 +247,9 @@ function AssistantChat({ tripId }: AssistantChatProps) {
           </>
         )}
         <View style={styles.inputArea}>
-          <QuestionInput
+          <MessageInput
+            placeholder="어떤 여행을 하고 싶으세요?"
+            maxLength={MAX_QUESTION_LENGTH}
             onSubmit={handleSubmit}
             isDisabled={isPending || isLoadingHistory}
           />

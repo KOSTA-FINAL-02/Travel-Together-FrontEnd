@@ -2,9 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useHeaderHeight } from 'expo-router/react-navigation';
 import { useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   KeyboardAvoidingView,
-  Pressable,
   ScrollView,
   StyleSheet,
   View,
@@ -19,12 +17,14 @@ import { AccountNoticeModal } from '@/components/expense/account-notice-modal';
 import { AmountInput } from '@/components/expense/amount-input';
 import { DayChips, type DayChipOption } from '@/components/expense/day-chips';
 import { ExpenseDatePicker } from '@/components/expense/expense-date-picker';
+import { ExpenseSkeleton } from '@/components/expense/expense-skeleton';
 import { InvalidTripNotice } from '@/components/expense/invalid-trip-notice';
 import { isAccountMissing } from '@/components/expense/is-account-missing';
 import { ShareRow } from '@/components/expense/share-row';
 import { toDateKey } from '@/components/expense/to-date-key';
 import { TripAccessRefusedNotice } from '@/components/expense/trip-access-refused-notice';
 import { Input } from '@/components/input';
+import { PressableScale } from '@/components/pressable-scale';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 import { isCoursePlaceNotFound, useCourses } from '@/hooks/use-course';
 import { useCreateExpense } from '@/hooks/use-expense';
@@ -39,6 +39,8 @@ import type { CreateExpenseRequest } from '@/types/expense';
 
 const ETC_KEY = 'ETC';
 const MAX_TITLE_LENGTH = 100;
+/** 불러오는 동안 첫 입력 카드(어디서 썼나요?) 자리의 높이 */
+const LOADING_CARD_HEIGHT = 224;
 
 type PlaceMode = 'PLACE' | 'FREE';
 
@@ -126,27 +128,25 @@ function NewExpenseForm({ tripId }: NewExpenseFormProps) {
     const isTripFailed =
       !hasFreshMembers && tripQuery.isError && !tripQuery.isFetching;
 
+    if (!isCoursesFailed && !isTripFailed) {
+      return <ExpenseSkeleton summaryHeight={LOADING_CARD_HEIGHT} hasChips />;
+    }
+
     return (
       <View style={styles.center}>
-        {!isCoursesFailed && !isTripFailed ? (
-          <ActivityIndicator color={Colors.main} />
-        ) : (
-          <>
-            <AppText style={styles.empty}>
-              {isCoursesFailed
-                ? '일정을 불러오지 못했어요.'
-                : '정산할 멤버를 불러오지 못했어요.'}
-            </AppText>
-            <Button
-              title="다시 시도"
-              variant="secondary"
-              onPress={() => {
-                if (isCoursesFailed) coursesQuery.refetch();
-                if (isTripFailed) tripQuery.refetch();
-              }}
-            />
-          </>
-        )}
+        <AppText style={styles.empty}>
+          {isCoursesFailed
+            ? '일정을 불러오지 못했어요.'
+            : '정산할 멤버를 불러오지 못했어요.'}
+        </AppText>
+        <Button
+          title="다시 시도"
+          variant="secondary"
+          onPress={() => {
+            if (isCoursesFailed) coursesQuery.refetch();
+            if (isTripFailed) tripQuery.refetch();
+          }}
+        />
       </View>
     );
   }
@@ -356,8 +356,9 @@ function NewExpenseForm({ tripId }: NewExpenseFormProps) {
               <AppText style={styles.cardTitle}>어디서 썼나요?</AppText>
               {day !== null && (
                 <View style={styles.toggle}>
-                  <Pressable
+                  <PressableScale
                     accessibilityRole="button"
+                    containerStyle={styles.toggleSlot}
                     style={[
                       styles.toggleItem,
                       mode === 'PLACE' && styles.toggleOn,
@@ -365,9 +366,10 @@ function NewExpenseForm({ tripId }: NewExpenseFormProps) {
                     onPress={() => setChosenMode('PLACE')}
                   >
                     <AppText style={styles.toggleLabel}>{day}일차 장소</AppText>
-                  </Pressable>
-                  <Pressable
+                  </PressableScale>
+                  <PressableScale
                     accessibilityRole="button"
+                    containerStyle={styles.toggleSlot}
                     style={[
                       styles.toggleItem,
                       mode === 'FREE' && styles.toggleOn,
@@ -375,7 +377,7 @@ function NewExpenseForm({ tripId }: NewExpenseFormProps) {
                     onPress={() => setChosenMode('FREE')}
                   >
                     <AppText style={styles.toggleLabel}>장소 없이 기록</AppText>
-                  </Pressable>
+                  </PressableScale>
                 </View>
               )}
               {mode === 'FREE' ? (
@@ -392,27 +394,31 @@ function NewExpenseForm({ tripId }: NewExpenseFormProps) {
                   이 일차에 담은 장소가 없어요.
                 </AppText>
               ) : (
-                places.map(({ course_place_id: itemId, place }) => (
-                  <Pressable
-                    key={itemId}
-                    accessibilityRole="radio"
-                    accessibilityState={{ selected: itemId === coursePlaceId }}
-                    style={[
-                      styles.place,
-                      itemId === coursePlaceId && styles.placeOn,
-                    ]}
-                    onPress={() => setCoursePlaceId(itemId)}
-                  >
-                    <AppText style={styles.placeName}>
-                      {place.place_name}
-                    </AppText>
-                    {place.detail !== null && (
-                      <AppText style={styles.placeDetail}>
-                        {place.detail}
+                <View style={styles.places}>
+                  {places.map(({ course_place_id: itemId, place }) => (
+                    <PressableScale
+                      key={itemId}
+                      accessibilityRole="radio"
+                      accessibilityState={{
+                        selected: itemId === coursePlaceId,
+                      }}
+                      style={[
+                        styles.place,
+                        itemId === coursePlaceId && styles.placeOn,
+                      ]}
+                      onPress={() => setCoursePlaceId(itemId)}
+                    >
+                      <AppText style={styles.placeName}>
+                        {place.place_name}
                       </AppText>
-                    )}
-                  </Pressable>
-                ))
+                      {place.detail !== null && (
+                        <AppText style={styles.placeDetail}>
+                          {place.detail}
+                        </AppText>
+                      )}
+                    </PressableScale>
+                  ))}
+                </View>
               )}
             </View>
 
@@ -439,13 +445,14 @@ function NewExpenseForm({ tripId }: NewExpenseFormProps) {
             <View style={styles.card}>
               <View style={styles.cardHeader}>
                 <AppText style={styles.cardTitle}>정산</AppText>
-                <Pressable
+                <PressableScale
+                  feedback="fade"
                   accessibilityRole="button"
                   hitSlop={Spacing.sm}
                   onPress={() => setCustomShares({})}
                 >
                   <AppText style={styles.equalButton}>똑같이 나누기</AppText>
-                </Pressable>
+                </PressableScale>
               </View>
               {shares.map(share => (
                 <ShareRow
@@ -576,8 +583,10 @@ const styles = StyleSheet.create({
     borderCurve: 'continuous',
     backgroundColor: Colors.stroke,
   },
+  toggleSlot: { flex: 1 },
   toggleItem: {
-    flex: 1,
+    // 배경이 없으면 선택이 바뀔 때 투명한 검정을 거쳐 회색이 비치므로, 뒤와 같은 색을 둡니다.
+    backgroundColor: Colors.stroke,
     alignItems: 'center',
     paddingVertical: Spacing.sm,
     borderRadius: Radius.sm,
@@ -585,7 +594,10 @@ const styles = StyleSheet.create({
   toggleOn: { backgroundColor: Colors.surface },
   toggleLabel: { fontSize: FontSize.md, fontWeight: '700', color: Colors.navy },
   empty: { fontSize: FontSize.body, color: Colors.textSecondary },
+  places: { gap: Spacing.sm },
   place: {
+    // toggleItem 과 같은 이유로 카드와 같은 색을 둡니다.
+    backgroundColor: Colors.surface,
     gap: Spacing.xs,
     padding: Spacing.md,
     borderWidth: 1,

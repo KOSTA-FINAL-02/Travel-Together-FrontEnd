@@ -2,7 +2,7 @@ import { ApiError } from '@/api/client';
 
 /**
  * promise 가 ms 안에 끝나지 않으면 onTimeout 을 부르고 실패로 끝냅니다.
- * 먼저 끝나는 쪽의 결과를 씁니다. (목 API 는 취소를 모르지만 여기서 먼저 끝내므로 시험할 수 있습니다)
+ * 먼저 끝나는 쪽의 결과를 씁니다.
  */
 export function withTimeout<T>(
   promise: Promise<T>,

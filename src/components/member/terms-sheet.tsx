@@ -1,9 +1,10 @@
 import { X } from 'lucide-react-native';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { BottomSheet } from '@/components/bottom-sheet';
 import { Button } from '@/components/button';
+import { PressableScale } from '@/components/pressable-scale';
 import type { Terms } from '@/constants/terms';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 
@@ -23,14 +24,15 @@ export function TermsSheet({ terms, onAgree, onClose }: TermsSheetProps) {
           <AppText accessibilityRole="header" style={styles.title}>
             {terms.title}
           </AppText>
-          <Pressable
+          <PressableScale
+            feedback="fade"
             accessibilityRole="button"
             accessibilityLabel="약관 닫기"
             hitSlop={Spacing.sm}
             onPress={close}
           >
             <X color={Colors.textStrong} size={22} />
-          </Pressable>
+          </PressableScale>
         </View>
       )}
     >

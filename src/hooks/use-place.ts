@@ -26,17 +26,13 @@ import {
   TRIP_PLACE_COUNT,
   updateReview,
 } from '@/api/place';
-import { MOCK_PLACES } from '@/api/place.mock';
 import { useAuthStore } from '@/stores/auth-store';
 import type {
   GetPlacesParams,
   CreateReviewRequest,
   GetTripPlacesParams,
-  Place,
   UpdateReviewRequest,
 } from '@/types/place';
-
-const PLACES_QUERY_KEY = ['place', 'list'];
 
 /** 검색어·카테고리로 장소를 한 쪽씩 찾습니다. 둘 다 비어 있으면 조회하지 않습니다. */
 export function useSearchPlaces({ keyword, categoryId }: GetPlacesParams) {
@@ -252,23 +248,4 @@ export function useToggleBookmark(tripId: number) {
       });
     },
   });
-}
-
-/**
- * 장소 상세가 서버 응답을 받기 전에 보여 주는 앱의 장소(목 데이터).
- * 목 코스의 장소는 서버에 없어 이 값을 씁니다.
- */
-export function usePlaces() {
-  const queryClient = useQueryClient();
-  const { data: places } = useQuery({
-    queryKey: PLACES_QUERY_KEY,
-    // 다시 조회해도 바꾼 값이 임시 값으로 되돌아가지 않게 캐시를 먼저 돌려줍니다.
-    queryFn: () =>
-      queryClient.getQueryData<Place[]>(PLACES_QUERY_KEY) ?? MOCK_PLACES,
-    initialData: MOCK_PLACES,
-    staleTime: Infinity,
-    gcTime: Infinity,
-  });
-
-  return { places };
 }

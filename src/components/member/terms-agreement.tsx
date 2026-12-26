@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { Keyboard, Pressable, StyleSheet, View } from 'react-native';
+import { Keyboard, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { Checkbox } from '@/components/member/checkbox';
 import { TermsSheet } from '@/components/member/terms-sheet';
+import { PressableScale } from '@/components/pressable-scale';
 import type { Terms } from '@/constants/terms';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 
@@ -36,14 +37,15 @@ export function TermsAgreement({
   return (
     <View style={styles.container}>
       <Checkbox label={label} isChecked={isAgreed} onChange={onChange} />
-      <Pressable
+      <PressableScale
+        feedback="fade"
         accessibilityRole="button"
         accessibilityLabel={`${terms.title} 보기`}
         hitSlop={Spacing.sm}
         onPress={handleOpen}
       >
         <AppText style={styles.view}>보기</AppText>
-      </Pressable>
+      </PressableScale>
       {isOpen && (
         <TermsSheet
           terms={terms}

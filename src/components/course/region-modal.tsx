@@ -1,17 +1,12 @@
 import { useState } from 'react';
-import {
-  ActivityIndicator,
-  Modal,
-  Pressable,
-  StyleSheet,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Modal, StyleSheet, View } from 'react-native';
 
 import { ApiError } from '@/api/client';
 import { ErrorCode } from '@/api/error-code';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { PopInView } from '@/components/pop-in-view';
+import { PressableScale } from '@/components/pressable-scale';
 import { SelectBox } from '@/components/select-box';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 import { useRegions } from '@/hooks/use-place';
@@ -204,14 +199,15 @@ export function RegionModal({ tripId, onPostpone }: RegionModalProps) {
                 disabled={region === undefined}
                 onPress={() => setIsConfirming(true)}
               />
-              <Pressable
+              <PressableScale
+                feedback="fade"
                 accessibilityRole="button"
                 hitSlop={Spacing.sm}
-                style={styles.postpone}
+                containerStyle={styles.postpone}
                 onPress={onPostpone}
               >
                 <AppText style={styles.postponeText}>나중에 고르기</AppText>
-              </Pressable>
+              </PressableScale>
             </>
           )}
         </PopInView>

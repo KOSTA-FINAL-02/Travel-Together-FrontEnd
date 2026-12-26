@@ -23,9 +23,10 @@ import {
   PlaceCategoryChips,
 } from '@/components/place-category-chips';
 import { getDetailHeight } from '@/components/place/place-detail-sheet';
-import { PlaceSearchBar } from '@/components/place/place-search-bar';
+import { PlaceSearchBar } from '@/components/place-search-bar';
 import { PlaceSearchItem } from '@/components/place/place-search-item';
 import { PEEK_HEIGHT, PlaceSearchSheet } from '@/components/place-search-sheet';
+import { PressableScale } from '@/components/pressable-scale';
 import { PLACE_CATEGORIES } from '@/constants/place-category';
 import { Colors, FontSize, Radius, Shadow, Spacing } from '@/constants/theme';
 import { useMyLocation } from '@/hooks/use-my-location';
@@ -189,6 +190,8 @@ export default function MapScreen() {
         // 검색해도 결과에 맞춰 옮기거나 확대하지 않습니다. 시트를 접고 펴도 지도는 그대로 둡니다.
         fitToPlaces={false}
         coveredBottom={coveredBottom}
+        // 상태 표시줄 바로 아래, 검색창 위의 틈
+        logoTop={insets.top}
         isCenterFixed
         myLocation={location}
         recenterKey={recenterKey}
@@ -221,7 +224,8 @@ export default function MapScreen() {
           onSelect={handleSelectCategory}
         />
         <View style={styles.locationRow} pointerEvents="box-none">
-          <Pressable
+          <PressableScale
+            feedback="fade"
             accessibilityRole="button"
             accessibilityLabel="내 위치로 이동"
             onPress={() => void handlePressMyLocation()}
@@ -236,7 +240,7 @@ export default function MapScreen() {
                 />
               )}
             </View>
-          </Pressable>
+          </PressableScale>
         </View>
       </View>
 
@@ -369,8 +373,13 @@ function getSheetTitle(keyword: string, categoryLabel: string | null) {
 }
 
 const styles = StyleSheet.create({
-  searchOverlay: { position: 'absolute', left: 0, right: 0, gap: Spacing.sm },
-  locationRow: { alignItems: 'flex-end', paddingHorizontal: Spacing.md },
+  // 일정 추가 화면(course/add)의 검색창과 칩 간격과 같습니다.
+  searchOverlay: { position: 'absolute', left: 0, right: 0, gap: Spacing.xs },
+  locationRow: {
+    alignItems: 'flex-end',
+    marginTop: Spacing.xs,
+    paddingHorizontal: Spacing.md,
+  },
   locationButton: {
     width: 45,
     height: 45,
