@@ -8,7 +8,7 @@ import type { Course } from '@/types/course';
 export type CourseTab = number | 'BOOKMARK';
 
 /** 칩 줄이 지도 위에서 차지하는 높이: 위 여백 + 그림자 여유(위아래) + 칩 */
-export const CHIP_ROW_HEIGHT = Spacing.xs + Spacing.xs * 2 + DAY_CHIP_HEIGHT;
+export const CHIP_ROW_HEIGHT = Spacing.sm + Spacing.xs * 2 + DAY_CHIP_HEIGHT;
 type DayChipListProps = {
   courses: Pick<Course, 'day' | 'date'>[];
   selectedTab: CourseTab;

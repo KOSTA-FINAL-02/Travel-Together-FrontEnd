@@ -190,6 +190,8 @@ export default function MapScreen() {
         // 검색해도 결과에 맞춰 옮기거나 확대하지 않습니다. 시트를 접고 펴도 지도는 그대로 둡니다.
         fitToPlaces={false}
         coveredBottom={coveredBottom}
+        // 상태 표시줄 바로 아래, 검색창 위의 틈
+        logoTop={insets.top}
         isCenterFixed
         myLocation={location}
         recenterKey={recenterKey}
@@ -371,8 +373,13 @@ function getSheetTitle(keyword: string, categoryLabel: string | null) {
 }
 
 const styles = StyleSheet.create({
-  searchOverlay: { position: 'absolute', left: 0, right: 0, gap: Spacing.sm },
-  locationRow: { alignItems: 'flex-end', paddingHorizontal: Spacing.md },
+  // 일정 추가 화면(course/add)의 검색창과 칩 간격과 같습니다.
+  searchOverlay: { position: 'absolute', left: 0, right: 0, gap: Spacing.xs },
+  locationRow: {
+    alignItems: 'flex-end',
+    marginTop: Spacing.xs,
+    paddingHorizontal: Spacing.md,
+  },
   locationButton: {
     width: 45,
     height: 45,

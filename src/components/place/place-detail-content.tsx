@@ -12,7 +12,10 @@ import {
   type ComposedGesture,
   GestureDetector,
 } from 'react-native-gesture-handler';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
@@ -110,6 +113,7 @@ export function PlaceDetailContent({
   onScrollOffsetChange,
   onClose,
 }: PlaceDetailContentProps) {
+  const insets = useSafeAreaInsets();
   const isLoggedIn = useAuthStore(state => state.accessToken !== null);
   // 로그인 전에는 여행 밖에서 연 것처럼 정보와 리뷰만 보여 줍니다. (여행 데이터를 조회하지 않습니다)
   const tripId = isLoggedIn ? tripIdParam : undefined;
@@ -337,6 +341,8 @@ export function PlaceDetailContent({
                     longitude: place.x,
                   },
                 ]}
+                // 헤더가 없어 지도가 상태 표시줄 뒤까지 올라갑니다.
+                logoTop={insets.top}
               />
             </View>
           )}

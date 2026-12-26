@@ -730,7 +730,8 @@ const styles = StyleSheet.create({
   },
   chipOverlay: {
     position: 'absolute',
-    top: Spacing.xs,
+    // 지도 맨 위의 네이버 로고(높이 10)를 가리지 않게 띄웁니다. CHIP_ROW_HEIGHT 의 위 여백과 같은 값입니다.
+    top: Spacing.sm,
     left: 0,
     right: 0,
   },
