@@ -1,3 +1,4 @@
+import { useIsFocused } from 'expo-router';
 import { LocateFixed } from 'lucide-react-native';
 import { useCallback, useRef, useState } from 'react';
 import {
@@ -42,6 +43,17 @@ const SEARCH_AREA_HEIGHT = 48 + 40;
 const VIEWABILITY_CONFIG = { itemVisiblePercentThreshold: 60 };
 
 export default function MapScreen() {
+  const isFocused = useIsFocused();
+  // 하단 탭은 앱을 켤 때 모든 탭 화면을 미리 그립니다.
+  // 지도와 위치 조회는 이 탭을 처음 열 때 시작하고, 한 번 연 뒤에는 보던 상태를 유지합니다.
+  const [hasOpened, setHasOpened] = useState(isFocused);
+  if (isFocused && !hasOpened) setHasOpened(true);
+
+  return <BottomTabFadeView>{hasOpened && <MapContent />}</BottomTabFadeView>;
+}
+
+/** 지도와 장소 검색. 만들어지는 순간 지도를 불러오고 현재 위치를 받습니다. */
+function MapContent() {
   const insets = useSafeAreaInsets();
   const { openedPlaceId, openPlaceDetail, closePlaceDetail } =
     usePlaceDetailSheet();
@@ -184,7 +196,7 @@ export default function MapScreen() {
   }
 
   return (
-    <BottomTabFadeView>
+    <>
       <PlaceMap
         places={mapPlaces}
         // 검색해도 결과에 맞춰 옮기거나 확대하지 않습니다. 시트를 접고 펴도 지도는 그대로 둡니다.
@@ -361,7 +373,7 @@ export default function MapScreen() {
           )}
         </PlaceSearchSheet>
       )}
-    </BottomTabFadeView>
+    </>
   );
 }
 
