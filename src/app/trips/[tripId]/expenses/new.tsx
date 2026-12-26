@@ -23,6 +23,7 @@ import { ShareRow } from '@/components/expense/share-row';
 import { TripAccessRefusedNotice } from '@/components/expense/trip-access-refused-notice';
 import { Input } from '@/components/input';
 import { PressableScale } from '@/components/pressable-scale';
+import { getCategoryLabel } from '@/constants/category';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 import { isCoursePlaceNotFound, useCourses } from '@/hooks/use-course';
 import { useCreateExpense } from '@/hooks/use-expense';
@@ -399,9 +400,14 @@ function NewExpenseForm({ tripId }: NewExpenseFormProps) {
                       ]}
                       onPress={() => setCoursePlaceId(itemId)}
                     >
-                      <AppText style={styles.placeName}>
-                        {place.place_name}
-                      </AppText>
+                      <View style={styles.placeTitle}>
+                        <AppText style={styles.placeName}>
+                          {place.place_name}
+                        </AppText>
+                        <AppText style={styles.placeCategory}>
+                          {getCategoryLabel(place.category_name)}
+                        </AppText>
+                      </View>
                       {place.detail !== null && (
                         <AppText style={styles.placeDetail}>
                           {place.detail}
@@ -584,11 +590,18 @@ const styles = StyleSheet.create({
     borderCurve: 'continuous',
   },
   placeOn: { borderColor: Colors.main, backgroundColor: Colors.lightBlue },
+  placeTitle: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: Spacing.sm,
+  },
   placeName: {
+    flexShrink: 1,
     fontSize: FontSize.title,
     fontWeight: '700',
     color: Colors.black,
   },
+  placeCategory: { fontSize: FontSize.sm, color: Colors.textSecondary },
   placeDetail: { fontSize: FontSize.xs, color: Colors.textSecondary },
   equalButton: {
     fontSize: FontSize.body,

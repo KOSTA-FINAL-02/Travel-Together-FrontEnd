@@ -15,6 +15,7 @@ import { SpentSummaryCard } from '@/components/expense/spent-summary-card';
 import { TripAccessRefusedNotice } from '@/components/expense/trip-access-refused-notice';
 import { useCountUp } from '@/components/expense/use-count-up';
 import { FadeInView } from '@/components/fade-in-view';
+import { getCategoryLabel } from '@/constants/category';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 import { useCourses } from '@/hooks/use-course';
 import {
@@ -133,24 +134,36 @@ export default function ExpensesScreen() {
   } = summaryQuery.data;
 
   const dayByDate = new Map(courses.map(course => [course.date, course.day]));
-  const dayByCoursePlace = new Map(
+  const infoByCoursePlace = new Map(
     courses.flatMap(course =>
-      course.places.map(place => [place.course_place_id, course.day] as const),
+      course.places.map(
+        ({ course_place_id: coursePlaceId, place }) =>
+          [
+            coursePlaceId,
+            {
+              day: course.day,
+              categoryLabel: getCategoryLabel(place.category_name),
+            },
+          ] as const,
+      ),
     ),
   );
   // 코스 장소에 연결된 지출은 그 장소의 일차에 둡니다. 여행 날짜를 정하기 전에
   // 등록한 지출은 날짜가 없어 날짜로는 일차를 알 수 없기 때문입니다.
   // 연결된 장소도, 날짜가 맞는 일차도 없으면 기타(null)
-  const expenses = expensesQuery.data.map(expense => ({
-    expense,
-    day:
-      (expense.course_place_id === null
+  const expenses = expensesQuery.data.map(expense => {
+    const placeInfo =
+      expense.course_place_id === null
         ? undefined
-        : dayByCoursePlace.get(expense.course_place_id)) ??
-      // 날짜를 정하지 않은 일차도 null 이라, 날짜 없는 지출과 맞춰지지 않게 합니다.
-      (expense.date === null ? undefined : dayByDate.get(expense.date)) ??
-      null,
-  }));
+        : infoByCoursePlace.get(expense.course_place_id);
+    // 날짜를 정하지 않은 일차도 null 이라, 날짜 없는 지출과 맞춰지지 않게 합니다.
+    const dayOfDate =
+      expense.date === null ? undefined : dayByDate.get(expense.date);
+    return {
+      expense: { ...expense, categoryLabel: placeInfo?.categoryLabel ?? null },
+      day: placeInfo?.day ?? dayOfDate ?? null,
+    };
+  });
   // 일차 순, 기타는 맨 뒤
   const days = [...new Set(expenses.map(item => item.day))].sort(
     (first, second) => (first ?? Infinity) - (second ?? Infinity),
