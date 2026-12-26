@@ -16,12 +16,10 @@ import { Button } from '@/components/button';
 import { AccountNoticeModal } from '@/components/expense/account-notice-modal';
 import { AmountInput } from '@/components/expense/amount-input';
 import { DayChips, type DayChipOption } from '@/components/expense/day-chips';
-import { ExpenseDatePicker } from '@/components/expense/expense-date-picker';
 import { ExpenseSkeleton } from '@/components/expense/expense-skeleton';
 import { InvalidTripNotice } from '@/components/expense/invalid-trip-notice';
 import { isAccountMissing } from '@/components/expense/is-account-missing';
 import { ShareRow } from '@/components/expense/share-row';
-import { toDateKey } from '@/components/expense/to-date-key';
 import { TripAccessRefusedNotice } from '@/components/expense/trip-access-refused-notice';
 import { Input } from '@/components/input';
 import { PressableScale } from '@/components/pressable-scale';
@@ -82,8 +80,6 @@ function NewExpenseForm({ tripId }: NewExpenseFormProps) {
   const [chosenKey, setChosenKey] = useState<string | null>(null);
   const [chosenMode, setChosenMode] = useState<PlaceMode>('PLACE');
   const [coursePlaceId, setCoursePlaceId] = useState<number | null>(null);
-  // 기타 지출의 날짜. 웹에서 입력을 비우면 null 이 되어 유효한 날짜를 고를 때까지 등록을 막습니다.
-  const [etcDate, setEtcDate] = useState<Date | null>(() => new Date());
   const [freePlaceName, setFreePlaceName] = useState('');
   const [total, setTotal] = useState(0);
   const [excludedIds, setExcludedIds] = useState<number[]>([]);
@@ -168,18 +164,12 @@ function NewExpenseForm({ tripId }: NewExpenseFormProps) {
   const mode: PlaceMode = day === null ? 'FREE' : chosenMode;
   const course = courses.find(item => item.day === day);
   const places = course?.places ?? [];
-  // 일차의 날짜가 null 이면 여행 날짜를 정하기 전이라 그 일차에는 등록할 수 없습니다.
   // 일정을 다시 받는 중이거나 실패한 경우에는 이전 course.date 로 등록하지 않습니다.
   const isCourseDateReady =
     hasFreshCourses && !coursesQuery.isFetching && !coursesQuery.isError;
-  const date =
-    day === null
-      ? etcDate === null
-        ? null
-        : toDateKey(etcDate)
-      : isCourseDateReady
-        ? (course?.date ?? null)
-        : null;
+  const hasCourseDate = course !== undefined && course.date !== null;
+  // 날짜도 장소도 없으면 어느 일차인지 남길 곳이 없어 지출 목록에서 기타로 보입니다.
+  const isSavedAsEtc = day === null || (!hasCourseDate && mode === 'FREE');
 
   const checkedMembers = members.filter(
     member => !excludedIds.includes(member.member_id),
@@ -225,7 +215,7 @@ function NewExpenseForm({ tripId }: NewExpenseFormProps) {
   const canSubmit =
     total > 0 &&
     title !== '' &&
-    date !== null &&
+    (day === null || isCourseDateReady) &&
     checkedMembers.length > 0 &&
     isSharesMatched &&
     // 구성원을 다시 받는 중이거나 받지 못했으면 옛 목록으로 등록하지 않게 합니다.
@@ -236,7 +226,8 @@ function NewExpenseForm({ tripId }: NewExpenseFormProps) {
   const request: CreateExpenseRequest = {
     title,
     amount: total,
-    date: date ?? '',
+    // 기타이거나 여행 날짜를 정하기 전이면 날짜 없이 등록합니다.
+    date: course?.date ?? null,
     course_place_id:
       mode === 'PLACE' ? (selectedPlace?.course_place_id ?? null) : null,
     // 체크를 해제한 사람은 청구 대상이 아니므로 보내지 않습니다.
@@ -422,16 +413,6 @@ function NewExpenseForm({ tripId }: NewExpenseFormProps) {
               )}
             </View>
 
-            {day === null && (
-              <View style={styles.card}>
-                <AppText style={styles.cardTitle}>언제 썼나요?</AppText>
-                <AppText style={styles.empty}>
-                  {date ?? '날짜를 선택해 주세요.'}
-                </AppText>
-                <ExpenseDatePicker value={etcDate} onChange={setEtcDate} />
-              </View>
-            )}
-
             <View style={styles.card}>
               <AppText style={styles.cardTitle}>얼마를 썼나요?</AppText>
               <AmountInput
@@ -486,9 +467,6 @@ function NewExpenseForm({ tripId }: NewExpenseFormProps) {
           </View>
         </ScrollView>
         <View style={styles.footer}>
-          {day === null && date === null && (
-            <AppText style={styles.warning}>지출 날짜를 선택해 주세요.</AppText>
-          )}
           {day !== null && !isCourseDateReady && (
             <>
               <AppText style={styles.warning}>
@@ -505,10 +483,10 @@ function NewExpenseForm({ tripId }: NewExpenseFormProps) {
               )}
             </>
           )}
-          {day !== null && isCourseDateReady && date === null && (
-            <AppText style={styles.warning}>
-              여행 날짜를 먼저 정해 주세요. 정하기 전에는 &apos;기타&apos;에서
-              날짜를 골라 등록할 수 있어요.
+          {day !== null && isCourseDateReady && isSavedAsEtc && (
+            <AppText style={styles.empty}>
+              여행 날짜를 정하기 전이라 장소 없이 기록하면 &apos;기타&apos;에
+              등록돼요.
             </AppText>
           )}
           {tripQuery.isError && !tripQuery.isFetching && (
@@ -529,7 +507,7 @@ function NewExpenseForm({ tripId }: NewExpenseFormProps) {
             </AppText>
           )}
           <Button
-            title={day === null ? '지출 등록' : '일차에 넣기'}
+            title={isSavedAsEtc ? '지출 등록' : '일차에 넣기'}
             size="lg"
             disabled={!canSubmit}
             onPress={handleSubmit}

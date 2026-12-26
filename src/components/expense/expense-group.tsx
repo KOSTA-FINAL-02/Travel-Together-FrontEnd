@@ -42,7 +42,9 @@ export function ExpenseGroup({
               </AppText>
             </View>
             <AppText style={styles.meta}>
-              {isDateVisible && `${expense.date.slice(5).replace('-', '.')} · `}
+              {isDateVisible &&
+                expense.date !== null &&
+                `${expense.date.slice(5).replace('-', '.')} · `}
               {expense.payer_nickname} 결제
               {expense.splits.length > 0 &&
                 ` · ${expense.splits.length}명에게 받을 지출`}
