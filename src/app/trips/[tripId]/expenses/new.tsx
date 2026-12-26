@@ -394,27 +394,31 @@ function NewExpenseForm({ tripId }: NewExpenseFormProps) {
                   이 일차에 담은 장소가 없어요.
                 </AppText>
               ) : (
-                places.map(({ course_place_id: itemId, place }) => (
-                  <PressableScale
-                    key={itemId}
-                    accessibilityRole="radio"
-                    accessibilityState={{ selected: itemId === coursePlaceId }}
-                    style={[
-                      styles.place,
-                      itemId === coursePlaceId && styles.placeOn,
-                    ]}
-                    onPress={() => setCoursePlaceId(itemId)}
-                  >
-                    <AppText style={styles.placeName}>
-                      {place.place_name}
-                    </AppText>
-                    {place.detail !== null && (
-                      <AppText style={styles.placeDetail}>
-                        {place.detail}
+                <View style={styles.places}>
+                  {places.map(({ course_place_id: itemId, place }) => (
+                    <PressableScale
+                      key={itemId}
+                      accessibilityRole="radio"
+                      accessibilityState={{
+                        selected: itemId === coursePlaceId,
+                      }}
+                      style={[
+                        styles.place,
+                        itemId === coursePlaceId && styles.placeOn,
+                      ]}
+                      onPress={() => setCoursePlaceId(itemId)}
+                    >
+                      <AppText style={styles.placeName}>
+                        {place.place_name}
                       </AppText>
-                    )}
-                  </PressableScale>
-                ))
+                      {place.detail !== null && (
+                        <AppText style={styles.placeDetail}>
+                          {place.detail}
+                        </AppText>
+                      )}
+                    </PressableScale>
+                  ))}
+                </View>
               )}
             </View>
 
@@ -581,6 +585,8 @@ const styles = StyleSheet.create({
   },
   toggleSlot: { flex: 1 },
   toggleItem: {
+    // 배경이 없으면 선택이 바뀔 때 투명한 검정을 거쳐 회색이 비치므로, 뒤와 같은 색을 둡니다.
+    backgroundColor: Colors.stroke,
     alignItems: 'center',
     paddingVertical: Spacing.sm,
     borderRadius: Radius.sm,
@@ -588,7 +594,10 @@ const styles = StyleSheet.create({
   toggleOn: { backgroundColor: Colors.surface },
   toggleLabel: { fontSize: FontSize.md, fontWeight: '700', color: Colors.navy },
   empty: { fontSize: FontSize.body, color: Colors.textSecondary },
+  places: { gap: Spacing.sm },
   place: {
+    // toggleItem 과 같은 이유로 카드와 같은 색을 둡니다.
+    backgroundColor: Colors.surface,
     gap: Spacing.xs,
     padding: Spacing.md,
     borderWidth: 1,
