@@ -109,7 +109,7 @@ export function CoursePlanCard({
     }
     Alert.alert(
       '어떻게 등록할까요?',
-      '교체하면 추천받은 일차의 기존 장소와 메모가 사라져요. 지출이 연결된 장소는 남아요.',
+      '교체하면 추천받은 일차의 기존 장소가 사라져요. 지출이 연결된 장소는 남아요.',
       [
         { text: '취소', style: 'cancel' },
         { text: '기존 일정에 추가', onPress: () => registerPlan(false) },

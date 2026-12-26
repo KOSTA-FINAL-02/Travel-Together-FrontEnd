@@ -12,8 +12,8 @@ export type Expense = {
   payer_nickname: string;
   title: string | null;
   amount: number;
-  /** YYYY-MM-DD */
-  date: string;
+  /** YYYY-MM-DD. 기타 지출이거나 여행 날짜를 정하기 전에 등록했으면 null */
+  date: string | null;
   course_place_id: number | null;
   /** 결제자 본인과 0원 분담자는 빠집니다. */
   splits: ExpenseSplit[];
@@ -36,8 +36,8 @@ export type CreateExpenseRequest = {
   title: string;
   /** 1 이상 정수 */
   amount: number;
-  /** YYYY-MM-DD */
-  date: string;
+  /** YYYY-MM-DD. 고른 일차의 날짜. 기타이거나 여행 날짜를 정하기 전이면 null */
+  date: string | null;
   /** 코스의 장소를 골랐을 때만. 직접 입력이면 null */
   course_place_id: number | null;
   /** 사람별 부담 금액. 합계가 amount 와 같아야 합니다. */
@@ -75,7 +75,7 @@ export type Settlement = {
     settlement_id: number;
     expense_id: number;
     title: string | null;
-    date: string;
+    date: string | null;
     amount: number;
     direction: SettlementDirection;
     ended_at: string | null;
