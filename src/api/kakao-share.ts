@@ -15,7 +15,6 @@ export async function shareInvite(tripName: string, inviteCode: string) {
     `'${tripName}' 여행에 초대받았어요 🧳`,
     '',
     '같이 만드는 여행, 지금 함께해 보세요.',
-    `초대 코드: ${inviteCode}`,
   ].join('\n');
   if (Platform.OS === 'web' || isRunningInExpoGo() || !APP_KEY) {
     await Share.share({ message: text });
