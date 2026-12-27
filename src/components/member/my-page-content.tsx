@@ -1,4 +1,4 @@
-import { LogOut } from 'lucide-react-native';
+import { LogOut, UserX } from 'lucide-react-native';
 import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -98,6 +98,11 @@ export function MyPageContent({
       }
       ListFooterComponent={
         <View style={styles.menu}>
+          <MyMenuItem
+            label="차단한 사용자"
+            icon={<UserX size={20} color={Colors.textSecondary} />}
+            onPress={() => pushWithLogin('/profile/blocks')}
+          />
           <MyMenuItem
             label="로그아웃"
             icon={<LogOut size={20} color={Colors.danger} />}

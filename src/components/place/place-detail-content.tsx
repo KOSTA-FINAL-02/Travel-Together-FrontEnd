@@ -18,6 +18,7 @@ import {
 } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
+import { BlocksErrorNotice } from '@/components/blocks-error-notice';
 import { Button } from '@/components/button';
 import { DayPickerSheet } from '@/components/day-picker-sheet';
 import { CategoryTag } from '@/components/place/category-tag';
@@ -31,6 +32,7 @@ import { ReviewItem } from '@/components/place/review-item';
 import { ReviewSheet } from '@/components/place/review-sheet';
 import { PlaceMap } from '@/components/place-map';
 import { PressableScale } from '@/components/pressable-scale';
+import { ReportSheet } from '@/components/report-sheet';
 import { getCategoryLabel } from '@/constants/category';
 import { PLACE_CATEGORIES } from '@/constants/place-category';
 import { Colors, FontSize, Radius, Shadow, Spacing } from '@/constants/theme';
@@ -56,7 +58,9 @@ import {
   useToggleBookmark,
   useUpdateReview,
 } from '@/hooks/use-place';
+import { useBlockedMembers } from '@/hooks/use-block';
 import { useRequireLogin } from '@/hooks/use-login-guard';
+import { useReportMenu } from '@/hooks/use-report';
 import { useCreateVote } from '@/hooks/use-vote';
 import { useAuthStore } from '@/stores/auth-store';
 import { getSelection, useCourseAddStore } from '@/stores/course-add-store';
@@ -163,10 +167,22 @@ export function PlaceDetailContent({
   const memberId = useAuthStore(state => state.memberId);
   const runWithLogin = useRequireLogin();
   const {
-    data: reviews,
+    data: allReviews,
     isError: hasReviewsError,
     refetch: refetchReviews,
   } = useReviews(Number(placeId));
+  const {
+    isLoading: isLoadingBlocks,
+    hasError: hasBlocksError,
+    refetch: refetchBlocks,
+    isBlocked,
+  } = useBlockedMembers();
+  // 차단한 회원의 후기는 숨깁니다. 차단 목록을 받는 동안은 후기도 받는 중으로 보여 줍니다.
+  const reviews = isLoadingBlocks
+    ? undefined
+    : allReviews?.filter(review => !isBlocked(review.member_id));
+  const { reportTarget, openReport, closeReport, blockAuthor } =
+    useReportMenu();
   const { mutate: createReview, isPending: isCreatingReview } = useCreateReview(
     Number(placeId),
   );
@@ -411,6 +427,13 @@ export function PlaceDetailContent({
                   </View>
                 </PressableScale>
               </View>
+              {hasBlocksError &&
+                reviews !== undefined &&
+                reviews.length > 0 && (
+                  <View style={styles.blocksNotice}>
+                    <BlocksErrorNotice onRetry={() => void refetchBlocks()} />
+                  </View>
+                )}
               {reviews === undefined ? (
                 hasReviewsError ? (
                   <PressableScale
@@ -429,7 +452,7 @@ export function PlaceDetailContent({
                 <AppText style={styles.empty}>아직 후기가 없어요.</AppText>
               ) : (
                 reviews.map(review => {
-                  // 수정·삭제는 작성자 본인에게만 보입니다.
+                  // 수정·삭제는 작성자 본인에게만, 신고·차단은 다른 사람에게만 보입니다.
                   const isMine = review.member_id === memberId;
                   return (
                     <ReviewItem
@@ -442,6 +465,24 @@ export function PlaceDetailContent({
                         isMine
                           ? () => handlePressDeleteReview(review.review_id)
                           : undefined
+                      }
+                      onReport={
+                        isMine
+                          ? undefined
+                          : () =>
+                              openReport({
+                                target_type: 'REVIEW',
+                                target_id: review.review_id,
+                              })
+                      }
+                      onBlock={
+                        isMine
+                          ? undefined
+                          : () =>
+                              blockAuthor({
+                                memberId: review.member_id,
+                                nickname: review.nickname,
+                              })
                       }
                     />
                   );
@@ -589,6 +630,9 @@ export function PlaceDetailContent({
           onClose={() => setOpenSheet(null)}
         />
       )}
+      {reportTarget !== null && (
+        <ReportSheet target={reportTarget} onClose={closeReport} />
+      )}
       {openSheet === 'DAY' && courses !== undefined && (
         // 같은 날 같은 장소를 여러 번 담을 수 있으므로 이미 담긴 일차도 고를 수 있습니다.
         <DayPickerSheet
@@ -678,6 +722,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: Colors.blue,
   },
+  blocksNotice: { marginTop: Spacing.sm },
   empty: {
     paddingVertical: Spacing.lg,
     fontSize: FontSize.md,

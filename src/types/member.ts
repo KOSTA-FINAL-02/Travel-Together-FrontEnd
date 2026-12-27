@@ -56,3 +56,17 @@ export type UpdateMemberPasswordRequest = {
   current_password: string;
   new_password: string;
 };
+
+/** 내가 차단한 회원 한 명 */
+export type MemberBlock = {
+  member_id: number;
+  nickname: string;
+  created_at: string;
+};
+
+/** 최근에 차단한 순서입니다. */
+export type GetBlocksResponse = MemberBlock[];
+
+export type CreateBlockRequest = {
+  member_id: number;
+};

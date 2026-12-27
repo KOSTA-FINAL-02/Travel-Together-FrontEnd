@@ -14,6 +14,8 @@ export const ErrorCode = {
   INVALID_INVITATION_CODE: 40001,
   /** 비밀번호 변경에서 현재 비밀번호가 틀림 */
   WRONG_PASSWORD: 40009,
+  /** 후기·채팅·닉네임 등에 부적절한 표현이 들어 있음 */
+  INAPPROPRIATE_CONTENT: 40010,
   LOGIN_FAILED: 40100,
   /** 토큰이 없거나 만료·변조됨 */
   UNAUTHORIZED: 40101,
@@ -27,6 +29,8 @@ export const ErrorCode = {
   GUEST_CANNOT_KICK: 40302,
   /** 여행에서 나갔거나 강퇴됨. 웹소켓 에러 큐로 data.trip_id 와 함께 옵니다. */
   REMOVED_FROM_TRIP: 40304,
+  /** 이용이 정지된 회원은 로그인할 수 없음 */
+  SUSPENDED_MEMBER: 40306,
   /** 여행에 참여 중인 구성원이 아님(이미 나갔거나 내보내짐) */
   TRIP_MEMBER_NOT_FOUND: 40404,
   /** 리뷰가 없음(이미 삭제됨) */
@@ -62,6 +66,10 @@ export const ErrorCode = {
   SETTLEMENT_NOT_FOUND: 40412,
   /** 알림이 없음(여행에서 나가 지워졌거나 다른 회원의 알림) */
   NOTIFICATION_NOT_FOUND: 40413,
+  /** 신고할 채팅 메시지가 없음 */
+  MESSAGE_NOT_FOUND: 40414,
+  /** 이미 신고한 글 */
+  ALREADY_REPORTED: 40908,
   /** 정산이 완료된 지출은 삭제할 수 없음 */
   SETTLED_EXPENSE: 40907,
 } as const;
