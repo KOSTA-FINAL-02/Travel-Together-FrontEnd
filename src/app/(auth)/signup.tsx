@@ -26,7 +26,7 @@ import { useRevealFocusedInput } from '@/hooks/use-reveal-focused-input';
 
 // 백엔드 CreateMemberRequest 의 검증 규칙과 맞춥니다.
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const PASSWORD_PATTERN = /^[!-~]{8,64}$/;
+const PASSWORD_PATTERN = /^[!-~]{8,20}$/;
 
 export default function SignupScreen() {
   const [nickname, setNickname] = useState('');
@@ -48,7 +48,7 @@ export default function SignupScreen() {
       : undefined;
   const passwordError =
     (password || isSubmitted) && !PASSWORD_PATTERN.test(password)
-      ? '영문, 숫자, 기호로 8~64자를 입력해 주세요.'
+      ? '영문, 숫자, 기호로 8~20자를 입력해 주세요.'
       : undefined;
   const confirmError =
     (passwordConfirm || isSubmitted) && passwordConfirm !== password

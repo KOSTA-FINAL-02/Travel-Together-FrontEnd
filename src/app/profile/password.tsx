@@ -12,7 +12,7 @@ import { Colors, FontSize, Spacing } from '@/constants/theme';
 import { useUpdateMemberPassword } from '@/hooks/use-member';
 
 // 백엔드 UpdateMemberPasswordRequest 의 검증 규칙과 맞춥니다.
-const PASSWORD_PATTERN = /^[!-~]{8,64}$/;
+const PASSWORD_PATTERN = /^[!-~]{8,20}$/;
 
 export default function PasswordScreen() {
   const [currentPassword, setCurrentPassword] = useState('');
@@ -31,7 +31,7 @@ export default function PasswordScreen() {
       : undefined;
   const newError =
     (newPassword || isSubmitted) && !PASSWORD_PATTERN.test(newPassword)
-      ? '영문, 숫자, 기호로 8~64자를 입력해 주세요.'
+      ? '영문, 숫자, 기호로 8~20자를 입력해 주세요.'
       : undefined;
   const confirmError =
     (newPasswordConfirm || isSubmitted) && newPasswordConfirm !== newPassword
