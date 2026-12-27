@@ -13,6 +13,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
+import { BlocksErrorNotice } from '@/components/blocks-error-notice';
 import { Button } from '@/components/button';
 import { ChatSkeleton } from '@/components/chat-skeleton';
 import { MessageInput } from '@/components/message-input';
@@ -54,7 +55,12 @@ export default function ChatScreen() {
   const sendMessage = useSendMessage(Number(tripId));
   // 최신 것부터 오래된 순입니다. 목록을 뒤집어(inverted) 그려서 최신 메시지가 맨 아래에 옵니다.
   // 차단한 회원의 메시지는 숨깁니다. (실시간 메시지는 모두에게 같이 오므로 앱에서 거릅니다)
-  const { isLoading: isLoadingBlocks, isBlocked } = useBlockedMembers();
+  const {
+    isLoading: isLoadingBlocks,
+    hasError: hasBlocksError,
+    refetch: refetchBlocks,
+    isBlocked,
+  } = useBlockedMembers();
   const messages = (data ?? []).filter(
     message => !isBlocked(message.member_id),
   );
@@ -190,6 +196,11 @@ export default function ChatScreen() {
           behavior="padding"
           keyboardVerticalOffset={topOffset}
         >
+          {hasBlocksError && messages.length > 0 && (
+            <View style={styles.notice}>
+              <BlocksErrorNotice onRetry={() => void refetchBlocks()} />
+            </View>
+          )}
           {renderMessages()}
           <View style={styles.inputArea}>
             <MessageInput
@@ -218,5 +229,6 @@ const styles = StyleSheet.create({
   },
   loadMore: { alignItems: 'center', gap: Spacing.sm, paddingTop: Spacing.md },
   message: { fontSize: FontSize.body, color: Colors.textSecondary },
+  notice: { paddingHorizontal: Spacing.md, paddingTop: Spacing.md },
   inputArea: { padding: Spacing.md },
 });

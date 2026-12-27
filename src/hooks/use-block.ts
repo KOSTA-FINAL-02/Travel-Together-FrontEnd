@@ -22,14 +22,17 @@ export function useBlocks() {
 
 /**
  * 후기와 채팅에서 차단한 회원의 글을 숨길 때 씁니다. 서버는 거르지 않고 보냅니다.
- * 목록을 받지 못하면 화면을 막지 않고 모두 보여 줍니다.
+ * 목록을 받지 못하면 화면을 막지 않고 모두 보여 주되, hasError 로 숨기지 못했음을 알립니다.
  */
 export function useBlockedMembers() {
-  const { data, isLoading } = useBlocks();
+  const { data, isLoading, isLoadingError, refetch } = useBlocks();
   const blockedIds = new Set(data?.map(block => block.member_id));
   return {
     /** 처음 받는 중. 숨길 글이 잠깐 보이지 않게 기다립니다. */
     isLoading,
+    /** 받은 목록이 없어 아무도 숨기지 못합니다. 전에 받은 목록이 있으면 그 목록으로 숨기므로 false 입니다. */
+    hasError: isLoadingError,
+    refetch,
     isBlocked: (memberId: number | null) =>
       memberId !== null && blockedIds.has(memberId),
   };
@@ -53,8 +56,10 @@ function useUpdateBlocks(
       if (useAuthStore.getState().memberId !== memberId) return;
       // 먼저 시작한 조회가 고친 목록을 되돌리지 않게 취소합니다.
       await queryClient.cancelQueries({ queryKey: BLOCKS_KEY });
-      queryClient.setQueryData<GetBlocksResponse>(BLOCKS_KEY, (blocks = []) =>
-        update(blocks, variables),
+      // 받은 목록이 없으면 고치지 않습니다. 한 명만 든 목록을 전체 목록으로 잘못 보지 않게 합니다.
+      queryClient.setQueryData<GetBlocksResponse>(
+        BLOCKS_KEY,
+        blocks => blocks && update(blocks, variables),
       );
       void queryClient.invalidateQueries({ queryKey: BLOCKS_KEY });
     },

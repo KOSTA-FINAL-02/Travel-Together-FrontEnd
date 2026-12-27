@@ -18,6 +18,7 @@ import {
 } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
+import { BlocksErrorNotice } from '@/components/blocks-error-notice';
 import { Button } from '@/components/button';
 import { DayPickerSheet } from '@/components/day-picker-sheet';
 import { CategoryTag } from '@/components/place/category-tag';
@@ -170,7 +171,12 @@ export function PlaceDetailContent({
     isError: hasReviewsError,
     refetch: refetchReviews,
   } = useReviews(Number(placeId));
-  const { isLoading: isLoadingBlocks, isBlocked } = useBlockedMembers();
+  const {
+    isLoading: isLoadingBlocks,
+    hasError: hasBlocksError,
+    refetch: refetchBlocks,
+    isBlocked,
+  } = useBlockedMembers();
   // 차단한 회원의 후기는 숨깁니다. 차단 목록을 받는 동안은 후기도 받는 중으로 보여 줍니다.
   const reviews = isLoadingBlocks
     ? undefined
@@ -421,6 +427,13 @@ export function PlaceDetailContent({
                   </View>
                 </PressableScale>
               </View>
+              {hasBlocksError &&
+                reviews !== undefined &&
+                reviews.length > 0 && (
+                  <View style={styles.blocksNotice}>
+                    <BlocksErrorNotice onRetry={() => void refetchBlocks()} />
+                  </View>
+                )}
               {reviews === undefined ? (
                 hasReviewsError ? (
                   <PressableScale
@@ -709,6 +722,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: Colors.blue,
   },
+  blocksNotice: { marginTop: Spacing.sm },
   empty: {
     paddingVertical: Spacing.lg,
     fontSize: FontSize.md,
