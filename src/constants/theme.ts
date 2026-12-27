@@ -83,6 +83,9 @@ export const Radius = {
   pill: 50,
 } as const;
 
+/** 카카오(로그인·송금·공유)와 Apple 로그인 버튼의 높이. 로그인 버튼(Button lg)과 같고, 폴드처럼 넓은 화면에서도 그대로입니다. */
+export const SOCIAL_BUTTON_HEIGHT = 50;
+
 /** src/app/_layout.tsx 에서 불러오는 가변 폰트 이름 */
 export const FontFamily = {
   base: 'Pretendard',

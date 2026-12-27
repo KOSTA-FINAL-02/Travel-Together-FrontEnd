@@ -5,6 +5,7 @@ import type {
   CreateMemberResponse,
   GetBlocksResponse,
   GetMemberResponse,
+  LoginAppleMemberRequest,
   LoginKakaoMemberRequest,
   LoginMemberRequest,
   LoginMemberResponse,
@@ -31,6 +32,14 @@ export function createLogin(body: LoginMemberRequest) {
 /** 처음 온 카카오 회원이면 서버가 가입까지 처리합니다. */
 export function createKakaoLogin(body: LoginKakaoMemberRequest) {
   return request<LoginMemberResponse>('/members/login/kakao', {
+    method: 'POST',
+    body,
+  });
+}
+
+/** 처음 온 Apple 회원이면 서버가 가입까지 처리합니다. */
+export function createAppleLogin(body: LoginAppleMemberRequest) {
+  return request<LoginMemberResponse>('/members/login/apple', {
     method: 'POST',
     body,
   });

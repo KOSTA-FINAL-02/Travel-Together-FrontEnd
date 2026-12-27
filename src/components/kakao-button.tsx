@@ -3,7 +3,13 @@ import Svg, { Path } from 'react-native-svg';
 
 import { AppText } from '@/components/app-text';
 import { PressableScale } from '@/components/pressable-scale';
-import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
+import {
+  Colors,
+  FontSize,
+  Radius,
+  SOCIAL_BUTTON_HEIGHT,
+  Spacing,
+} from '@/constants/theme';
 
 // 카카오 로그인 버튼 공식 SVG(kakao_login_kr_large)의 말풍선 심볼입니다. 모양을 바꾸지 않습니다.
 const KAKAO_SYMBOL =
@@ -41,10 +47,10 @@ export function KakaoButton({
 }
 
 const styles = StyleSheet.create({
-  // 카카오 로그인 large 버튼의 규격(336×46, 모서리 8)을 따릅니다.
+  // 카카오 로그인 버튼과 높이·모서리가 같습니다.
   button: {
     width: '100%',
-    aspectRatio: 336 / 46,
+    height: SOCIAL_BUTTON_HEIGHT,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',

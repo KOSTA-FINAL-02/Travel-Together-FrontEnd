@@ -247,7 +247,7 @@ export function ProfileForm({ member, returnTripId }: ProfileFormProps) {
             </PressableScale>
           </View>
         ) : null}
-        {/* 카카오 회원(이메일 없음)은 비밀번호가 없습니다. */}
+        {/* 카카오·Apple 회원(이메일 없음)은 비밀번호가 없습니다. */}
         {member.email !== null ? (
           <PressableScale
             feedback="fade"
