@@ -1,6 +1,11 @@
-import { router } from 'expo-router';
 import { useState } from 'react';
-import { RefreshControl, SectionList, StyleSheet, View } from 'react-native';
+import {
+  RefreshControl,
+  ScrollView,
+  SectionList,
+  StyleSheet,
+  View,
+} from 'react-native';
 import {
   SafeAreaView,
   useSafeAreaInsets,
@@ -10,6 +15,7 @@ import { AppText } from '@/components/app-text';
 import { BottomTabFadeView } from '@/components/bottom-tab-fade-view';
 import { Button } from '@/components/button';
 import { FadeInView } from '@/components/fade-in-view';
+import { EmptyTripCard } from '@/components/trip/empty-trip-card';
 import {
   getCompletedTrips,
   getTripSchedule,
@@ -33,16 +39,26 @@ export default function TripsScreen() {
             여행
           </AppText>
         </View>
-        {isLoggedIn ? (
-          <TripSections />
-        ) : (
-          <View style={styles.center}>
-            <AppText style={styles.guide}>로그인이 필요해요</AppText>
-            <Button title="로그인" onPress={() => router.push('/login')} />
-          </View>
-        )}
+        {isLoggedIn ? <TripSections /> : <TripGuestStart />}
       </SafeAreaView>
     </BottomTabFadeView>
+  );
+}
+
+/** 로그인하기 전. 누르면 로그인 안내를 띄웁니다. */
+function TripGuestStart() {
+  const insets = useSafeAreaInsets();
+
+  return (
+    <ScrollView
+      contentContainerStyle={[
+        styles.guestContent,
+        // 하단 탭 바에 마지막 요소가 가리지 않게 그만큼 더 스크롤합니다.
+        { paddingBottom: Spacing.md + insets.bottom },
+      ]}
+    >
+      <EmptyTripCard />
+    </ScrollView>
   );
 }
 
@@ -138,6 +154,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.md,
   },
   title: { fontSize: FontSize.lg, fontWeight: '700', color: Colors.text },
+  guestContent: { padding: Spacing.md },
   list: { flex: 1 },
   center: {
     flex: 1,
