@@ -6,7 +6,13 @@ import {
   useLocalSearchParams,
 } from 'expo-router';
 import { useHeaderHeight } from 'expo-router/react-navigation';
-import { useCallback, useReducer, useRef, useState } from 'react';
+import {
+  useCallback,
+  useLayoutEffect,
+  useReducer,
+  useRef,
+  useState,
+} from 'react';
 import {
   Animated,
   type LayoutChangeEvent,
@@ -162,6 +168,53 @@ export default function CourseScreen() {
   // 훅이라 아래의 조기 return 보다 위에 둡니다.
   useFocusEffect(useCallback(() => () => setDeleteReadyKey(null), []));
 
+  // 고른 일차가 없으면 첫 일차를 보여 줍니다. 코스를 아직 받지 못했거나 일차가 없으면 null 입니다.
+  const selectedCourse =
+    selectedTab === 'BOOKMARK' || courses === undefined
+      ? null
+      : (courses.find(course => course.day === selectedTab) ??
+        courses[0] ??
+        null);
+
+  /** 고른 일차의 장소들. 그 일차에 보낸 삭제·옮기기를 기다리는 중이면 그 결과를 미리 반영합니다. */
+  function getShownPlaces(course: Course): CoursePlace[] {
+    const deleting = deleteMutation.isPending ? deleteMutation.variables : null;
+    if (deleting?.courseId === course.course_id) {
+      return course.places.filter(
+        item => item.course_place_id !== deleting.coursePlaceId,
+      );
+    }
+    const moving = moveMutation.isPending ? moveMutation.variables : null;
+    if (moving?.courseId === course.course_id) return moving.preview;
+    return course.places;
+  }
+
+  // 응답을 기다리는 동안에는 보낸 동작의 결과를 미리 보여 줍니다. (캐시는 서버 값 그대로)
+  // 실패하면 미리 보기가 사라지고 서버 목록으로 돌아갑니다.
+  const isDraggingSelected =
+    draggingCourse !== null &&
+    draggingCourse.courseId === selectedCourse?.course_id;
+  const places =
+    selectedCourse === null
+      ? []
+      : isDraggingSelected
+        ? draggingCourse.places
+        : getShownPlaces(selectedCourse);
+
+  // 지금 화면에 보이는 일차와 목록. 끌기를 시작할 때 handleDragStart 가 읽습니다.
+  // 드래그 목록은 카드에 한 렌더 전의 콜백을 넘기므로, 콜백이 places 를 직접 쓰면
+  // 다른 멤버의 변경을 받은 뒤 손잡이를 눌렀을 때 바뀌기 전 목록이 화면에 고정됩니다.
+  const shownCourseRef = useRef<{
+    courseId: number;
+    places: CoursePlace[];
+  } | null>(null);
+  useLayoutEffect(() => {
+    shownCourseRef.current =
+      selectedCourse === null
+        ? null
+        : { courseId: selectedCourse.course_id, places };
+  });
+
   if (isPending) {
     return <CourseSkeleton />;
   }
@@ -192,23 +245,6 @@ export default function CourseScreen() {
     );
   }
 
-  // 고른 일차가 없으면 첫 일차를 보여 줍니다.
-  const selectedCourse =
-    selectedTab === 'BOOKMARK'
-      ? null
-      : (courses.find(course => course.day === selectedTab) ?? courses[0]);
-
-  // 응답을 기다리는 동안에는 보낸 동작의 결과를 미리 보여 줍니다. (캐시는 서버 값 그대로)
-  // 실패하면 미리 보기가 사라지고 서버 목록으로 돌아갑니다.
-  const isDraggingSelected =
-    draggingCourse !== null &&
-    draggingCourse.courseId === selectedCourse?.course_id;
-  const places =
-    selectedCourse === null
-      ? []
-      : isDraggingSelected
-        ? draggingCourse.places
-        : getShownPlaces(selectedCourse);
   const rows = toCourseRows(places);
   const lastPlaceKey =
     places.length === 0 ? null : getCoursePlaceKey(places[places.length - 1]);
@@ -256,19 +292,6 @@ export default function CourseScreen() {
     const { height } = event.nativeEvent.layout;
     // 다른 탭에 가려져 0으로 재어질 때는 무시합니다. 0이 되면 지도가 사라졌다가 처음부터 다시 열립니다.
     if (height > 0) setScreenHeight(height);
-  }
-
-  /** 고른 일차의 장소들. 그 일차에 보낸 삭제·옮기기를 기다리는 중이면 그 결과를 미리 반영합니다. */
-  function getShownPlaces(course: Course): CoursePlace[] {
-    const deleting = deleteMutation.isPending ? deleteMutation.variables : null;
-    if (deleting?.courseId === course.course_id) {
-      return course.places.filter(
-        item => item.course_place_id !== deleting.coursePlaceId,
-      );
-    }
-    const moving = moveMutation.isPending ? moveMutation.variables : null;
-    if (moving?.courseId === course.course_id) return moving.preview;
-    return course.places;
   }
 
   function handleSelectTab(tab: CourseTab) {
@@ -415,8 +438,9 @@ export default function CourseScreen() {
    * 받아들여진 새 끌기 뒤에만 오고 그때 기록을 덮어쓰므로 남은 기록이 쓰이지 않습니다.
    */
   function handleDragStart() {
-    if (selectedCourse === null) return;
-    const dragStart = { courseId: selectedCourse.course_id, places };
+    // 이 함수는 한 렌더 전의 것일 수 있어, selectedCourse·places 대신 ref 를 읽습니다.
+    const dragStart = shownCourseRef.current;
+    if (dragStart === null) return;
     dragStartRef.current = dragStart;
     setDraggingCourse(dragStart);
     setDeleteReadyKey(null);
