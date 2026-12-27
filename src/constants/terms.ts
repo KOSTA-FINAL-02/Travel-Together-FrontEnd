@@ -12,6 +12,10 @@ export type Terms = {
   sections: readonly TermsSection[];
 };
 
+/** 개인정보처리방침 전문. App Store Connect 와 Play Console 에 적은 주소와 같아야 합니다. */
+export const PRIVACY_POLICY_URL =
+  'https://app.notion.com/p/Travel-Together-44294477c57280b888c7f6eac0920254';
+
 /** 내용을 바꾸면 docs/terms/terms-of-service.md 도 함께 고칩니다. */
 export const SERVICE_TERMS: Terms = {
   title: '이용약관',

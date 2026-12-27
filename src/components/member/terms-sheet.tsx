@@ -10,7 +10,8 @@ import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 
 type TermsSheetProps = {
   terms: Terms;
-  onAgree: () => void;
+  /** 없으면 동의 버튼 없이 읽기만 합니다. */
+  onAgree?: () => void;
   onClose: () => void;
 };
 
@@ -63,9 +64,11 @@ export function TermsSheet({ terms, onAgree, onClose }: TermsSheetProps) {
             ))}
           </ScrollView>
 
-          <View style={styles.footer}>
-            <Button size="lg" title="동의하기" onPress={onAgree} />
-          </View>
+          {onAgree && (
+            <View style={styles.footer}>
+              <Button size="lg" title="동의하기" onPress={onAgree} />
+            </View>
+          )}
         </>
       )}
     </BottomSheet>
