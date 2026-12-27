@@ -227,15 +227,15 @@ export default function LoginScreen() {
               </View>
 
               <View style={styles.socialButtons}>
-                <KakaoLoginButton
-                  isPending={kakaoLogin.isPending}
-                  disabled={isPending}
-                  onPress={() => handleSocialPress('KAKAO')}
-                />
                 <AppleLoginButton
                   isPending={appleLogin.isPending}
                   disabled={isPending}
                   onPress={() => handleSocialPress('APPLE')}
+                />
+                <KakaoLoginButton
+                  isPending={kakaoLogin.isPending}
+                  disabled={isPending}
+                  onPress={() => handleSocialPress('KAKAO')}
                 />
               </View>
             </View>

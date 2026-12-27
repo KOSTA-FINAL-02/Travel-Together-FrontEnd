@@ -3,9 +3,9 @@ import {
   AppleAuthenticationButtonStyle,
   AppleAuthenticationButtonType,
 } from 'expo-apple-authentication';
-import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 
-import { Colors, Radius, Spacing } from '@/constants/theme';
+import { Radius } from '@/constants/theme';
 
 type AppleLoginButtonProps = {
   isPending: boolean;
@@ -13,7 +13,11 @@ type AppleLoginButtonProps = {
   onPress: () => void;
 };
 
-/** Apple 이 제공하는 로그인 버튼. iOS 에서만 보입니다. 디자인 가이드에 따라 색과 문구를 바꾸지 않습니다. */
+/**
+ * Apple 이 제공하는 로그인 버튼. iOS 에서만 보입니다.
+ * 심사 기준(HIG)에 따라 색·문구를 바꾸거나 버튼 위에 다른 것을 겹치지 않습니다.
+ * 다른 로그인 버튼보다 작지 않아야 하고, 스크롤하지 않아도 보여야 합니다.
+ */
 export function AppleLoginButton({
   isPending,
   disabled,
@@ -35,9 +39,6 @@ export function AppleLoginButton({
         onPress={onPress}
         style={styles.button}
       />
-      {isPending ? (
-        <ActivityIndicator color={Colors.surface} style={styles.indicator} />
-      ) : null}
     </View>
   );
 }
@@ -46,5 +47,4 @@ const styles = StyleSheet.create({
   dimmed: { opacity: 0.6 },
   // 카카오 버튼과 같은 비율입니다. 크기를 정하지 않으면 버튼이 보이지 않습니다.
   button: { width: '100%', aspectRatio: 336 / 46 },
-  indicator: { position: 'absolute', top: 0, bottom: 0, right: Spacing.md },
 });
