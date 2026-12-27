@@ -5,6 +5,7 @@ import { AssistantAvatar } from '@/components/assistant-avatar';
 import { RecommendedPlaces } from '@/components/assistant/recommended-places';
 import { TypingDots } from '@/components/assistant/typing-dots';
 import { ChatBubble } from '@/components/chat-bubble';
+import { PressableScale } from '@/components/pressable-scale';
 import { ASSISTANT_NAME } from '@/constants/assistant';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 import type { AssistantMessage as Message } from '@/types/assistant';
@@ -14,6 +15,8 @@ type AssistantMessageProps = {
   tripId: number;
   /** true 면 시각 없이 글 아래에 움직이는 점을 보여 줍니다. (답변 작성 중) */
   isPending?: boolean;
+  /** AI 비서의 실제 답일 때만 넘깁니다. 답 아래에 신고 버튼이 보입니다. */
+  onReport?: () => void;
 };
 
 /** 내 질문은 오른쪽, AI 비서의 답은 왼쪽에 프로필과 함께 보여 줍니다. */
@@ -21,6 +24,7 @@ export function AssistantMessage({
   message,
   tripId,
   isPending = false,
+  onReport,
 }: AssistantMessageProps) {
   const { isMine, content, sentAt, recommendedPlaces } = message;
   const time = <AppText style={styles.time}>{sentAt}</AppText>;
@@ -48,6 +52,17 @@ export function AssistantMessage({
           </ChatBubble>
           {!isMine && time}
         </View>
+        {onReport && (
+          <PressableScale
+            feedback="fade"
+            accessibilityRole="button"
+            accessibilityLabel="이 답변 신고하기"
+            hitSlop={8}
+            onPress={onReport}
+          >
+            <AppText style={styles.report}>신고</AppText>
+          </PressableScale>
+        )}
       </View>
     </View>
   );
@@ -75,4 +90,9 @@ const styles = StyleSheet.create({
   // 장소 목록이 있으면 글이 짧아도 넓게 씁니다.
   wideBubble: { flexGrow: 1 },
   time: { fontSize: FontSize.xs, lineHeight: 22, color: Colors.textSecondary },
+  report: {
+    marginTop: Spacing.xs,
+    fontSize: FontSize.xs,
+    color: Colors.textSecondary,
+  },
 });

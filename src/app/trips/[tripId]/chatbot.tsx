@@ -20,10 +20,12 @@ import { CoursePlanCard } from '@/components/assistant/course-plan-card';
 import { Button } from '@/components/button';
 import { ChatSkeleton } from '@/components/chat-skeleton';
 import { MessageInput } from '@/components/message-input';
+import { ReportSheet } from '@/components/report-sheet';
 import { ASSISTANT_TITLE } from '@/constants/assistant';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 import { clearAssistantCache, useAssistantChat } from '@/hooks/use-assistant';
 import { useReadNotificationsOnFocus } from '@/hooks/use-notification';
+import { useReportMenu } from '@/hooks/use-report';
 import { useTripAccess } from '@/hooks/use-trip';
 import { useAuthStore } from '@/stores/auth-store';
 import type { AssistantMessage as Message } from '@/types/assistant';
@@ -73,6 +75,9 @@ function addReturnGreeting(
 
 /** 서버가 받는 질문의 최대 길이 */
 const MAX_QUESTION_LENGTH = 1000;
+
+/** 신고할 때 서버가 받는 답변의 최대 길이 */
+const MAX_REPORT_LENGTH = 5000;
 
 /** 답변을 기다리는 동안 AI 비서가 말하듯 보여 줍니다. */
 const PENDING_MESSAGE: Message = {
@@ -128,6 +133,7 @@ function AssistantChat({ tripId }: AssistantChatProps) {
   const headerHeight = useHeaderHeight();
   const listRef = useRef<FlatListInstance>(null);
   const nickname = useAuthStore(state => state.nickname);
+  const { reportTarget, openReport, closeReport } = useReportMenu();
   // 화면을 연 날로 고정합니다. 대화하다 자정이 지나도 중간에 인사가 끼어들지 않습니다.
   const [todayStart] = useState(getTodayStart);
   useReadNotificationsOnFocus(Number(tripId), 'WEATHER_RECOMMENDED');
@@ -220,7 +226,21 @@ function AssistantChat({ tripId }: AssistantChatProps) {
               keyExtractor={message => String(message.id)}
               renderItem={({ item }) => (
                 <View>
-                  <AssistantMessage message={item} tripId={Number(tripId)} />
+                  <AssistantMessage
+                    message={item}
+                    tripId={Number(tripId)}
+                    // 화면에서만 보여 주는 인사(생성 시각 없음)와 내 질문은 신고하지 않습니다.
+                    onReport={
+                      item.isMine || item.createdAt === undefined
+                        ? undefined
+                        : () =>
+                            openReport({
+                              target_type: 'ASSISTANT_MESSAGE',
+                              trip_id: Number(tripId),
+                              content: item.content.slice(0, MAX_REPORT_LENGTH),
+                            })
+                    }
+                  />
                   {item.coursePlan && (
                     <CoursePlanCard
                       tripId={Number(tripId)}
@@ -255,6 +275,9 @@ function AssistantChat({ tripId }: AssistantChatProps) {
           />
         </View>
       </KeyboardAvoidingView>
+      {reportTarget !== null && (
+        <ReportSheet target={reportTarget} onClose={closeReport} />
+      )}
     </SafeAreaView>
   );
 }

@@ -18,12 +18,15 @@ import { ChatSkeleton } from '@/components/chat-skeleton';
 import { MessageInput } from '@/components/message-input';
 import { MessageItem } from '@/components/chat/message-item';
 import { SystemMessage } from '@/components/chat/system-message';
+import { ReportSheet } from '@/components/report-sheet';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
+import { useBlockedMembers } from '@/hooks/use-block';
 import {
   useMessages,
   useMessageSubscription,
   useSendMessage,
 } from '@/hooks/use-chat';
+import { useReportMenu } from '@/hooks/use-report';
 import { useAuthStore } from '@/stores/auth-store';
 import type { ChatMessage } from '@/types/chat';
 
@@ -50,7 +53,12 @@ export default function ChatScreen() {
   useMessageSubscription(Number(tripId));
   const sendMessage = useSendMessage(Number(tripId));
   // 최신 것부터 오래된 순입니다. 목록을 뒤집어(inverted) 그려서 최신 메시지가 맨 아래에 옵니다.
-  const messages = data ?? [];
+  // 차단한 회원의 메시지는 숨깁니다. (실시간 메시지는 모두에게 같이 오므로 앱에서 거릅니다)
+  const { isLoading: isLoadingBlocks, isBlocked } = useBlockedMembers();
+  const messages = (data ?? []).filter(
+    message => !isBlocked(message.member_id),
+  );
+  const { reportTarget, closeReport, openMenu } = useReportMenu();
   const listRef = useRef<FlatListInstance>(null);
   const screenRef = useRef<ViewInstance>(null);
   // 화면 위의 헤더와 상단 탭 높이. 키보드를 피할 때 그만큼 더 올립니다.
@@ -67,6 +75,13 @@ export default function ChatScreen() {
     });
     return () => subscription.remove();
   }, []);
+
+  // 받은 메시지가 모두 숨겨졌으면 스크롤할 목록이 없으므로 더 오래된 메시지를 이어서 불러옵니다.
+  const isSkippingHidden =
+    messages.length === 0 && hasNextPage && !isFetchNextPageError;
+  useEffect(() => {
+    if (isSkippingHidden && !isFetchingNextPage) void fetchNextPage();
+  }, [isSkippingHidden, isFetchingNextPage, fetchNextPage]);
 
   // 화면 위쪽 끝(뒤집힌 목록의 끝)에 다가가면 더 오래된 메시지를 불러옵니다.
   const handleEndReached = () => {
@@ -105,7 +120,7 @@ export default function ChatScreen() {
 
   // 처음 불러오기에 실패해 보여 줄 메시지가 없을 때만 에러 화면을 띄웁니다.
   const renderMessages = () => {
-    if (isPending) {
+    if (isPending || isLoadingBlocks || isSkippingHidden) {
       return <ChatSkeleton />;
     }
     if (data === undefined) {
@@ -120,7 +135,11 @@ export default function ChatScreen() {
     if (messages.length === 0) {
       return (
         <View style={styles.center}>
-          <AppText style={styles.message}>첫 메시지를 보내 보세요.</AppText>
+          {isFetchNextPageError ? (
+            renderLoadMore()
+          ) : (
+            <AppText style={styles.message}>첫 메시지를 보내 보세요.</AppText>
+          )}
         </View>
       );
     }
@@ -143,6 +162,15 @@ export default function ChatScreen() {
               isMine={item.member_id === memberId}
               isFirst={!isSameGroup(messages[index + 1], item)}
               isLast={!isSameGroup(item, messages[index - 1])}
+              onLongPress={() =>
+                openMenu(
+                  { target_type: 'MESSAGE', target_id: item.message_id },
+                  {
+                    memberId: item.member_id ?? 0,
+                    nickname: item.nickname ?? '',
+                  },
+                )
+              }
             />
           )
         }
@@ -171,6 +199,9 @@ export default function ChatScreen() {
           </View>
         </KeyboardAvoidingView>
       </SafeAreaView>
+      {reportTarget !== null && (
+        <ReportSheet target={reportTarget} onClose={closeReport} />
+      )}
     </View>
   );
 }

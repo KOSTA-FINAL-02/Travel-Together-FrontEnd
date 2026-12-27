@@ -1,7 +1,9 @@
 import { request } from '@/api/client';
 import type {
+  CreateBlockRequest,
   CreateMemberRequest,
   CreateMemberResponse,
+  GetBlocksResponse,
   GetMemberResponse,
   LoginKakaoMemberRequest,
   LoginMemberRequest,
@@ -63,4 +65,18 @@ export function updateMemberPassword(body: UpdateMemberPasswordRequest) {
     method: 'PATCH',
     body,
   });
+}
+
+export function getBlocks(signal?: AbortSignal) {
+  return request<GetBlocksResponse>('/members/me/blocks', { signal });
+}
+
+/** 이미 차단한 회원이어도 성공합니다. */
+export function createBlock(body: CreateBlockRequest) {
+  return request<null>('/members/me/blocks', { method: 'POST', body });
+}
+
+/** 차단하지 않은 회원이어도 성공합니다. */
+export function deleteBlock(memberId: number) {
+  return request<null>(`/members/me/blocks/${memberId}`, { method: 'DELETE' });
 }
