@@ -1,8 +1,11 @@
 import { request } from '@/api/client';
 import type {
+  CreateBlockRequest,
   CreateMemberRequest,
   CreateMemberResponse,
+  GetBlocksResponse,
   GetMemberResponse,
+  LoginAppleMemberRequest,
   LoginKakaoMemberRequest,
   LoginMemberRequest,
   LoginMemberResponse,
@@ -29,6 +32,14 @@ export function createLogin(body: LoginMemberRequest) {
 /** 처음 온 카카오 회원이면 서버가 가입까지 처리합니다. */
 export function createKakaoLogin(body: LoginKakaoMemberRequest) {
   return request<LoginMemberResponse>('/members/login/kakao', {
+    method: 'POST',
+    body,
+  });
+}
+
+/** 처음 온 Apple 회원이면 서버가 가입까지 처리합니다. */
+export function createAppleLogin(body: LoginAppleMemberRequest) {
+  return request<LoginMemberResponse>('/members/login/apple', {
     method: 'POST',
     body,
   });
@@ -63,4 +74,18 @@ export function updateMemberPassword(body: UpdateMemberPasswordRequest) {
     method: 'PATCH',
     body,
   });
+}
+
+export function getBlocks(signal?: AbortSignal) {
+  return request<GetBlocksResponse>('/members/me/blocks', { signal });
+}
+
+/** 이미 차단한 회원이어도 성공합니다. */
+export function createBlock(body: CreateBlockRequest) {
+  return request<null>('/members/me/blocks', { method: 'POST', body });
+}
+
+/** 차단하지 않은 회원이어도 성공합니다. */
+export function deleteBlock(memberId: number) {
+  return request<null>(`/members/me/blocks/${memberId}`, { method: 'DELETE' });
 }

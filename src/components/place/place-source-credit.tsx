@@ -1,6 +1,7 @@
-import { Linking, Pressable, StyleSheet } from 'react-native';
+import { Linking, StyleSheet } from 'react-native';
 
 import { AppText } from '@/components/app-text';
+import { PressableScale } from '@/components/pressable-scale';
 import { Colors, FontSize } from '@/constants/theme';
 import type { PlaceSource } from '@/types/place';
 
@@ -27,10 +28,11 @@ export function PlaceSourceCredit({
   const { name, url } = SOURCE_PROVIDERS[source];
 
   return (
-    <Pressable
+    <PressableScale
+      feedback="fade"
       accessibilityRole="link"
       hitSlop={{ top: 12, bottom: 12 }}
-      style={styles.container}
+      containerStyle={styles.container}
       // 브라우저를 열지 못해도 출처는 글자로 보이므로 따로 안내하지 않습니다.
       onPress={() => void Linking.openURL(url).catch(() => undefined)}
     >
@@ -38,7 +40,7 @@ export function PlaceSourceCredit({
         {hasPhoto ? '정보·사진 출처' : '정보 출처'}:{' '}
         <AppText style={[styles.text, styles.link]}>{name}</AppText>
       </AppText>
-    </Pressable>
+    </PressableScale>
   );
 }
 

@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { FormSheet } from '@/components/form-sheet';
 import { Input } from '@/components/input';
 import { OptionChip } from '@/components/option-chip';
+import { PressableScale } from '@/components/pressable-scale';
 import { getReviewChipIcon } from '@/constants/review-chip';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 import { useReviewChips } from '@/hooks/use-place';
@@ -76,14 +77,15 @@ export function ReviewSheet({
         </View>
         {chips === undefined ? (
           hasChipsError ? (
-            <Pressable
+            <PressableScale
+              feedback="fade"
               accessibilityRole="button"
               onPress={() => void refetchChips()}
             >
               <AppText style={styles.hint}>
                 항목을 불러오지 못했어요. 눌러서 다시 불러오기
               </AppText>
-            </Pressable>
+            </PressableScale>
           ) : (
             <ActivityIndicator color={Colors.blue} />
           )

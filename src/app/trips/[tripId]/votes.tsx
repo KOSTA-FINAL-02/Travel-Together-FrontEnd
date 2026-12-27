@@ -1,9 +1,11 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
-import { ActivityIndicator, SectionList, StyleSheet, View } from 'react-native';
+import { SectionList, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
+import { LoadingScreen } from '@/components/loading-screen';
+import { Skeleton } from '@/components/skeleton';
 import { VoteCard } from '@/components/vote/vote-card';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 import { useReadNotificationsOnFocus } from '@/hooks/use-notification';
@@ -56,9 +58,11 @@ export default function VotesScreen() {
   const renderVotes = () => {
     if (isPending) {
       return (
-        <View style={styles.center}>
-          <ActivityIndicator color={Colors.main} />
-        </View>
+        <LoadingScreen>
+          <Skeleton style={styles.loadingTitle} />
+          <Skeleton style={styles.loadingVote} />
+          <Skeleton style={styles.loadingVote} />
+        </LoadingScreen>
       );
     }
     if (data === undefined) {
@@ -120,6 +124,8 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: Colors.black,
   },
+  loadingTitle: { width: '40%', height: FontSize.xl },
+  loadingVote: { height: 180 },
   center: {
     flex: 1,
     alignItems: 'center',

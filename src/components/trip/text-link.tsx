@@ -1,6 +1,7 @@
-import { Pressable, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
 
 import { AppText } from '@/components/app-text';
+import { PressableScale } from '@/components/pressable-scale';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 
 type TextLinkProps = {
@@ -12,14 +13,15 @@ type TextLinkProps = {
 /** 큰 버튼 아래에 두는 글자만 있는 버튼 */
 export function TextLink({ title, disabled = false, onPress }: TextLinkProps) {
   return (
-    <Pressable
+    <PressableScale
+      feedback="fade"
       accessibilityRole="button"
       disabled={disabled}
       onPress={onPress}
       style={[styles.container, disabled && styles.disabled]}
     >
       <AppText style={styles.label}>{title}</AppText>
-    </Pressable>
+    </PressableScale>
   );
 }
 

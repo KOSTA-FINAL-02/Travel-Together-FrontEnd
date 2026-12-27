@@ -94,11 +94,17 @@ type PlaceMapProps = {
    */
   bottomInset?: number;
   /**
-   * 지도 아래쪽을 덮는 요소의 높이. 네이버 로고가 가려지지 않게 그만큼 띄우고,
+   * 지도 아래쪽을 덮는 요소의 높이.
    * 값이 바뀌면(시트를 접고 펼 때) 보이는 지도의 한가운데에 있던 곳을 새로 보이는 지도의 한가운데로 옮깁니다.
    */
   coveredBottom?: number;
-  /** true 면 덮는 높이가 바뀌어도 지도를 옮기지 않고 로고만 옮깁니다. */
+  /**
+   * 오른쪽 위의 네이버 로고(높이 10)를 위에서 띄우는 거리. 기본은 지도 맨 위입니다.
+   * 헤더가 없어 지도가 상태 표시줄 뒤까지 올라가는 화면만 그 높이를 넘깁니다.
+   * 로고는 가리면 안 되므로, 지도 위에 띄우는 검색창·칩은 로고 아래에서 시작하게 둡니다.
+   */
+  logoTop?: number;
+  /** true 면 덮는 높이가 바뀌어도 지도를 옮기지 않습니다. */
   isCenterFixed?: boolean;
   /** true 면 가까운 일반 마커를 묶음 마커로 보여 줍니다. */
   isClustered?: boolean;
@@ -127,6 +133,7 @@ export function PlaceMap({
   fitKey,
   bottomInset = MAP_EDGE_PADDING,
   coveredBottom = 0,
+  logoTop = 0,
   isCenterFixed = false,
   isClustered = false,
   myLocation = null,
@@ -174,7 +181,7 @@ export function PlaceMap({
     );
   });
 
-  // 아래쪽을 덮는 높이가 바뀌면(시트를 접고 펼 때) 로고를 옮기고 보던 곳을 가운데에 둡니다.
+  // 아래쪽을 덮는 높이가 바뀌면(시트를 접고 펼 때) 보던 곳을 가운데에 둡니다.
   // 장소도 함께 바뀌면 장소에 맞추는 것이 마지막이 되도록, 아래의 다시 그리기보다 먼저 둡니다.
   useEffect(() => {
     if (!isReady) return;
@@ -182,6 +189,14 @@ export function PlaceMap({
       `window.setCoveredBottom(${coveredBottom}, ${isCenterFixed}); true;`,
     );
   }, [isReady, coveredBottom, isCenterFixed]);
+
+  // 네이버 로고를 상태 표시줄에 가리지 않는 맨 위에 둡니다.
+  useEffect(() => {
+    if (!isReady) return;
+    webViewRef.current?.injectJavaScript(
+      `window.setLogoTop(${logoTop}); true;`,
+    );
+  }, [isReady, logoTop]);
 
   // 지도가 준비됐거나 장소의 내용이 바뀌면 지도에 다시 그리라고 명령합니다. (RN → 지도)
   useEffect(() => {

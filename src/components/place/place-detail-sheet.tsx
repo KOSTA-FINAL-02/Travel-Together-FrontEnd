@@ -5,7 +5,6 @@ import {
   BackHandler,
   Keyboard,
   PanResponder,
-  Pressable,
   StyleSheet,
   View,
 } from 'react-native';
@@ -17,6 +16,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PlaceDetailContent } from '@/components/place/place-detail-content';
+import { PressableScale } from '@/components/pressable-scale';
 import { Colors, FontSize, Radius, Shadow, Spacing } from '@/constants/theme';
 import {
   type PlaceDetailRequest,
@@ -296,15 +296,16 @@ function DetailPanel({
               style={[styles.handle, { opacity: handleOpacity }]}
             />
           </View>
-          <Pressable
+          <PressableScale
+            feedback="fade"
             accessibilityRole="button"
             accessibilityLabel="뒤로 가기"
-            style={styles.back}
+            containerStyle={styles.back}
             hitSlop={Spacing.sm}
             onPress={close}
           >
             <ChevronLeft size={FontSize.lg} color={Colors.textSecondary} />
-          </Pressable>
+          </PressableScale>
         </View>
         {/* 다른 장소를 열면 입력하던 값과 스크롤을 비웁니다. */}
         <PlaceDetailContent

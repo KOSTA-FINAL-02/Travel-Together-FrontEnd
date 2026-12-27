@@ -1,7 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { getAppleCredential } from '@/api/apple-sdk';
 import { getKakaoAccessToken } from '@/api/kakao-sdk';
 import {
+  createAppleLogin,
   createKakaoLogin,
   createLogin,
   createLogout,
@@ -69,6 +71,25 @@ export function useKakaoLogin() {
       if (kakaoToken === null) return null;
       return startSession(
         await createKakaoLogin({ access_token: kakaoToken }),
+        true,
+      );
+    },
+  });
+}
+
+/** Apple 로그인. 항상 자동 로그인으로 저장합니다. 사용자가 취소하면 결과가 null 입니다. */
+export function useAppleLogin() {
+  const startSession = useStartSession();
+
+  return useMutation({
+    mutationFn: async () => {
+      const credential = await getAppleCredential();
+      if (credential === null) return null;
+      return startSession(
+        await createAppleLogin({
+          authorization_code: credential.authorizationCode,
+          name: credential.name ?? undefined,
+        }),
         true,
       );
     },

@@ -1,15 +1,17 @@
 import { X } from 'lucide-react-native';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { BottomSheet } from '@/components/bottom-sheet';
 import { Button } from '@/components/button';
+import { PressableScale } from '@/components/pressable-scale';
 import type { Terms } from '@/constants/terms';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 
 type TermsSheetProps = {
   terms: Terms;
-  onAgree: () => void;
+  /** 없으면 동의 버튼 없이 읽기만 합니다. */
+  onAgree?: () => void;
   onClose: () => void;
 };
 
@@ -23,14 +25,15 @@ export function TermsSheet({ terms, onAgree, onClose }: TermsSheetProps) {
           <AppText accessibilityRole="header" style={styles.title}>
             {terms.title}
           </AppText>
-          <Pressable
+          <PressableScale
+            feedback="fade"
             accessibilityRole="button"
             accessibilityLabel="약관 닫기"
             hitSlop={Spacing.sm}
             onPress={close}
           >
             <X color={Colors.textStrong} size={22} />
-          </Pressable>
+          </PressableScale>
         </View>
       )}
     >
@@ -61,9 +64,11 @@ export function TermsSheet({ terms, onAgree, onClose }: TermsSheetProps) {
             ))}
           </ScrollView>
 
-          <View style={styles.footer}>
-            <Button size="lg" title="동의하기" onPress={onAgree} />
-          </View>
+          {onAgree && (
+            <View style={styles.footer}>
+              <Button size="lg" title="동의하기" onPress={onAgree} />
+            </View>
+          )}
         </>
       )}
     </BottomSheet>

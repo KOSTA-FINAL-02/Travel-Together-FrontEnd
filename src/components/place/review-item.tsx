@@ -1,8 +1,9 @@
 import { User } from 'lucide-react-native';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { CategoryTag } from '@/components/place/category-tag';
+import { PressableScale } from '@/components/pressable-scale';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 import type { Review } from '@/types/place';
 
@@ -11,9 +12,18 @@ type ReviewItemProps = {
   /** 내가 쓴 리뷰일 때만 넘깁니다. 각 버튼은 해당 함수가 있을 때만 보입니다. */
   onEdit?: () => void;
   onDelete?: () => void;
+  /** 다른 회원이 쓴 리뷰일 때만 넘깁니다. */
+  onReport?: () => void;
+  onBlock?: () => void;
 };
 
-export function ReviewItem({ review, onEdit, onDelete }: ReviewItemProps) {
+export function ReviewItem({
+  review,
+  onEdit,
+  onDelete,
+  onReport,
+  onBlock,
+}: ReviewItemProps) {
   return (
     <View style={styles.container}>
       <View style={styles.header}>
@@ -35,21 +45,49 @@ export function ReviewItem({ review, onEdit, onDelete }: ReviewItemProps) {
           ))}
         </View>
       )}
-      {(onEdit || onDelete) && (
+      {(onEdit || onDelete || onReport || onBlock) && (
         <View style={styles.actions}>
           {onEdit && (
-            <Pressable accessibilityRole="button" hitSlop={8} onPress={onEdit}>
+            <PressableScale
+              feedback="fade"
+              accessibilityRole="button"
+              hitSlop={8}
+              onPress={onEdit}
+            >
               <AppText style={styles.edit}>수정</AppText>
-            </Pressable>
+            </PressableScale>
           )}
           {onDelete && (
-            <Pressable
+            <PressableScale
+              feedback="fade"
               accessibilityRole="button"
               hitSlop={8}
               onPress={onDelete}
             >
               <AppText style={styles.delete}>삭제</AppText>
-            </Pressable>
+            </PressableScale>
+          )}
+          {onReport && (
+            <PressableScale
+              feedback="fade"
+              accessibilityRole="button"
+              accessibilityLabel={`${review.nickname}님의 후기 신고`}
+              hitSlop={8}
+              onPress={onReport}
+            >
+              <AppText style={styles.report}>신고</AppText>
+            </PressableScale>
+          )}
+          {onBlock && (
+            <PressableScale
+              feedback="fade"
+              accessibilityRole="button"
+              accessibilityLabel={`${review.nickname}님 차단`}
+              hitSlop={8}
+              onPress={onBlock}
+            >
+              <AppText style={styles.block}>차단</AppText>
+            </PressableScale>
           )}
         </View>
       )}
@@ -93,4 +131,10 @@ const styles = StyleSheet.create({
   },
   edit: { fontSize: FontSize.sm, fontWeight: '600', color: Colors.blue },
   delete: { fontSize: FontSize.sm, fontWeight: '600', color: Colors.danger },
+  report: {
+    fontSize: FontSize.sm,
+    fontWeight: '600',
+    color: Colors.textSecondary,
+  },
+  block: { fontSize: FontSize.sm, fontWeight: '600', color: Colors.danger },
 });

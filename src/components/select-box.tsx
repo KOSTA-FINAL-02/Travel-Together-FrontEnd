@@ -12,6 +12,7 @@ import Animated, { FadeIn, ReduceMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
+import { PressableScale } from '@/components/pressable-scale';
 import {
   Colors,
   FontSize,
@@ -21,32 +22,32 @@ import {
   Spacing,
 } from '@/constants/theme';
 
-export type SelectOption = {
-  value: number;
+export type SelectOption<T extends string | number> = {
+  value: T;
   label: string;
 };
 
-type SelectBoxProps = {
+type SelectBoxProps<T extends string | number> = {
   /** 무엇을 고르는 상자인지. 고르기 전에는 상자 안에 보입니다. */
   label: string;
-  options: SelectOption[];
+  options: SelectOption<T>[];
   /** 고른 값. 고르지 않았으면 null */
-  value: number | null;
+  value: T | null;
   isDisabled?: boolean;
-  onSelect: (value: number) => void;
+  onSelect: (value: T) => void;
 };
 
 /**
  * 선택 상자(웹의 select). 누르면 상자 아래에 같은 너비의 목록이 다른 내용 위로 뜹니다.
  * 너비는 놓인 자리를 채웁니다. 키보드가 떠 있으면 먼저 내립니다.
  */
-export function SelectBox({
+export function SelectBox<T extends string | number>({
   label,
   options,
   value,
   isDisabled = false,
   onSelect,
-}: SelectBoxProps) {
+}: SelectBoxProps<T>) {
   // 목록이 뜬 위치. 닫혀 있으면 null 입니다.
   const [position, setPosition] = useState<{
     left: number;
@@ -90,7 +91,7 @@ export function SelectBox({
     setPosition(null);
   }
 
-  function handleSelect(next: number) {
+  function handleSelect(next: T) {
     onSelect(next);
     handleClose();
   }
@@ -98,7 +99,8 @@ export function SelectBox({
   return (
     <>
       <View ref={boxRef} collapsable={false}>
-        <Pressable
+        <PressableScale
+          feedback="fade"
           accessibilityRole="button"
           accessibilityLabel={`${label}, ${selectedLabel ?? '선택 안 함'}`}
           accessibilityState={{ expanded: isOpen, disabled: isDisabled }}
@@ -117,7 +119,7 @@ export function SelectBox({
             </AppText>
             <Chevron color={Colors.textSecondary} size={16} />
           </View>
-        </Pressable>
+        </PressableScale>
       </View>
       {position !== null && (
         <Modal
@@ -141,7 +143,8 @@ export function SelectBox({
             {options.map(option => {
               const isSelected = option.value === value;
               return (
-                <Pressable
+                <PressableScale
+                  feedback="fade"
                   key={option.value}
                   accessibilityRole="button"
                   accessibilityState={{ selected: isSelected }}
@@ -154,7 +157,7 @@ export function SelectBox({
                       {option.label}
                     </AppText>
                   </View>
-                </Pressable>
+                </PressableScale>
               );
             })}
           </Animated.ScrollView>

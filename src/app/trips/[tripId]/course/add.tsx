@@ -1,15 +1,12 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useHeaderHeight } from 'expo-router/react-navigation';
-import { Search } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
   FlatList,
   type FlatListProps,
-  Pressable,
   StyleSheet,
-  TextInput,
   useWindowDimensions,
   View,
 } from 'react-native';
@@ -29,16 +26,10 @@ import {
   PlaceMap,
   type RoutePlace,
 } from '@/components/place-map';
+import { PlaceSearchBar } from '@/components/place-search-bar';
 import { PEEK_HEIGHT, PlaceSearchSheet } from '@/components/place-search-sheet';
 import { PLACE_CATEGORIES } from '@/constants/place-category';
-import {
-  Colors,
-  FontFamily,
-  FontSize,
-  Radius,
-  Shadow,
-  Spacing,
-} from '@/constants/theme';
+import { Colors, FontSize, Spacing } from '@/constants/theme';
 import { useBookmarkRealtime } from '@/hooks/use-bookmark-realtime';
 import {
   alertSelectionLimit,
@@ -536,29 +527,11 @@ export default function CourseAddScreen() {
           onMarkerPress={handlePressMarker}
         />
         <View style={styles.searchOverlay} pointerEvents="box-none">
-          <View style={styles.searchRow}>
-            <View style={styles.searchBox}>
-              <TextInput
-                accessibilityLabel="장소 검색어"
-                style={styles.searchInput}
-                value={keyword}
-                placeholder="검색어를 입력해 주세요"
-                placeholderTextColor={Colors.textHint}
-                returnKeyType="search"
-                onChangeText={setKeyword}
-                onSubmitEditing={handleSearch}
-              />
-            </View>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="검색"
-              onPress={handleSearch}
-            >
-              <View style={styles.searchButton}>
-                <Search size={FontSize.title} color={Colors.textSecondary} />
-              </View>
-            </Pressable>
-          </View>
+          <PlaceSearchBar
+            value={keyword}
+            onChangeText={setKeyword}
+            onSubmit={handleSearch}
+          />
           <PlaceCategoryChips selected={filter} onSelect={setFilter} />
         </View>
       </View>
@@ -794,40 +767,6 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     gap: Spacing.xs,
-  },
-  searchRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm,
-    paddingHorizontal: Spacing.md,
-  },
-  searchBox: {
-    flex: 1,
-    height: 48,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm,
-    paddingHorizontal: Spacing.md,
-    borderWidth: 1,
-    borderColor: Colors.stroke,
-    borderRadius: Radius.pill,
-    backgroundColor: Colors.surface,
-  },
-  searchInput: {
-    flex: 1,
-    minWidth: 0,
-    fontFamily: FontFamily.base,
-    fontSize: FontSize.title,
-    color: Colors.text,
-  },
-  searchButton: {
-    width: 45,
-    height: 45,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: Radius.pill,
-    backgroundColor: Colors.surface,
-    boxShadow: Shadow.card,
   },
   list: { flex: 1 },
   sheetHeader: {

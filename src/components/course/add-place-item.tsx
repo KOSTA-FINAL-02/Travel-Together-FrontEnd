@@ -1,5 +1,5 @@
 import { Pin, Square, SquareCheck } from 'lucide-react-native';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { PressableScale } from '@/components/pressable-scale';
@@ -79,11 +79,13 @@ export function AddPlaceItem({
           )}
         </PressableScale>
       )}
-      <Pressable
+      <PressableScale
+        feedback="fade"
         accessibilityRole="button"
         accessibilityLabel={`${name} 상세 보기`}
         accessibilityState={{ disabled: isDisabled }}
-        style={styles.info}
+        containerStyle={styles.info}
+        style={styles.infoContent}
         disabled={isDisabled}
         onPress={onPress}
       >
@@ -101,7 +103,7 @@ export function AddPlaceItem({
         <AppText style={styles.sub} numberOfLines={1}>
           {address}
         </AppText>
-      </Pressable>
+      </PressableScale>
       <PressableScale
         accessibilityRole="button"
         accessibilityLabel={isBookmarked ? '북마크 해제' : '북마크'}
@@ -141,7 +143,8 @@ const styles = StyleSheet.create({
     borderCurve: 'continuous',
     backgroundColor: Colors.highlight,
   },
-  info: { flex: 1, gap: Spacing.sm },
+  info: { flex: 1 },
+  infoContent: { gap: Spacing.sm },
   titleRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',

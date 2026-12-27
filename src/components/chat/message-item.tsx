@@ -4,6 +4,7 @@ import { AppText } from '@/components/app-text';
 import { SharedVoteCard } from '@/components/chat/shared-vote-card';
 import { ChatBubble } from '@/components/chat-bubble';
 import { MemberAvatar } from '@/components/member-avatar';
+import { PressableScale } from '@/components/pressable-scale';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 import type { ChatMessage } from '@/types/chat';
 
@@ -19,6 +20,8 @@ type MessageItemProps = {
   isFirst: boolean;
   /** 이어 보낸 묶음의 마지막 메시지. 시각을 보여 줍니다. */
   isLast: boolean;
+  /** 다른 회원의 메시지를 길게 누르면 불립니다. */
+  onLongPress: () => void;
 };
 
 export function MessageItem({
@@ -27,11 +30,28 @@ export function MessageItem({
   isMine,
   isFirst,
   isLast,
+  onLongPress,
 }: MessageItemProps) {
   // 서버 시각을 그대로 씁니다. 예: 2026-12-20T12:33:00 → 12:33
   const time = isLast ? (
     <AppText style={styles.time}>{message.created_at.slice(11, 16)}</AppText>
   ) : null;
+  const content = (
+    <>
+      {isMine && time}
+      {message.message_type === 'VOTE' ? (
+        <SharedVoteCard tripId={tripId} voteTitle={message.content} />
+      ) : (
+        <ChatBubble
+          text={message.content}
+          isMine={isMine}
+          isFollowUp={!isFirst}
+          style={styles.bubble}
+        />
+      )}
+      {!isMine && time}
+    </>
+  );
 
   return (
     <View style={[styles.row, isFirst ? styles.groupStart : styles.grouped]}>
@@ -50,20 +70,21 @@ export function MessageItem({
         {!isMine && isFirst && (
           <AppText style={styles.name}>{message.nickname}</AppText>
         )}
-        <View style={styles.content}>
-          {isMine && time}
-          {message.message_type === 'VOTE' ? (
-            <SharedVoteCard tripId={tripId} voteTitle={message.content} />
-          ) : (
-            <ChatBubble
-              text={message.content}
-              isMine={isMine}
-              isFollowUp={!isFirst}
-              style={styles.bubble}
-            />
-          )}
-          {!isMine && time}
-        </View>
+        {isMine ? (
+          <View style={[styles.contentArea, styles.content]}>{content}</View>
+        ) : (
+          <PressableScale
+            feedback="fade"
+            // 투표 카드는 안의 버튼을 스크린 리더로 따로 고를 수 있어야 합니다.
+            accessible={message.message_type !== 'VOTE'}
+            accessibilityHint="길게 누르면 신고하거나 차단할 수 있어요"
+            onLongPress={onLongPress}
+            containerStyle={styles.contentArea}
+            style={styles.content}
+          >
+            {content}
+          </PressableScale>
+        )}
       </View>
     </View>
   );
@@ -82,8 +103,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-end',
     gap: Spacing.xs + 2,
-    maxWidth: '90%',
   },
+  contentArea: { maxWidth: '90%' },
   bubble: { flexShrink: 1, maxWidth: '100%' },
   time: { fontSize: FontSize.xs, lineHeight: 22, color: Colors.textSecondary },
 });

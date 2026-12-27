@@ -2,19 +2,15 @@ import * as Clipboard from 'expo-clipboard';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { X } from 'lucide-react-native';
 import { useState } from 'react';
-import {
-  ActivityIndicator,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  View,
-} from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { shareInvite } from '@/api/kakao-share';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { KakaoButton } from '@/components/kakao-button';
+import { PressableScale } from '@/components/pressable-scale';
+import { TripListSkeleton } from '@/components/trip/trip-list-skeleton';
 import { TripSummaryCard } from '@/components/trip/trip-summary-card';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 import { useTrip } from '@/hooks/use-trip';
@@ -28,11 +24,7 @@ export default function TripCreatedScreen() {
   const goHome = () => router.dismissTo('/');
 
   if (isPending) {
-    return (
-      <SafeAreaView style={styles.safeArea} edges={['bottom']}>
-        <ActivityIndicator color={Colors.textSecondary} />
-      </SafeAreaView>
-    );
+    return <TripListSkeleton titleHeight={FontSize.lg} hasSingleCard />;
   }
 
   // 방장만 초대 코드를 받습니다. 방금 만든 여행이면 항상 있어야 합니다.
@@ -84,14 +76,15 @@ export default function TripCreatedScreen() {
         options={{
           title: tripName,
           headerRight: () => (
-            <Pressable
+            <PressableScale
+              feedback="fade"
               accessibilityRole="button"
               accessibilityLabel="닫기"
               hitSlop={Spacing.md}
               onPress={goHome}
             >
               <X size={22} color={Colors.text} />
-            </Pressable>
+            </PressableScale>
           ),
         }}
       />

@@ -19,7 +19,7 @@ const BADGE_SIZE = Spacing.lg;
 /** 카드 테두리 두께 */
 const BORDER_WIDTH = StyleSheet.hairlineWidth;
 /** 이어지는 점선의 조각 수(조각 높이·간격은 Spacing.xs) */
-const CONNECTOR_DASHES = [0, 1, 2];
+const CONNECTOR_DASHES = [0, 1];
 /** 점선 조각의 두께 */
 const DASH_WIDTH = Spacing.xs / 2;
 /** 드래그 목록이 놓은 카드를 제자리로 옮기는 시간(ReorderableList animationDuration 기본값) */
@@ -53,7 +53,7 @@ type CoursePlaceItemProps = {
 
 /**
  * 일차 목록의 장소 카드: 끌기 손잡이, 번호, 이름·대분류, 휴지통(누르면 [삭제] 버튼)
- * 아래에 다음 장소로 이어지는 점선을 그립니다. (이동 시간·거리는 길찾기 API 가 생기면 넣습니다)
+ * 아래에 다음 장소로 이어지는 점선을 그립니다.
  * 드래그 목록(ReorderableList) 안에서만 쓸 수 있습니다.
  */
 export function CoursePlaceItem({

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
+import { PressableScale } from '@/components/pressable-scale';
 import { MemberDot } from '@/components/trip/member-dot';
 import { parseDate, toDateKey } from '@/components/trip/trip-date-candidates';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
@@ -70,7 +71,8 @@ export function AvailabilityCalendar({
   return (
     <View style={styles.container}>
       <View style={styles.monthRow}>
-        <Pressable
+        <PressableScale
+          feedback="fade"
           accessibilityRole="button"
           accessibilityLabel="이전 달"
           accessibilityState={{ disabled: isFirstMonth }}
@@ -82,18 +84,19 @@ export function AvailabilityCalendar({
             size={20}
             color={isFirstMonth ? Colors.border : Colors.text}
           />
-        </Pressable>
+        </PressableScale>
         <AppText style={styles.month}>
           {firstDay.getFullYear()}년 {firstDay.getMonth() + 1}월
         </AppText>
-        <Pressable
+        <PressableScale
+          feedback="fade"
           accessibilityRole="button"
           accessibilityLabel="다음 달"
           hitSlop={Spacing.md}
           onPress={() => setMovedMonth(toDateKey(new Date(year, month + 1, 1)))}
         >
           <ChevronRight size={20} color={Colors.text} />
-        </Pressable>
+        </PressableScale>
       </View>
 
       <View style={styles.grid}>

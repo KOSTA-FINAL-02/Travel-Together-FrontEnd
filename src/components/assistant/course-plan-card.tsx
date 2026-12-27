@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { ChevronRight, Moon, Sun, Sunrise } from 'lucide-react-native';
 import { useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
@@ -109,7 +109,7 @@ export function CoursePlanCard({
     }
     Alert.alert(
       '어떻게 등록할까요?',
-      '교체하면 추천받은 일차의 기존 장소와 메모가 사라져요. 지출이 연결된 장소는 남아요.',
+      '교체하면 추천받은 일차의 기존 장소가 사라져요. 지출이 연결된 장소는 남아요.',
       [
         { text: '취소', style: 'cancel' },
         { text: '기존 일정에 추가', onPress: () => registerPlan(false) },
@@ -245,7 +245,7 @@ export function CoursePlanCard({
           {plan.days.map((day, index) => {
             const isSelected = day === selected;
             return (
-              <Pressable
+              <PressableScale
                 key={day.course_id}
                 accessibilityRole="tab"
                 accessibilityState={{ selected: isSelected }}
@@ -257,7 +257,7 @@ export function CoursePlanCard({
                 >
                   {day.day}일차
                 </AppText>
-              </Pressable>
+              </PressableScale>
             );
           })}
         </ScrollView>

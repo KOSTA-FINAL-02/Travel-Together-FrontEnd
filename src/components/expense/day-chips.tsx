@@ -1,13 +1,7 @@
 import { ScrollView, StyleSheet } from 'react-native';
 
-import { AppText } from '@/components/app-text';
-import { PressableScale } from '@/components/pressable-scale';
-import { Colors, FontSize, Radius, Shadow, Spacing } from '@/constants/theme';
-
-/** 코스 페이지(DayChipList)와 동일한 일차 칩 크기 */
-const CHIP_WIDTH = 72;
-const CHIP_HEIGHT = 48;
-const CHIP_MAX_FONT_SCALE = 1.2;
+import { DayChip } from '@/components/day-chip';
+import { Spacing } from '@/constants/theme';
 
 export type DayChipOption = {
   key: string;
@@ -38,37 +32,16 @@ export function DayChips({
       style={styles.scroll}
       contentContainerStyle={styles.content}
     >
-      {options.map(option => {
-        const isSelected = option.key === selectedKey;
-        return (
-          <PressableScale
-            key={option.key}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: isSelected }}
-            onPress={() => onSelect(option.key)}
-            style={[
-              styles.chip,
-              isMuted && styles.mutedChip,
-              isSelected && styles.selectedChip,
-            ]}
-          >
-            <AppText
-              maxFontSizeMultiplier={CHIP_MAX_FONT_SCALE}
-              style={[styles.label, isSelected && styles.selectedText]}
-            >
-              {option.label}
-            </AppText>
-            {option.subLabel !== undefined && (
-              <AppText
-                maxFontSizeMultiplier={CHIP_MAX_FONT_SCALE}
-                style={[styles.subLabel, isSelected && styles.selectedText]}
-              >
-                {option.subLabel}
-              </AppText>
-            )}
-          </PressableScale>
-        );
-      })}
+      {options.map(option => (
+        <DayChip
+          key={option.key}
+          label={option.label}
+          subLabel={option.subLabel}
+          isSelected={option.key === selectedKey}
+          isMuted={isMuted}
+          onPress={() => onSelect(option.key)}
+        />
+      ))}
     </ScrollView>
   );
 }
@@ -81,23 +54,4 @@ const styles = StyleSheet.create({
     // 그림자가 잘리지 않게 위아래 여유를 둡니다.
     paddingVertical: Spacing.xs,
   },
-  chip: {
-    width: CHIP_WIDTH,
-    height: CHIP_HEIGHT,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: Radius.md,
-    borderCurve: 'continuous',
-    backgroundColor: Colors.surface,
-    boxShadow: Shadow.card,
-  },
-  mutedChip: { backgroundColor: Colors.borderLight, boxShadow: undefined },
-  selectedChip: { backgroundColor: Colors.main },
-  label: {
-    fontSize: FontSize.md,
-    fontWeight: '700',
-    color: Colors.textSecondary,
-  },
-  subLabel: { fontSize: FontSize.xs, color: Colors.textSecondary },
-  selectedText: { color: Colors.surface },
 });

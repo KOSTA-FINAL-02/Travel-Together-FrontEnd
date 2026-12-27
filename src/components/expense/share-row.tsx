@@ -1,9 +1,10 @@
 import { Square, SquareCheck } from 'lucide-react-native';
-import { Pressable, StyleSheet, View, type TextInputProps } from 'react-native';
+import { StyleSheet, View, type TextInputProps } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { AmountInput } from '@/components/expense/amount-input';
 import { MemberAvatar } from '@/components/member-avatar';
+import { PressableScale } from '@/components/pressable-scale';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 
 type ShareRowProps = {
@@ -33,7 +34,8 @@ export function ShareRow({
 
   return (
     <View style={styles.row}>
-      <Pressable
+      <PressableScale
+        feedback="fade"
         accessibilityRole="checkbox"
         accessibilityLabel={`${nickname} 정산 포함`}
         accessibilityState={{ checked: isChecked }}
@@ -41,7 +43,7 @@ export function ShareRow({
         onPress={onToggle}
       >
         <Icon color={Colors.main} size={20} />
-      </Pressable>
+      </PressableScale>
       <MemberAvatar memberId={memberId} nickname={nickname} size={28} />
       <AppText style={styles.name}>{nickname}</AppText>
       <AmountInput

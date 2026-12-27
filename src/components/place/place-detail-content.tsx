@@ -4,7 +4,6 @@ import { type ReactElement, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
-  Pressable,
   ScrollView,
   StyleSheet,
   View,
@@ -13,9 +12,13 @@ import {
   type ComposedGesture,
   GestureDetector,
 } from 'react-native-gesture-handler';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
+import { BlocksErrorNotice } from '@/components/blocks-error-notice';
 import { Button } from '@/components/button';
 import { DayPickerSheet } from '@/components/day-picker-sheet';
 import { CategoryTag } from '@/components/place/category-tag';
@@ -28,6 +31,8 @@ import {
 import { ReviewItem } from '@/components/place/review-item';
 import { ReviewSheet } from '@/components/place/review-sheet';
 import { PlaceMap } from '@/components/place-map';
+import { PressableScale } from '@/components/pressable-scale';
+import { ReportSheet } from '@/components/report-sheet';
 import { getCategoryLabel } from '@/constants/category';
 import { PLACE_CATEGORIES } from '@/constants/place-category';
 import { Colors, FontSize, Radius, Shadow, Spacing } from '@/constants/theme';
@@ -49,12 +54,13 @@ import {
   useCreateReview,
   useDeleteReview,
   usePlaceDetail,
-  usePlaces,
   useReviews,
   useToggleBookmark,
   useUpdateReview,
 } from '@/hooks/use-place';
+import { useBlockedMembers } from '@/hooks/use-block';
 import { useRequireLogin } from '@/hooks/use-login-guard';
+import { useReportMenu } from '@/hooks/use-report';
 import { useCreateVote } from '@/hooks/use-vote';
 import { useAuthStore } from '@/stores/auth-store';
 import { getSelection, useCourseAddStore } from '@/stores/course-add-store';
@@ -68,20 +74,15 @@ import type {
 
 /**
  * 서버에서 받은 장소 정보를 화면의 모양으로 바꿉니다.
- * 받기 전이나 실패하면 앱이 들고 있는 값(목 데이터)을 씁니다.
  */
-function mergePlace(
-  stored: Place | undefined,
-  fetched: GetPlaceResponse | undefined,
-): Place | undefined {
-  if (fetched === undefined) return stored;
+function toPlace(fetched: GetPlaceResponse): Place {
   const category = PLACE_CATEGORIES.find(
     item => item.id === fetched.category_id,
   );
   return {
     place_id: fetched.place_id,
     place_name: fetched.place_name,
-    category_code: category?.code ?? stored?.category_code ?? 'TOUR',
+    category_code: category?.code ?? 'TOUR',
     detail: fetched.detail,
     address: fetched.address,
     x: fetched.x,
@@ -116,10 +117,10 @@ export function PlaceDetailContent({
   onScrollOffsetChange,
   onClose,
 }: PlaceDetailContentProps) {
+  const insets = useSafeAreaInsets();
   const isLoggedIn = useAuthStore(state => state.accessToken !== null);
   // 로그인 전에는 여행 밖에서 연 것처럼 정보와 리뷰만 보여 줍니다. (여행 데이터를 조회하지 않습니다)
   const tripId = isLoggedIn ? tripIdParam : undefined;
-  const { places } = usePlaces();
   // 북마크는 이 여행(tripId)의 서버 값입니다. 여행 밖에서 열면 조회하지 않고 버튼도 없습니다.
   const {
     data: bookmarks,
@@ -163,15 +164,25 @@ export function PlaceDetailContent({
     isError: isPlaceError,
     refetch: refetchPlace,
   } = usePlaceDetail(Number(placeId));
-  const storedPlace = places.find(item => item.place_id === Number(placeId));
-  const place = mergePlace(storedPlace, fetchedPlace);
   const memberId = useAuthStore(state => state.memberId);
   const runWithLogin = useRequireLogin();
   const {
-    data: reviews,
+    data: allReviews,
     isError: hasReviewsError,
     refetch: refetchReviews,
   } = useReviews(Number(placeId));
+  const {
+    isLoading: isLoadingBlocks,
+    hasError: hasBlocksError,
+    refetch: refetchBlocks,
+    isBlocked,
+  } = useBlockedMembers();
+  // 차단한 회원의 후기는 숨깁니다. 차단 목록을 받는 동안은 후기도 받는 중으로 보여 줍니다.
+  const reviews = isLoadingBlocks
+    ? undefined
+    : allReviews?.filter(review => !isBlocked(review.member_id));
+  const { reportTarget, openReport, closeReport, blockAuthor } =
+    useReportMenu();
   const { mutate: createReview, isPending: isCreatingReview } = useCreateReview(
     Number(placeId),
   );
@@ -190,7 +201,7 @@ export function PlaceDetailContent({
   // 로그인이 끊기면 열린 창을 닫습니다. (다시 로그인해도 저절로 열리지 않게)
   if (!isLoggedIn && openSheet !== null) setOpenSheet(null);
 
-  if (place === undefined) {
+  if (fetchedPlace === undefined) {
     return (
       <View style={styles.center}>
         {isPlaceLoading ? (
@@ -216,8 +227,8 @@ export function PlaceDetailContent({
     );
   }
 
-  // 리뷰 칩은 서버 장소의 카테고리로 조회하므로, 받은 뒤에만 쓸 수 있습니다.
-  const categoryId = fetchedPlace?.category_id;
+  const place = toPlace(fetchedPlace);
+  const categoryId = fetchedPlace.category_id;
   const { place_id, place_name: placeName } = place;
   // 북마크 목록을 받기 전(또는 받지 못함)에는 '북마크 안 함'과 구분합니다.
   // 모르는 채로 누르면 이미 북마크한 장소에 추가 요청을 보내기 때문에, 받은 뒤에만 켜고 끕니다.
@@ -236,8 +247,6 @@ export function PlaceDetailContent({
     { label: '휴무일', value: placeDetail?.rest_date ?? null },
     ...(placeDetail?.extras ?? []),
   ].filter(row => row.value !== null && row.value !== '');
-  // 앱에 저장된 장소는 기본 정보를 그대로 보여 주므로, 서버 상세를 못 받았을 때는 따로 알립니다.
-  const isDetailFailed = fetchedPlace === undefined && isPlaceError;
 
   /**
    * 투표 하단 창의 [투표 올리기]: 이 장소의 찬반 투표를 만들고 투표 화면으로 갑니다.
@@ -348,6 +357,8 @@ export function PlaceDetailContent({
                     longitude: place.x,
                   },
                 ]}
+                // 헤더가 없어 지도가 상태 표시줄 뒤까지 올라갑니다.
+                logoTop={insets.top}
               />
             </View>
           )}
@@ -372,19 +383,6 @@ export function PlaceDetailContent({
                 )}
               </View>
               <AppText style={styles.info}>{place.address}</AppText>
-              {isDetailFailed && (
-                <View style={styles.errorRow}>
-                  <AppText style={styles.errorText}>
-                    상세 정보를 불러오지 못했어요.
-                  </AppText>
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={() => void refetchPlace()}
-                  >
-                    <AppText style={styles.retryLabel}>다시 불러오기</AppText>
-                  </Pressable>
-                </View>
-              )}
               {infoRows.map(row => (
                 <View key={row.label} style={styles.infoRow}>
                   <AppText style={[styles.info, styles.infoLabel]}>
@@ -400,12 +398,10 @@ export function PlaceDetailContent({
                   {placeDetail.overview}
                 </AppText>
               )}
-              {fetchedPlace !== undefined && (
-                <PlaceSourceCredit
-                  source={fetchedPlace.source}
-                  hasPhoto={Boolean(fetchedPlace.image_url)}
-                />
-              )}
+              <PlaceSourceCredit
+                source={fetchedPlace.source}
+                hasPhoto={Boolean(fetchedPlace.image_url)}
+              />
             </View>
 
             {/* 사진이 없으면(빈 문자열 포함) 영역을 아예 두지 않습니다. */}
@@ -422,27 +418,33 @@ export function PlaceDetailContent({
                 <AppText accessibilityRole="header" style={styles.reviewTitle}>
                   후기
                 </AppText>
-                {categoryId !== undefined && (
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={() => runWithLogin(() => openReviewSheet(null))}
-                  >
-                    <View style={styles.writeButton}>
-                      <AppText style={styles.writeLabel}>후기 쓰기</AppText>
-                    </View>
-                  </Pressable>
-                )}
+                <PressableScale
+                  accessibilityRole="button"
+                  onPress={() => runWithLogin(() => openReviewSheet(null))}
+                >
+                  <View style={styles.writeButton}>
+                    <AppText style={styles.writeLabel}>후기 쓰기</AppText>
+                  </View>
+                </PressableScale>
               </View>
+              {hasBlocksError &&
+                reviews !== undefined &&
+                reviews.length > 0 && (
+                  <View style={styles.blocksNotice}>
+                    <BlocksErrorNotice onRetry={() => void refetchBlocks()} />
+                  </View>
+                )}
               {reviews === undefined ? (
                 hasReviewsError ? (
-                  <Pressable
+                  <PressableScale
+                    feedback="fade"
                     accessibilityRole="button"
                     onPress={() => void refetchReviews()}
                   >
                     <AppText style={styles.empty}>
                       후기를 불러오지 못했어요. 눌러서 다시 불러오기
                     </AppText>
-                  </Pressable>
+                  </PressableScale>
                 ) : (
                   <ActivityIndicator color={Colors.blue} />
                 )
@@ -450,21 +452,37 @@ export function PlaceDetailContent({
                 <AppText style={styles.empty}>아직 후기가 없어요.</AppText>
               ) : (
                 reviews.map(review => {
-                  // 수정·삭제는 작성자 본인에게만 보입니다.
+                  // 수정·삭제는 작성자 본인에게만, 신고·차단은 다른 사람에게만 보입니다.
                   const isMine = review.member_id === memberId;
                   return (
                     <ReviewItem
                       key={review.review_id}
                       review={review}
                       onEdit={
-                        isMine && categoryId !== undefined
-                          ? () => openReviewSheet(review)
-                          : undefined
+                        isMine ? () => openReviewSheet(review) : undefined
                       }
                       onDelete={
                         isMine
                           ? () => handlePressDeleteReview(review.review_id)
                           : undefined
+                      }
+                      onReport={
+                        isMine
+                          ? undefined
+                          : () =>
+                              openReport({
+                                target_type: 'REVIEW',
+                                target_id: review.review_id,
+                              })
+                      }
+                      onBlock={
+                        isMine
+                          ? undefined
+                          : () =>
+                              blockAuthor({
+                                memberId: review.member_id,
+                                nickname: review.nickname,
+                              })
                       }
                     />
                   );
@@ -478,7 +496,8 @@ export function PlaceDetailContent({
       <SafeAreaView style={styles.footer} edges={['bottom']}>
         {tripId !== undefined && (
           <View style={styles.footerRow}>
-            <Pressable
+            <PressableScale
+              feedback="fade"
               accessibilityRole="button"
               accessibilityLabel={
                 isBookmarkRetry
@@ -512,7 +531,7 @@ export function PlaceDetailContent({
                   fill={isBookmarked ? Colors.blue : 'none'}
                 />
               </View>
-            </Pressable>
+            </PressableScale>
             <View style={styles.footerButtons}>
               <View style={styles.footerButton}>
                 <Button
@@ -587,20 +606,21 @@ export function PlaceDetailContent({
           edges={['top']}
           pointerEvents="box-none"
         >
-          <Pressable
+          <PressableScale
+            feedback="fade"
             accessibilityRole="button"
             accessibilityLabel="뒤로 가기"
-            style={styles.backArea}
+            containerStyle={styles.backArea}
             onPress={onClose}
           >
             <View style={styles.backButton}>
               <ChevronLeft size={FontSize.lg} color={Colors.textSecondary} />
             </View>
-          </Pressable>
+          </PressableScale>
         </SafeAreaView>
       )}
 
-      {openSheet === 'REVIEW' && categoryId !== undefined && (
+      {openSheet === 'REVIEW' && (
         <ReviewSheet
           placeName={place.place_name}
           categoryId={categoryId}
@@ -609,6 +629,9 @@ export function PlaceDetailContent({
           onSubmit={handleSubmitReview}
           onClose={() => setOpenSheet(null)}
         />
+      )}
+      {reportTarget !== null && (
+        <ReportSheet target={reportTarget} onClose={closeReport} />
       )}
       {openSheet === 'DAY' && courses !== undefined && (
         // 같은 날 같은 장소를 여러 번 담을 수 있으므로 이미 담긴 일차도 고를 수 있습니다.
@@ -672,14 +695,6 @@ const styles = StyleSheet.create({
   infoRow: { flexDirection: 'row', gap: Spacing.md },
   infoLabel: { width: 64, color: Colors.textSecondary },
   infoValue: { flex: 1 },
-  errorRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: Spacing.md,
-  },
-  errorText: { flex: 1, fontSize: FontSize.xs, color: Colors.textSecondary },
-  retryLabel: { fontSize: FontSize.xs, fontWeight: '700', color: Colors.blue },
   overview: {
     fontSize: FontSize.sm,
     lineHeight: FontSize.sm * 1.5,
@@ -707,6 +722,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: Colors.blue,
   },
+  blocksNotice: { marginTop: Spacing.sm },
   empty: {
     paddingVertical: Spacing.lg,
     fontSize: FontSize.md,

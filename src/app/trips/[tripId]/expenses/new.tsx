@@ -2,9 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useHeaderHeight } from 'expo-router/react-navigation';
 import { useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   KeyboardAvoidingView,
-  Pressable,
   ScrollView,
   StyleSheet,
   View,
@@ -18,13 +16,14 @@ import { Button } from '@/components/button';
 import { AccountNoticeModal } from '@/components/expense/account-notice-modal';
 import { AmountInput } from '@/components/expense/amount-input';
 import { DayChips, type DayChipOption } from '@/components/expense/day-chips';
-import { ExpenseDatePicker } from '@/components/expense/expense-date-picker';
+import { ExpenseSkeleton } from '@/components/expense/expense-skeleton';
 import { InvalidTripNotice } from '@/components/expense/invalid-trip-notice';
 import { isAccountMissing } from '@/components/expense/is-account-missing';
 import { ShareRow } from '@/components/expense/share-row';
-import { toDateKey } from '@/components/expense/to-date-key';
 import { TripAccessRefusedNotice } from '@/components/expense/trip-access-refused-notice';
 import { Input } from '@/components/input';
+import { PressableScale } from '@/components/pressable-scale';
+import { getCategoryLabel } from '@/constants/category';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 import { isCoursePlaceNotFound, useCourses } from '@/hooks/use-course';
 import { useCreateExpense } from '@/hooks/use-expense';
@@ -39,6 +38,8 @@ import type { CreateExpenseRequest } from '@/types/expense';
 
 const ETC_KEY = 'ETC';
 const MAX_TITLE_LENGTH = 100;
+/** 불러오는 동안 첫 입력 카드(어디서 썼나요?) 자리의 높이 */
+const LOADING_CARD_HEIGHT = 224;
 
 type PlaceMode = 'PLACE' | 'FREE';
 
@@ -80,8 +81,6 @@ function NewExpenseForm({ tripId }: NewExpenseFormProps) {
   const [chosenKey, setChosenKey] = useState<string | null>(null);
   const [chosenMode, setChosenMode] = useState<PlaceMode>('PLACE');
   const [coursePlaceId, setCoursePlaceId] = useState<number | null>(null);
-  // 기타 지출의 날짜. 웹에서 입력을 비우면 null 이 되어 유효한 날짜를 고를 때까지 등록을 막습니다.
-  const [etcDate, setEtcDate] = useState<Date | null>(() => new Date());
   const [freePlaceName, setFreePlaceName] = useState('');
   const [total, setTotal] = useState(0);
   const [excludedIds, setExcludedIds] = useState<number[]>([]);
@@ -126,27 +125,25 @@ function NewExpenseForm({ tripId }: NewExpenseFormProps) {
     const isTripFailed =
       !hasFreshMembers && tripQuery.isError && !tripQuery.isFetching;
 
+    if (!isCoursesFailed && !isTripFailed) {
+      return <ExpenseSkeleton summaryHeight={LOADING_CARD_HEIGHT} hasChips />;
+    }
+
     return (
       <View style={styles.center}>
-        {!isCoursesFailed && !isTripFailed ? (
-          <ActivityIndicator color={Colors.main} />
-        ) : (
-          <>
-            <AppText style={styles.empty}>
-              {isCoursesFailed
-                ? '일정을 불러오지 못했어요.'
-                : '정산할 멤버를 불러오지 못했어요.'}
-            </AppText>
-            <Button
-              title="다시 시도"
-              variant="secondary"
-              onPress={() => {
-                if (isCoursesFailed) coursesQuery.refetch();
-                if (isTripFailed) tripQuery.refetch();
-              }}
-            />
-          </>
-        )}
+        <AppText style={styles.empty}>
+          {isCoursesFailed
+            ? '일정을 불러오지 못했어요.'
+            : '정산할 멤버를 불러오지 못했어요.'}
+        </AppText>
+        <Button
+          title="다시 시도"
+          variant="secondary"
+          onPress={() => {
+            if (isCoursesFailed) coursesQuery.refetch();
+            if (isTripFailed) tripQuery.refetch();
+          }}
+        />
       </View>
     );
   }
@@ -168,18 +165,12 @@ function NewExpenseForm({ tripId }: NewExpenseFormProps) {
   const mode: PlaceMode = day === null ? 'FREE' : chosenMode;
   const course = courses.find(item => item.day === day);
   const places = course?.places ?? [];
-  // 일차의 날짜가 null 이면 여행 날짜를 정하기 전이라 그 일차에는 등록할 수 없습니다.
   // 일정을 다시 받는 중이거나 실패한 경우에는 이전 course.date 로 등록하지 않습니다.
   const isCourseDateReady =
     hasFreshCourses && !coursesQuery.isFetching && !coursesQuery.isError;
-  const date =
-    day === null
-      ? etcDate === null
-        ? null
-        : toDateKey(etcDate)
-      : isCourseDateReady
-        ? (course?.date ?? null)
-        : null;
+  const hasCourseDate = course !== undefined && course.date !== null;
+  // 날짜도 장소도 없으면 어느 일차인지 남길 곳이 없어 지출 목록에서 기타로 보입니다.
+  const isSavedAsEtc = day === null || (!hasCourseDate && mode === 'FREE');
 
   const checkedMembers = members.filter(
     member => !excludedIds.includes(member.member_id),
@@ -225,7 +216,7 @@ function NewExpenseForm({ tripId }: NewExpenseFormProps) {
   const canSubmit =
     total > 0 &&
     title !== '' &&
-    date !== null &&
+    (day === null || isCourseDateReady) &&
     checkedMembers.length > 0 &&
     isSharesMatched &&
     // 구성원을 다시 받는 중이거나 받지 못했으면 옛 목록으로 등록하지 않게 합니다.
@@ -236,7 +227,8 @@ function NewExpenseForm({ tripId }: NewExpenseFormProps) {
   const request: CreateExpenseRequest = {
     title,
     amount: total,
-    date: date ?? '',
+    // 기타이거나 여행 날짜를 정하기 전이면 날짜 없이 등록합니다.
+    date: course?.date ?? null,
     course_place_id:
       mode === 'PLACE' ? (selectedPlace?.course_place_id ?? null) : null,
     // 체크를 해제한 사람은 청구 대상이 아니므로 보내지 않습니다.
@@ -356,8 +348,9 @@ function NewExpenseForm({ tripId }: NewExpenseFormProps) {
               <AppText style={styles.cardTitle}>어디서 썼나요?</AppText>
               {day !== null && (
                 <View style={styles.toggle}>
-                  <Pressable
+                  <PressableScale
                     accessibilityRole="button"
+                    containerStyle={styles.toggleSlot}
                     style={[
                       styles.toggleItem,
                       mode === 'PLACE' && styles.toggleOn,
@@ -365,9 +358,10 @@ function NewExpenseForm({ tripId }: NewExpenseFormProps) {
                     onPress={() => setChosenMode('PLACE')}
                   >
                     <AppText style={styles.toggleLabel}>{day}일차 장소</AppText>
-                  </Pressable>
-                  <Pressable
+                  </PressableScale>
+                  <PressableScale
                     accessibilityRole="button"
+                    containerStyle={styles.toggleSlot}
                     style={[
                       styles.toggleItem,
                       mode === 'FREE' && styles.toggleOn,
@@ -375,7 +369,7 @@ function NewExpenseForm({ tripId }: NewExpenseFormProps) {
                     onPress={() => setChosenMode('FREE')}
                   >
                     <AppText style={styles.toggleLabel}>장소 없이 기록</AppText>
-                  </Pressable>
+                  </PressableScale>
                 </View>
               )}
               {mode === 'FREE' ? (
@@ -392,39 +386,38 @@ function NewExpenseForm({ tripId }: NewExpenseFormProps) {
                   이 일차에 담은 장소가 없어요.
                 </AppText>
               ) : (
-                places.map(({ course_place_id: itemId, place }) => (
-                  <Pressable
-                    key={itemId}
-                    accessibilityRole="radio"
-                    accessibilityState={{ selected: itemId === coursePlaceId }}
-                    style={[
-                      styles.place,
-                      itemId === coursePlaceId && styles.placeOn,
-                    ]}
-                    onPress={() => setCoursePlaceId(itemId)}
-                  >
-                    <AppText style={styles.placeName}>
-                      {place.place_name}
-                    </AppText>
-                    {place.detail !== null && (
-                      <AppText style={styles.placeDetail}>
-                        {place.detail}
-                      </AppText>
-                    )}
-                  </Pressable>
-                ))
+                <View style={styles.places}>
+                  {places.map(({ course_place_id: itemId, place }) => (
+                    <PressableScale
+                      key={itemId}
+                      accessibilityRole="radio"
+                      accessibilityState={{
+                        selected: itemId === coursePlaceId,
+                      }}
+                      style={[
+                        styles.place,
+                        itemId === coursePlaceId && styles.placeOn,
+                      ]}
+                      onPress={() => setCoursePlaceId(itemId)}
+                    >
+                      <View style={styles.placeTitle}>
+                        <AppText style={styles.placeName}>
+                          {place.place_name}
+                        </AppText>
+                        <AppText style={styles.placeCategory}>
+                          {getCategoryLabel(place.category_name)}
+                        </AppText>
+                      </View>
+                      {place.detail !== null && (
+                        <AppText style={styles.placeDetail}>
+                          {place.detail}
+                        </AppText>
+                      )}
+                    </PressableScale>
+                  ))}
+                </View>
               )}
             </View>
-
-            {day === null && (
-              <View style={styles.card}>
-                <AppText style={styles.cardTitle}>언제 썼나요?</AppText>
-                <AppText style={styles.empty}>
-                  {date ?? '날짜를 선택해 주세요.'}
-                </AppText>
-                <ExpenseDatePicker value={etcDate} onChange={setEtcDate} />
-              </View>
-            )}
 
             <View style={styles.card}>
               <AppText style={styles.cardTitle}>얼마를 썼나요?</AppText>
@@ -439,13 +432,14 @@ function NewExpenseForm({ tripId }: NewExpenseFormProps) {
             <View style={styles.card}>
               <View style={styles.cardHeader}>
                 <AppText style={styles.cardTitle}>정산</AppText>
-                <Pressable
+                <PressableScale
+                  feedback="fade"
                   accessibilityRole="button"
                   hitSlop={Spacing.sm}
                   onPress={() => setCustomShares({})}
                 >
                   <AppText style={styles.equalButton}>똑같이 나누기</AppText>
-                </Pressable>
+                </PressableScale>
               </View>
               {shares.map(share => (
                 <ShareRow
@@ -479,9 +473,6 @@ function NewExpenseForm({ tripId }: NewExpenseFormProps) {
           </View>
         </ScrollView>
         <View style={styles.footer}>
-          {day === null && date === null && (
-            <AppText style={styles.warning}>지출 날짜를 선택해 주세요.</AppText>
-          )}
           {day !== null && !isCourseDateReady && (
             <>
               <AppText style={styles.warning}>
@@ -498,10 +489,10 @@ function NewExpenseForm({ tripId }: NewExpenseFormProps) {
               )}
             </>
           )}
-          {day !== null && isCourseDateReady && date === null && (
-            <AppText style={styles.warning}>
-              여행 날짜를 먼저 정해 주세요. 정하기 전에는 &apos;기타&apos;에서
-              날짜를 골라 등록할 수 있어요.
+          {day !== null && isCourseDateReady && isSavedAsEtc && (
+            <AppText style={styles.empty}>
+              여행 날짜를 정하기 전이라 장소 없이 기록하면 &apos;기타&apos;에
+              등록돼요.
             </AppText>
           )}
           {tripQuery.isError && !tripQuery.isFetching && (
@@ -522,7 +513,7 @@ function NewExpenseForm({ tripId }: NewExpenseFormProps) {
             </AppText>
           )}
           <Button
-            title={day === null ? '지출 등록' : '일차에 넣기'}
+            title={isSavedAsEtc ? '지출 등록' : '일차에 넣기'}
             size="lg"
             disabled={!canSubmit}
             onPress={handleSubmit}
@@ -576,8 +567,10 @@ const styles = StyleSheet.create({
     borderCurve: 'continuous',
     backgroundColor: Colors.stroke,
   },
+  toggleSlot: { flex: 1 },
   toggleItem: {
-    flex: 1,
+    // 배경이 없으면 선택이 바뀔 때 투명한 검정을 거쳐 회색이 비치므로, 뒤와 같은 색을 둡니다.
+    backgroundColor: Colors.stroke,
     alignItems: 'center',
     paddingVertical: Spacing.sm,
     borderRadius: Radius.sm,
@@ -585,7 +578,10 @@ const styles = StyleSheet.create({
   toggleOn: { backgroundColor: Colors.surface },
   toggleLabel: { fontSize: FontSize.md, fontWeight: '700', color: Colors.navy },
   empty: { fontSize: FontSize.body, color: Colors.textSecondary },
+  places: { gap: Spacing.sm },
   place: {
+    // toggleItem 과 같은 이유로 카드와 같은 색을 둡니다.
+    backgroundColor: Colors.surface,
     gap: Spacing.xs,
     padding: Spacing.md,
     borderWidth: 1,
@@ -594,11 +590,18 @@ const styles = StyleSheet.create({
     borderCurve: 'continuous',
   },
   placeOn: { borderColor: Colors.main, backgroundColor: Colors.lightBlue },
+  placeTitle: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: Spacing.sm,
+  },
   placeName: {
+    flexShrink: 1,
     fontSize: FontSize.title,
     fontWeight: '700',
     color: Colors.black,
   },
+  placeCategory: { fontSize: FontSize.sm, color: Colors.textSecondary },
   placeDetail: { fontSize: FontSize.xs, color: Colors.textSecondary },
   equalButton: {
     fontSize: FontSize.body,

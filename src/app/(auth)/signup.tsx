@@ -3,7 +3,6 @@ import { ChevronLeft } from 'lucide-react-native';
 import { useState } from 'react';
 import {
   KeyboardAvoidingView,
-  Pressable,
   ScrollView,
   StyleSheet,
   View,
@@ -20,13 +19,14 @@ import {
   NO_AGREEMENTS,
   TermsAgreementList,
 } from '@/components/member/terms-agreement-list';
+import { PressableScale } from '@/components/pressable-scale';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 import { useCreateMember } from '@/hooks/use-member';
 import { useRevealFocusedInput } from '@/hooks/use-reveal-focused-input';
 
 // 백엔드 CreateMemberRequest 의 검증 규칙과 맞춥니다.
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const PASSWORD_PATTERN = /^[!-~]{8,64}$/;
+const PASSWORD_PATTERN = /^[!-~]{8,20}$/;
 
 export default function SignupScreen() {
   const [nickname, setNickname] = useState('');
@@ -48,7 +48,7 @@ export default function SignupScreen() {
       : undefined;
   const passwordError =
     (password || isSubmitted) && !PASSWORD_PATTERN.test(password)
-      ? '영문, 숫자, 기호로 8~64자를 입력해 주세요.'
+      ? '영문, 숫자, 기호로 8~20자를 입력해 주세요.'
       : undefined;
   const confirmError =
     (passwordConfirm || isSubmitted) && passwordConfirm !== password
@@ -91,14 +91,15 @@ export default function SignupScreen() {
   return (
     <SafeAreaView style={styles.screen}>
       <View style={styles.header}>
-        <Pressable
+        <PressableScale
+          feedback="fade"
           accessibilityRole="button"
           accessibilityLabel="뒤로 가기"
           hitSlop={Spacing.sm}
           onPress={handleBack}
         >
           <ChevronLeft color={Colors.textStrong} size={22} />
-        </Pressable>
+        </PressableScale>
         <AppText accessibilityRole="header" style={styles.headerTitle}>
           회원가입
         </AppText>

@@ -18,6 +18,12 @@ export type LoginKakaoMemberRequest = {
   access_token: string;
 };
 
+/** Apple 에서 받은 인증 코드. 이름은 처음 로그인할 때만 있습니다. */
+export type LoginAppleMemberRequest = {
+  authorization_code: string;
+  name?: string;
+};
+
 export type LoginMemberResponse = {
   member_id: number;
   nickname: string;
@@ -35,7 +41,7 @@ export type LogoutMemberRequest = {
   refresh_token: string;
 };
 
-/** 내 정보. 아직 입력하지 않은 값은 null 입니다. 카카오 회원은 email 도 null 입니다. */
+/** 내 정보. 아직 입력하지 않은 값은 null 입니다. 카카오·Apple 회원은 email 도 null 입니다. */
 export type GetMemberResponse = {
   email: string | null;
   nickname: string;
@@ -55,4 +61,18 @@ export type UpdateMemberRequest = {
 export type UpdateMemberPasswordRequest = {
   current_password: string;
   new_password: string;
+};
+
+/** 내가 차단한 회원 한 명 */
+export type MemberBlock = {
+  member_id: number;
+  nickname: string;
+  created_at: string;
+};
+
+/** 최근에 차단한 순서입니다. */
+export type GetBlocksResponse = MemberBlock[];
+
+export type CreateBlockRequest = {
+  member_id: number;
 };

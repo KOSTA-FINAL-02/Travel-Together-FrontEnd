@@ -1,6 +1,6 @@
 import { X } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { BottomSheet } from '@/components/bottom-sheet';
@@ -10,9 +10,12 @@ import {
   NO_AGREEMENTS,
   TermsAgreementList,
 } from '@/components/member/terms-agreement-list';
+import { PressableScale } from '@/components/pressable-scale';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 
-type KakaoConsentSheetProps = {
+type SocialConsentSheetProps = {
+  /** 예: 카카오로 시작하기 */
+  title: string;
   isVisible: boolean;
   onAgree: () => void;
   onClose: () => void;
@@ -21,15 +24,16 @@ type KakaoConsentSheetProps = {
 };
 
 /**
- * 카카오 로그인 전에 동의를 받는 하단 창.
+ * 카카오·Apple 로그인 전에 동의를 받는 하단 창.
  * 처음 로그인하면 서버가 바로 가입시키므로, 요청을 보내기 전에 받습니다.
  */
-export function KakaoConsentSheet({
+export function SocialConsentSheet({
+  title,
   isVisible,
   onAgree,
   onClose,
   onDismiss,
-}: KakaoConsentSheetProps) {
+}: SocialConsentSheetProps) {
   const [agreements, setAgreements] = useState<Agreements>(NO_AGREEMENTS);
   const isAllAgreed = Object.values(agreements).every(Boolean);
 
@@ -52,16 +56,17 @@ export function KakaoConsentSheet({
       header={close => (
         <View style={styles.header}>
           <AppText accessibilityRole="header" style={styles.title}>
-            카카오로 시작하기
+            {title}
           </AppText>
-          <Pressable
+          <PressableScale
+            feedback="fade"
             accessibilityRole="button"
             accessibilityLabel="동의 창 닫기"
             hitSlop={Spacing.sm}
             onPress={close}
           >
             <X color={Colors.textStrong} size={22} />
-          </Pressable>
+          </PressableScale>
         </View>
       )}
     >

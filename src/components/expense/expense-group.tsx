@@ -5,10 +5,15 @@ import { formatWon } from '@/components/expense/format-won';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 import type { Expense } from '@/types/expense';
 
+type ExpenseItem = Expense & {
+  /** 연결된 코스 장소의 카테고리 이름. 장소 없이 기록했으면 null */
+  categoryLabel: string | null;
+};
+
 type ExpenseGroupProps = {
   /** 배지 글자. 예: 1일차, 기타 */
   label: string;
-  expenses: Expense[];
+  expenses: ExpenseItem[];
   /** 지출마다 날짜를 함께 보여 줄지 */
   isDateVisible: boolean;
 };
@@ -36,13 +41,24 @@ export function ExpenseGroup({
             style={[styles.item, index > 0 && styles.divider]}
           >
             <View style={styles.itemRow}>
-              <AppText style={styles.place}>{expense.title ?? '지출'}</AppText>
+              <View style={styles.title}>
+                <AppText style={styles.place}>
+                  {expense.title ?? '지출'}
+                </AppText>
+                {expense.categoryLabel !== null && (
+                  <AppText style={styles.category}>
+                    {expense.categoryLabel}
+                  </AppText>
+                )}
+              </View>
               <AppText style={styles.amount}>
                 {formatWon(expense.amount)}
               </AppText>
             </View>
             <AppText style={styles.meta}>
-              {isDateVisible && `${expense.date.slice(5).replace('-', '.')} · `}
+              {isDateVisible &&
+                expense.date !== null &&
+                `${expense.date.slice(5).replace('-', '.')} · `}
               {expense.payer_nickname} 결제
               {expense.splits.length > 0 &&
                 ` · ${expense.splits.length}명에게 받을 지출`}
@@ -87,12 +103,19 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: Spacing.sm,
   },
+  title: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: Spacing.sm,
+  },
   place: {
     flexShrink: 1,
     fontSize: FontSize.title,
     fontWeight: '700',
     color: Colors.black,
   },
+  category: { fontSize: FontSize.sm, color: Colors.textSecondary },
   amount: { fontSize: FontSize.title, fontWeight: '700', color: Colors.black },
   meta: {
     fontSize: FontSize.xs,

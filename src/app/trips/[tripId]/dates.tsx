@@ -5,6 +5,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
+import { LoadingScreen } from '@/components/loading-screen';
+import { Skeleton } from '@/components/skeleton';
 import {
   AvailabilityCalendar,
   type Availability,
@@ -101,9 +103,11 @@ export default function DatesScreen() {
 
   if (isPending) {
     return (
-      <View style={styles.center}>
-        <ActivityIndicator color={Colors.textSecondary} />
-      </View>
+      <LoadingScreen>
+        <Skeleton style={styles.loadingTitle} />
+        <Skeleton style={styles.loadingCalendar} />
+        <Skeleton style={styles.loadingMembers} />
+      </LoadingScreen>
     );
   }
 
@@ -364,6 +368,9 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
     backgroundColor: Colors.background,
   },
+  loadingTitle: { width: '60%', height: FontSize.xl },
+  loadingCalendar: { height: 360 },
+  loadingMembers: { height: 120 },
   content: { padding: Spacing.md, gap: Spacing.md },
   heading: { gap: Spacing.xs },
   title: { fontSize: FontSize.xl, fontWeight: '700', color: Colors.text },

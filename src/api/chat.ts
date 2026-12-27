@@ -1,10 +1,6 @@
-import { getMockMessages } from '@/api/chat.mock';
 import { request } from '@/api/client';
 import { publishSocket } from '@/api/socket';
 import type { CreateMessageRequest, GetMessagesResponse } from '@/types/chat';
-
-/** true 면 서버 대신 api/chat.mock.ts 의 임시 응답을 씁니다. */
-const USE_MOCK_API = process.env.EXPO_PUBLIC_USE_MOCK_API === 'true';
 
 /** 한 번에 불러오는 메시지 수. 받은 개수가 이보다 적으면 더 오래된 메시지가 없습니다. */
 export const MESSAGE_PAGE_SIZE = 30;
@@ -18,7 +14,6 @@ export function getMessages(
   beforeId: number | null,
   signal?: AbortSignal,
 ) {
-  if (USE_MOCK_API) return getMockMessages(beforeId, MESSAGE_PAGE_SIZE);
   // before_id 는 처음 불러올 때 보내지 않습니다. (가장 최근 메시지부터)
   const query =
     beforeId === null

@@ -12,6 +12,10 @@ export type Terms = {
   sections: readonly TermsSection[];
 };
 
+/** 개인정보처리방침 전문. App Store Connect 와 Play Console 에 적은 주소와 같아야 합니다. */
+export const PRIVACY_POLICY_URL =
+  'https://app.notion.com/p/Travel-Together-44294477c57280b888c7f6eac0920254';
+
 /** 내용을 바꾸면 docs/terms/terms-of-service.md 도 함께 고칩니다. */
 export const SERVICE_TERMS: Terms = {
   title: '이용약관',
@@ -42,8 +46,8 @@ export const SERVICE_TERMS: Terms = {
     {
       title: '제4조 (가입과 계정)',
       items: [
-        '1. 만 14세 이상이면 이메일 또는 카카오 계정으로 가입할 수 있습니다.',
-        '2. 다른 사람의 이메일이나 카카오 계정으로 가입할 수 없습니다.',
+        '1. 만 14세 이상이면 이메일, 카카오 또는 Apple 계정으로 가입할 수 있습니다.',
+        '2. 다른 사람의 이메일이나 카카오·Apple 계정으로 가입할 수 없습니다.',
         '3. 회원은 비밀번호를 스스로 관리하고, 계정을 다른 사람에게 빌려주거나 넘길 수 없습니다. 계정이 도용된 것을 알면 바로 서비스에 알려야 합니다.',
       ],
     },
@@ -172,12 +176,20 @@ export const PRIVACY_TERMS: Terms = {
           text: '수집 항목: 카카오 회원번호, 카카오 닉네임(제공에 동의한 경우)\n목적: 회원 식별, 로그인, 다른 멤버에게 이름 표시',
         },
         {
+          label: 'Apple 가입',
+          text: '수집 항목: Apple 회원번호, 이름(제공에 동의한 경우), Apple 로그인 토큰\n목적: 회원 식별, 로그인, 다른 멤버에게 이름 표시, 탈퇴할 때 Apple 계정과의 연결 해제',
+        },
+        {
           label: '여행 기능 이용',
           text: '수집 항목: 여행 이름·지역·날짜, 여행 가능 날짜, 코스·메모, 북마크, 채팅, 투표, 후기, 예산, 지출·정산 내역\n목적: 여행 계획, 공동 편집, 정산 금액 계산',
         },
         {
           label: 'AI 비서 이용',
           text: '수집 항목: 질문과 답변 내용\n목적: 장소 추천, 일정 제안, 이전 대화 이어 가기',
+        },
+        {
+          label: '신고·차단 이용',
+          text: '수집 항목: 신고한 회원과 글 작성자, 신고한 글의 내용, 신고 이유와 자세한 내용, 차단한 회원 목록\n목적: 신고 확인과 조치, 차단한 회원의 글 숨기기',
         },
         {
           label: '자동 생성',
@@ -198,6 +210,14 @@ export const PRIVACY_TERMS: Terms = {
         {
           label: '함께 쓴 채팅·지출·정산 기록',
           text: '탈퇴하면 누구인지 알 수 없게 바꾼 뒤, 여행방이 삭제될 때까지 보관',
+        },
+        {
+          label: '신고 기록',
+          text: '탈퇴하면 누구인지 알 수 없게 바꾼 뒤, 신고 처리와 재발 방지에 필요한 기간 동안 보관',
+        },
+        {
+          label: 'Apple 로그인 토큰',
+          text: '탈퇴한 뒤 Apple 계정과의 연결 해제가 끝날 때까지',
         },
         { label: '로그인 유지 정보', text: '마지막 발급일부터 14일' },
         { label: '서비스 요청 기록', text: '3개월' },

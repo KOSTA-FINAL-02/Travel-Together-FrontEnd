@@ -99,6 +99,10 @@ export default function RootLayout() {
                 options={{ title: '비밀번호 변경' }}
               />
               <Stack.Screen
+                name="profile/blocks"
+                options={{ title: '차단한 사용자' }}
+              />
+              <Stack.Screen
                 name="trips/new"
                 options={{ title: '새로운 여행 시작하기' }}
               />

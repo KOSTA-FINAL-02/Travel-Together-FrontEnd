@@ -11,35 +11,39 @@ import {
   Spacing,
 } from '@/constants/theme';
 
-const PLACEHOLDER = '어떤 여행을 하고 싶으세요?';
-/** 서버가 받는 질문의 최대 길이 */
-const MAX_QUESTION_LENGTH = 1000;
-
-type QuestionInputProps = {
-  onSubmit: (question: string) => void;
-  /** 답을 기다리는 동안에는 보낼 수 없습니다. 입력한 글은 남겨 둡니다. */
-  isDisabled: boolean;
+type MessageInputProps = {
+  placeholder: string;
+  maxLength?: number;
+  /** true 면 보낼 수 없습니다. 입력한 글은 남겨 둡니다. */
+  isDisabled?: boolean;
+  /** false 를 돌려주면 보내지 못한 것으로 보고, 입력한 내용을 지우지 않습니다. */
+  onSubmit: (text: string) => boolean | void;
 };
 
-export function QuestionInput({ onSubmit, isDisabled }: QuestionInputProps) {
+/** 글과 보내기 버튼 한 줄. 모임 채팅과 챗봇이 함께 씁니다. */
+export function MessageInput({
+  placeholder,
+  maxLength,
+  isDisabled = false,
+  onSubmit,
+}: MessageInputProps) {
   const [text, setText] = useState('');
   const canSubmit = !isDisabled && text.trim().length > 0;
 
   const handleSubmit = () => {
     if (!canSubmit) return;
-    onSubmit(text.trim());
-    setText('');
+    if (onSubmit(text.trim()) !== false) setText('');
   };
 
   return (
     <View style={styles.container}>
       <TextInput
-        accessibilityLabel={PLACEHOLDER}
-        placeholder={PLACEHOLDER}
+        accessibilityLabel={placeholder}
+        placeholder={placeholder}
         placeholderTextColor={Colors.textHint}
         returnKeyType="send"
         submitBehavior="submit"
-        maxLength={MAX_QUESTION_LENGTH}
+        maxLength={maxLength}
         value={text}
         onChangeText={setText}
         onSubmitEditing={handleSubmit}
