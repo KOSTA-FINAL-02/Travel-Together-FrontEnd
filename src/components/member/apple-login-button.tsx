@@ -5,7 +5,7 @@ import {
 } from 'expo-apple-authentication';
 import { Platform, StyleSheet, View } from 'react-native';
 
-import { Radius } from '@/constants/theme';
+import { Radius, SOCIAL_BUTTON_HEIGHT } from '@/constants/theme';
 
 type AppleLoginButtonProps = {
   isPending: boolean;
@@ -45,6 +45,6 @@ export function AppleLoginButton({
 
 const styles = StyleSheet.create({
   dimmed: { opacity: 0.6 },
-  // 카카오 버튼과 같은 비율입니다. 크기를 정하지 않으면 버튼이 보이지 않습니다.
-  button: { width: '100%', aspectRatio: 336 / 46 },
+  // 카카오 버튼과 같은 높이입니다. 크기를 정하지 않으면 버튼이 보이지 않습니다.
+  button: { width: '100%', height: SOCIAL_BUTTON_HEIGHT },
 });
