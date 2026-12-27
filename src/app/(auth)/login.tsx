@@ -21,11 +21,12 @@ import {
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { Input } from '@/components/input';
+import { AppleLoginButton } from '@/components/member/apple-login-button';
 import { Checkbox } from '@/components/member/checkbox';
-import { KakaoConsentSheet } from '@/components/member/kakao-consent-sheet';
 import { KakaoLoginButton } from '@/components/member/kakao-login-button';
+import { SocialConsentSheet } from '@/components/member/social-consent-sheet';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
-import { useKakaoLogin, useLogin } from '@/hooks/use-member';
+import { useAppleLogin, useKakaoLogin, useLogin } from '@/hooks/use-member';
 import { useRevealFocusedInput } from '@/hooks/use-reveal-focused-input';
 import { isSecureStorageAvailable } from '@/stores/secure-storage';
 import { useLoginPreferenceStore } from '@/stores/login-preference-store';
@@ -33,6 +34,8 @@ import { useLoginPreferenceStore } from '@/stores/login-preference-store';
 const HERO_ROUTE = require('@/assets/images/auth/login-route.svg');
 /** 뒤로 가기 버튼이 있는 헤더의 높이 */
 const HEADER_HEIGHT = 56;
+
+type SocialProvider = 'KAKAO' | 'APPLE';
 
 export default function LoginScreen() {
   const { signedUp } = useLocalSearchParams<{ signedUp?: string }>();
@@ -50,10 +53,14 @@ export default function LoginScreen() {
   const [notice, setNotice] = useState('');
   const login = useLogin();
   const kakaoLogin = useKakaoLogin();
+  const appleLogin = useAppleLogin();
   const [isConsentOpen, setIsConsentOpen] = useState(false);
-  const shouldStartKakaoLogin = useRef(false);
-  const isPending = login.isPending || kakaoLogin.isPending;
-  const loginError = login.error ?? kakaoLogin.error;
+  // 창이 닫히는 동안에도 제목이 남도록, 닫을 때 지우지 않습니다.
+  const [provider, setProvider] = useState<SocialProvider>('KAKAO');
+  const shouldStartSocialLogin = useRef(false);
+  const isPending =
+    login.isPending || kakaoLogin.isPending || appleLogin.isPending;
+  const loginError = login.error ?? kakaoLogin.error ?? appleLogin.error;
   const insets = useSafeAreaInsets();
   const { scrollProps, contentRef, handleFocus } = useRevealFocusedInput();
 
@@ -75,30 +82,34 @@ export default function LoginScreen() {
     }
   }
 
-  function handleKakaoPress() {
+  function handleSocialPress(nextProvider: SocialProvider) {
     if (isPending) return;
     Keyboard.dismiss();
+    setProvider(nextProvider);
     setIsConsentOpen(true);
   }
 
   function handleConsentAgree() {
     setIsConsentOpen(false);
-    // iOS 는 창이 닫히는 중에 카카오 로그인 화면을 띄우지 못할 수 있어, 닫힌 뒤에 시작합니다.
-    if (Platform.OS === 'ios') shouldStartKakaoLogin.current = true;
-    else startKakaoLogin();
+    // iOS 는 창이 닫히는 중에 카카오·Apple 로그인 화면을 띄우지 못할 수 있어, 닫힌 뒤에 시작합니다.
+    if (Platform.OS === 'ios') shouldStartSocialLogin.current = true;
+    else startSocialLogin();
   }
 
   function handleConsentDismiss() {
-    if (!shouldStartKakaoLogin.current) return;
-    shouldStartKakaoLogin.current = false;
-    startKakaoLogin();
+    if (!shouldStartSocialLogin.current) return;
+    shouldStartSocialLogin.current = false;
+    startSocialLogin();
   }
 
-  function startKakaoLogin() {
+  function startSocialLogin() {
     if (isPending) return;
     login.reset();
+    kakaoLogin.reset();
+    appleLogin.reset();
     setNotice('');
-    kakaoLogin.mutate(undefined, {
+    const socialLogin = provider === 'KAKAO' ? kakaoLogin : appleLogin;
+    socialLogin.mutate(undefined, {
       onSuccess: result => {
         // 사용자가 취소하면 로그인 화면에 그대로 있습니다.
         if (result) finishLogin(result.isSaved);
@@ -110,6 +121,7 @@ export default function LoginScreen() {
     if (isPending) return;
     login.reset();
     kakaoLogin.reset();
+    appleLogin.reset();
     if (email.trim() === '' || password === '') {
       setNotice('이메일과 비밀번호를 입력해 주세요.');
       return;
@@ -214,11 +226,18 @@ export default function LoginScreen() {
                 <View style={styles.dividerLine} />
               </View>
 
-              <KakaoLoginButton
-                isPending={kakaoLogin.isPending}
-                disabled={isPending}
-                onPress={handleKakaoPress}
-              />
+              <View style={styles.socialButtons}>
+                <KakaoLoginButton
+                  isPending={kakaoLogin.isPending}
+                  disabled={isPending}
+                  onPress={() => handleSocialPress('KAKAO')}
+                />
+                <AppleLoginButton
+                  isPending={appleLogin.isPending}
+                  disabled={isPending}
+                  onPress={() => handleSocialPress('APPLE')}
+                />
+              </View>
             </View>
 
             <View style={styles.footer}>
@@ -262,7 +281,8 @@ export default function LoginScreen() {
           </View>
         )}
       </Pressable>
-      <KakaoConsentSheet
+      <SocialConsentSheet
+        title={provider === 'KAKAO' ? '카카오로 시작하기' : 'Apple로 시작하기'}
         isVisible={isConsentOpen}
         onAgree={handleConsentAgree}
         onClose={() => setIsConsentOpen(false)}
@@ -324,6 +344,7 @@ const styles = StyleSheet.create({
   },
   dividerLine: { flex: 1, height: 1, backgroundColor: Colors.borderLight },
   dividerText: { fontSize: FontSize.sm, color: Colors.textSub },
+  socialButtons: { gap: Spacing.sm + Spacing.xs },
   credentials: { gap: Spacing.sm },
   fields: { gap: Spacing.md },
   options: { flexDirection: 'row', justifyContent: 'space-between' },

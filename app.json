@@ -9,6 +9,7 @@
     "userInterfaceStyle": "light",
     "ios": {
       "bundleIdentifier": "com.kostatraveltogether",
+      "usesAppleSignIn": true,
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       }
@@ -41,6 +42,7 @@
           "imageWidth": 140
         }
       ],
+      "expo-apple-authentication",
       "expo-secure-store",
       [
         "expo-location",
